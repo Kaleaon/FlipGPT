@@ -64,8 +64,11 @@ class WebViewInstalledAdapter(
             prefs.edit().putString(WebViewUtil.PREF_WEBVIEW_IMPL, info.packageName).apply()
             notifyItemRangeChanged(0, values.size)
         }
-        // The whole row is the touch target, not the radio button.
+        // The whole row is the touch/D-pad target, not the radio button:
+        // if the radio could take D-pad focus, Center would check it
+        // without saving the pick.
         holder.rdoCheck.isClickable = false
+        holder.rdoCheck.isFocusable = false
         return holder
     }
 
@@ -79,6 +82,8 @@ class WebViewInstalledAdapter(
             runCatching { info.applicationInfo?.let { context.packageManager.getApplicationIcon(it) } }.getOrNull()
         )
         holder.rdoCheck.isChecked = selectedWebView?.packageName == info.packageName
+        holder.itemView.contentDescription =
+            "${WebViewUtil.label(context, info)}, ${info.packageName}"
     }
 
     override fun getItemCount(): Int = values.size

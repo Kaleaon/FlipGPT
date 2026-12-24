@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.DialogInterface
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.KeyEvent
 import android.util.Log
 import android.widget.Button
 import android.widget.TextView
@@ -24,7 +25,12 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
-        findViewById<Button>(R.id.webview_manager_button).setOnClickListener { showWebViewManager() }
+        val webViewManagerButton = findViewById<Button>(R.id.webview_manager_button)
+        webViewManagerButton.setOnClickListener { showWebViewManager() }
+        // Keypad phones have no touch to land the first focus: start on the
+        // first control so D-pad Up/Down + Center work immediately. The
+        // layout pins the rest of the focus chain with nextFocus* attrs.
+        webViewManagerButton.post { webViewManagerButton.requestFocus() }
 
         // Persists immediately; takes effect after "Apply & restart".
         bindPrefSwitch(R.id.webview_optimize_switch, App.PREF_WEBVIEW_OPTIMIZE, "Optimize WebView")
@@ -47,6 +53,15 @@ class SettingsActivity : Activity() {
         UpdateChecker.findDownloadedApk(this)?.delete()
     }
 
+    /** RIGHT softkey = Back, same as the main screen. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) finish()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private fun showWebViewManager() {
         lateinit var dialog: WebViewManagerDialog
         dialog = WebViewManagerDialog(this, DialogInterface.OnDismissListener {
@@ -60,6 +75,7 @@ class SettingsActivity : Activity() {
 
     private fun bindPrefSwitch(@IdRes id: Int, key: String, label: String) {
         findViewById<MaterialSwitch>(id).apply {
+            contentDescription = label
             isChecked = appPrefs.getBoolean(key, false)
             setOnCheckedChangeListener { _, checked ->
                 appPrefs.edit().putBoolean(key, checked).apply()

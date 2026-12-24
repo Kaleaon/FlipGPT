@@ -92,6 +92,8 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/lst_installed"
             android:nestedScrollingEnabled="false"
+            android:focusable="false"
+            android:descendantFocusability="afterDescendants"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
@@ -114,6 +116,8 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/lst_downloader"
             android:nestedScrollingEnabled="false"
+            android:focusable="false"
+            android:descendantFocusability="afterDescendants"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
     </LinearLayout>

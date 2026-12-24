@@ -28,7 +28,13 @@ class WebViewDownloaderAdapter(
         val src = sources[position]
         holder.txtName.text = src.name
         holder.txtSource.text = src.source
-        holder.btnDownload.setOnClickListener(src.onDownload)
+        // The whole row is the D-pad/touch target; the button is its label.
+        // (setOnClickListener on the button would make it focusable again.)
+        holder.btnDownload.isClickable = false
+        holder.btnDownload.isFocusable = false
+        holder.itemView.setOnClickListener(if (src.supported) src.onDownload else null)
+        holder.itemView.isEnabled = src.supported
+        holder.itemView.contentDescription = "${src.name}, ${src.source}"
         holder.btnDownload.isEnabled = src.supported
         holder.btnDownload.text = context.getString(if (src.supported) R.string.download else R.string.unsupported)
     }

@@ -37,6 +37,8 @@ class WebViewManagerDialog @JvmOverloads constructor(
 ) : MaterialAlertDialogBuilder(activity) {
 
     private val installedAdapter: WebViewInstalledAdapter
+    private val installedList: RecyclerView
+    private val downloaderList: RecyclerView
 
     /** The shown manager dialog, so the info dialog can dismiss it on cancel. */
     private var managerDialog: AlertDialog? = null
@@ -55,8 +57,8 @@ class WebViewManagerDialog @JvmOverloads constructor(
         val tabs = view.findViewById<MaterialButtonToggleGroup>(R.id.tgl_tab)
         val installedTab = view.findViewById<LinearLayout>(R.id.lay_installed)
         val downloaderTab = view.findViewById<LinearLayout>(R.id.lay_downloader)
-        val installedList = view.findViewById<RecyclerView>(R.id.lst_installed)
-        val downloaderList = view.findViewById<RecyclerView>(R.id.lst_downloader)
+        installedList = view.findViewById(R.id.lst_installed)
+        downloaderList = view.findViewById(R.id.lst_downloader)
 
         view.findViewById<View>(R.id.txt_unsupported).visibility =
             if (WebViewUtil.isSupported()) View.GONE else View.VISIBLE
@@ -66,6 +68,9 @@ class WebViewManagerDialog @JvmOverloads constructor(
             val showInstalled = group.indexOfChild(view.findViewById<View>(checkedId)) == 0
             installedTab.visibility = if (showInstalled) View.VISIBLE else View.GONE
             downloaderTab.visibility = if (showInstalled) View.GONE else View.VISIBLE
+            // D-pad: land on the newly shown list's first row instead of
+            // leaving focus on a hidden view.
+            focusFirstRow(if (showInstalled) installedList else downloaderList)
         }
 
         installedAdapter = WebViewInstalledAdapter(activity, installedList, view.findViewById<TextView>(R.id.txt_empty))
@@ -107,7 +112,29 @@ class WebViewManagerDialog @JvmOverloads constructor(
         val dialog = super.show()
         managerDialog = dialog
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { showInfoDialog() }
+        // Keypad first: focus the first installed-provider row (or the
+        // Refresh button when the list is empty) so Up/Down + Center work
+        // without touch. Tabs/OK/Learn more stay reachable by D-pad.
+        if (!focusFirstRow(installedList)) {
+            dialog.findViewById<View>(R.id.btn_refresh)?.post {
+                dialog.findViewById<View>(R.id.btn_refresh)?.requestFocus()
+            }
+        }
         return dialog
+    }
+
+    /** Posts a focus request for [list]'s first row. False if it has none yet. */
+    private fun focusFirstRow(list: RecyclerView): Boolean {
+        if ((list.adapter?.itemCount ?: 0) == 0) return false
+        // Double-post: the first post can run before the RecyclerView has
+        // laid out its rows, when there is no child to focus yet.
+        list.post {
+            list.post {
+                (list.findViewHolderForAdapterPosition(0)?.itemView ?: list.getChildAt(0))
+                    ?.requestFocus()
+            }
+        }
+        return true
     }
 
     /** True if the user picked a different WebView than the one currently running (needs a restart). */
