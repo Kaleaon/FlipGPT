@@ -1263,6 +1263,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
+            activity.getString(R.string.keypad_menu_copy_table),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
@@ -1318,18 +1319,19 @@ internal class KeypadLayer(
                     26 -> saveChatText()
                     27 -> copyMessage()
                     28 -> copyCodeBlock()
-                    29 -> copyHighlightedLink()
-                    30 -> readMessage()
-                    31 -> regenerateReply()
-                    32 -> continueReply()
-                    33 -> replyVersion()
-                    34 -> rateReply()
-                    35 -> editMessage()
-                    36 -> clearTypedText()
-                    37 -> showFindDialog()
-                    38 -> imageActionsFromMenu()
-                    39 -> showSignInHelp()
-                    40 -> showHelp()
+                    29 -> copyTable()
+                    30 -> copyHighlightedLink()
+                    31 -> readMessage()
+                    32 -> regenerateReply()
+                    33 -> continueReply()
+                    34 -> replyVersion()
+                    35 -> rateReply()
+                    36 -> editMessage()
+                    37 -> clearTypedText()
+                    38 -> showFindDialog()
+                    39 -> imageActionsFromMenu()
+                    40 -> showSignInHelp()
+                    41 -> showHelp()
                 }
             }
             .create()
@@ -1494,6 +1496,35 @@ internal class KeypadLayer(
                     as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT code", text))
                 toast(activity.getString(R.string.keypad_code_copied, text.length))
+            }
+        }
+    }
+
+    /**
+     * Copy a table to the clipboard as tab-separated rows, so it
+     * pastes into a spreadsheet or notes app with its columns intact.
+     * Copy message mangles a table into run-on prose, and reading one
+     * column by column on a 480px screen is the slow path. The helper
+     * picks the highlighted message's first table, else the table on
+     * screen, else the newest reply's last table.
+     */
+    private fun copyTable() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.tableText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_table))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT table", text))
+                toast(
+                    activity.getString(
+                        R.string.keypad_table_copied,
+                        text.count { it == '\n' } + 1,
+                        text.length,
+                    )
+                )
             }
         }
     }
@@ -2075,7 +2106,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 35;
+              var VERSION = 36;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               function ensureStyle() {
@@ -4356,6 +4387,101 @@ internal class KeypadLayer(
                   }
                   for (var m = pres.length - 1; m >= 0; m--) {
                     var anyText = codeText(pres[m]);
+                    if (anyText) return anyText;
+                  }
+                  return null;
+                },
+                tableText: function () {
+                  function cellText(node) {
+                    if (!node) return '';
+                    if (node.nodeType === 3) return node.nodeValue || '';
+                    if ((node.tagName || '').toLowerCase() === 'table') {
+                      return '';
+                    }
+                    var out = '';
+                    var kids = node.childNodes || [];
+                    for (var i = 0; i < kids.length; i++) {
+                      out += cellText(kids[i]);
+                    }
+                    // Stub/simple nodes without childNodes still
+                    // answer through textContent.
+                    return kids.length ? out : (node.textContent || '');
+                  }
+                  function tableText(table) {
+                    if (!table || !table.querySelectorAll) return null;
+                    var rows = table.querySelectorAll('tr');
+                    var lines = [];
+                    for (var i = 0; i < rows.length; i++) {
+                      // A nested table's rows belong to that table,
+                      // not this one; they would double every cell.
+                      if (rows[i].closest &&
+                          rows[i].closest('table') !== table) continue;
+                      var cells = rows[i].querySelectorAll('th,td');
+                      var vals = [];
+                      for (var j = 0; j < cells.length; j++) {
+                        if (cells[j].closest &&
+                            cells[j].closest('tr') !== rows[i]) continue;
+                        // One cell, one field: tabs and line breaks
+                        // inside a cell would break the columns, and
+                        // a nested table's text is not this cell's.
+                        vals.push(cellText(cells[j])
+                          .replace(/\s+/g, ' ').trim());
+                      }
+                      if (vals.join('').trim()) {
+                        lines.push(vals.join('\t'));
+                      }
+                    }
+                    if (!lines.length) return null;
+                    var text = lines.join('\n');
+                    return text.length > 100000 ?
+                      text.slice(0, 100000) : text;
+                  }
+                  // Highlighted message: its first table. Highlight
+                  // inside a table: that one.
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur;
+                    while (node && node !== document.body) {
+                      if ((node.tagName || '').toLowerCase() === 'table') {
+                        var own = tableText(node);
+                        if (own) return own;
+                      }
+                      node = node.parentElement || node.parentNode;
+                    }
+                    if (cur.querySelectorAll) {
+                      var inCur = cur.querySelectorAll('table');
+                      for (var i = 0; i < inCur.length; i++) {
+                        var inText = tableText(inCur[i]);
+                        if (inText) return inText;
+                      }
+                    }
+                  }
+                  // Else the table most on screen right now.
+                  var tables = document.querySelectorAll('table');
+                  var best = null, bestScore = 0;
+                  for (var j = 0; j < tables.length; j++) {
+                    if (!visible(tables[j])) continue;
+                    var r = tables[j].getBoundingClientRect();
+                    var score = Math.min(r.bottom, window.innerHeight) -
+                      Math.max(r.top, 0);
+                    if (score > bestScore && tableText(tables[j])) {
+                      bestScore = score; best = tables[j];
+                    }
+                  }
+                  if (best) return tableText(best);
+                  // Else the newest reply's last table, then any table.
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var inTurn = turns[turns.length - 1]
+                      .querySelectorAll('table');
+                    for (var k = inTurn.length - 1; k >= 0; k--) {
+                      var turnText = tableText(inTurn[k]);
+                      if (turnText) return turnText;
+                    }
+                  }
+                  for (var m = tables.length - 1; m >= 0; m--) {
+                    var anyText = tableText(tables[m]);
                     if (anyText) return anyText;
                   }
                   return null;
