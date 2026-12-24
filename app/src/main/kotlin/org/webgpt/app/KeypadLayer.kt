@@ -674,6 +674,7 @@ internal class KeypadLayer(
             ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
+            activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(
@@ -711,19 +712,38 @@ internal class KeypadLayer(
                     13 -> cycleTextSize()
                     14 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    16 -> copyLastReply()
-                    17 -> copyCodeBlock()
-                    18 -> readLastReply()
-                    19 -> regenerateReply()
-                    20 -> showFindDialog()
-                    21 -> imageActionsFromMenu()
-                    22 -> showSignInHelp()
-                    23 -> showHelp()
+                    16 -> shareChatText()
+                    17 -> copyLastReply()
+                    18 -> copyCodeBlock()
+                    19 -> readLastReply()
+                    20 -> regenerateReply()
+                    21 -> showFindDialog()
+                    22 -> imageActionsFromMenu()
+                    23 -> showSignInHelp()
+                    24 -> showHelp()
                 }
             }
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
+    }
+
+    /**
+     * Share the whole conversation as plain text. Share page sends the
+     * chat URL, which only opens for the signed-in owner; this sends the
+     * messages themselves, so whoever receives it can actually read them.
+     * Only on this explicit menu choice — nothing is extracted otherwise.
+     */
+    private fun shareChatText() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.conversationText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrEmpty()) {
+                toast(activity.getString(R.string.keypad_no_chat_share))
+            } else {
+                activity.shareText(text, null)
+            }
+        }
     }
 
     /**
@@ -1112,7 +1132,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 17) return;
+              if (window.__flipgpt && window.__flipgpt.version === 18) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1548,7 +1568,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 17,
+                version: 18,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1983,6 +2003,42 @@ internal class KeypadLayer(
                   if (!target) return 'none';
                   clickTarget(target);
                   return 'opening';
+                },
+                conversationText: function () {
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role]');
+                  var parts = [], kept = [];
+                  for (var i = 0; i < turns.length; i++) {
+                    var el = turns[i];
+                    var role = el.getAttribute('data-message-author-role');
+                    // Only the two sides of the chat; system/tool turns
+                    // are page machinery, not conversation to share.
+                    if (role !== 'user' && role !== 'assistant') continue;
+                    // A turn nested inside a kept turn would repeat it.
+                    var nested = false;
+                    for (var j = 0; j < kept.length; j++) {
+                      if (kept[j] !== el && kept[j].contains &&
+                          kept[j].contains(el)) { nested = true; break; }
+                    }
+                    if (nested) continue;
+                    var text = (el.innerText || el.textContent || '')
+                      .replace(/\n{3,}/g, '\n\n').trim();
+                    if (!text) continue;
+                    kept.push(el);
+                    parts.push((role === 'user' ? 'You' : 'ChatGPT') +
+                      ':\n' + text);
+                  }
+                  if (!parts.length) return null;
+                  var out = parts.join('\n\n');
+                  if (out.length > 100000) {
+                    // Keep the newest end, and say so in the text
+                    // itself so the recipient is not misled.
+                    var note = '[Earlier messages omitted: ' +
+                      'chat too long to share whole]\n\n';
+                    out = note + out.slice(out.length -
+                      (100000 - note.length));
+                  }
+                  return out;
                 },
                 lastReplyText: function () {
                   var turns = document.querySelectorAll(
