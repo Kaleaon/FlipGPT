@@ -16,7 +16,10 @@ internal object KeyRouting {
     enum class Target { POPUP, MAIN }
 
     /** What RIGHT softkey / Back does, in priority order. */
-    enum class BackAction { CLOSE_MENU, PAUSE_TYPING, CLOSE_POPUP, GO_BACK, EXIT }
+    enum class BackAction {
+        CLOSE_MENU, PAUSE_TYPING, CLOSE_POPUP, CONFIRM_LEAVE_DRAFT,
+        GO_BACK, EXIT
+    }
 
     fun target(hasOpenPopup: Boolean): Target =
         if (hasOpenPopup) Target.POPUP else Target.MAIN
@@ -26,17 +29,22 @@ internal object KeyRouting {
      * menu) closes first: it is the topmost thing on screen, and Back
      * navigating away or exiting while it is up strands the user mid-task
      * with no keypad way to just dismiss it. Then typing pauses, then a
-     * popup closes, then history, then exit.
+     * popup closes (that cannot lose the main page's draft), then an
+     * unsent draft asks before Back walks history or exits — on a keypad
+     * the End key is Back, so one stray press could otherwise throw a
+     * typed message away. History, then exit, come last.
      */
     fun backAction(
         isEditing: Boolean,
         hasOpenPopup: Boolean,
         canGoBack: Boolean,
         hasOpenMenu: Boolean = false,
+        hasUnsentDraft: Boolean = false,
     ): BackAction = when {
         hasOpenMenu -> BackAction.CLOSE_MENU
         isEditing -> BackAction.PAUSE_TYPING
         hasOpenPopup -> BackAction.CLOSE_POPUP
+        hasUnsentDraft -> BackAction.CONFIRM_LEAVE_DRAFT
         canGoBack -> BackAction.GO_BACK
         else -> BackAction.EXIT
     }

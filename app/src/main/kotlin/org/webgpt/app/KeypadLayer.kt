@@ -195,7 +195,10 @@ internal class KeypadLayer(
      * normal back (popup, history, exit). Without the menu step, opening
      * the attach/model/message menu left no keypad way to dismiss it —
      * Back left the chat. Without the typing step there was no way out of
-     * the composer except the menu, and Back could exit mid-draft.
+     * the composer except the menu, and Back could exit mid-draft. A
+     * paused (not focused) draft gets its own confirm before history or
+     * exit: the End key is Back here, and one stray press must not throw
+     * a typed message away.
      */
     private fun backOrStopTyping() {
         val webView = targetView()
@@ -205,13 +208,18 @@ internal class KeypadLayer(
         }
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.backState();") { value ->
             val state = parseJsString(value).orEmpty()
+            // backState carries "draft:<chars>" for a paused unsent
+            // message (never while editing or behind a page menu).
+            val draftLength = DRAFT_STATE.find(state)
+                ?.groupValues?.get(1)?.toIntOrNull() ?: 0
             val action = KeyRouting.backAction(
                 isEditing = state.contains("editing"),
                 hasOpenPopup = activity.popups.hasOpenPopup(),
                 canGoBack = activity.webViewOrNull?.canGoBack() == true,
                 hasOpenMenu = state.contains("menu"),
+                hasUnsentDraft = draftLength > 0,
             )
-            executeBack(webView, action, state.contains("editing"))
+            executeBack(webView, action, state.contains("editing"), draftLength)
         }
     }
 
@@ -219,6 +227,7 @@ internal class KeypadLayer(
         webView: WebView,
         action: KeyRouting.BackAction,
         isEditing: Boolean,
+        draftLength: Int = 0,
     ) {
         when (action) {
             KeyRouting.BackAction.CLOSE_MENU -> {
@@ -244,8 +253,12 @@ internal class KeypadLayer(
                                             canGoBack =
                                                 activity.webViewOrNull
                                                     ?.canGoBack() == true,
+                                            // A stubborn menu must not become
+                                            // a way past the draft confirm.
+                                            hasUnsentDraft = draftLength > 0,
                                         ),
                                         isEditing,
+                                        draftLength,
                                     )
                                 }
                             }
@@ -259,8 +272,35 @@ internal class KeypadLayer(
                 hideKeyboard()
                 toast(activity.getString(R.string.keypad_typing_paused))
             }
+            KeyRouting.BackAction.CONFIRM_LEAVE_DRAFT ->
+                confirmLeaveDraft(draftLength)
             else -> activity.handleBackKey()
         }
+    }
+
+    /**
+     * Back would walk history or exit with text typed but not sent.
+     * Stay is the focused choice and the right softkey also stays, so
+     * Center-by-reflex and a second stray Back both keep the draft;
+     * leaving takes a deliberate move to "Leave anyway", which hands
+     * back to the normal history/exit path.
+     */
+    private fun confirmLeaveDraft(draftLength: Int) {
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_leave_draft_title)
+            .setMessage(
+                activity.getString(
+                    R.string.keypad_leave_draft_body, draftLength
+                )
+            )
+            .setPositiveButton(R.string.keypad_leave_draft_confirm) { _, _ ->
+                activity.handleBackKey()
+            }
+            .setNegativeButton(R.string.keypad_leave_draft_stay, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        dialog.focusNegativeButton()
     }
 
     private fun multiTapEnabled(): Boolean =
@@ -1364,6 +1404,9 @@ internal class KeypadLayer(
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
 
+        /** "draft:<chars>" token in the helper's backState answer. */
+        val DRAFT_STATE = Regex("draft:(\\d+)")
+
         /** Classic phone-keypad cycles; the digit itself is last. */
         val MULTI_TAP_CYCLES = mapOf(
             KeyEvent.KEYCODE_0 to " 0",
@@ -1413,7 +1456,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 23) return;
+              if (window.__flipgpt && window.__flipgpt.version === 24) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1921,11 +1964,23 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 23,
+                version: 24,
                 backState: function () {
                   var parts = [];
-                  if (openMenu()) parts.push('menu');
-                  if (this.isEditing()) parts.push('editing');
+                  var menu = openMenu();
+                  if (menu) parts.push('menu');
+                  var editing = this.isEditing();
+                  if (editing) parts.push('editing');
+                  // A paused unsent message: Back must ask before it
+                  // walks history or exits. Only the composer counts,
+                  // and only when neither a page menu nor live typing
+                  // owns Back first, so a sign-in field or a modal's
+                  // box can never trigger the confirm.
+                  if (!menu && !editing) {
+                    var box = composer();
+                    var count = box ? draftTextLength(box) : 0;
+                    if (count > 0) parts.push('draft:' + count);
+                  }
                   return parts.join(',');
                 },
                 hasOpenMenu: function () {

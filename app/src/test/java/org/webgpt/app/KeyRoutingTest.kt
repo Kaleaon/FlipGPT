@@ -117,6 +117,52 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun backAsksBeforeLeavingAnUnsentDraft() {
+        // Paused draft, no menu/typing/popup: confirm before both
+        // history and exit, so the End key cannot throw text away.
+        assertEquals(
+            KeyRouting.BackAction.CONFIRM_LEAVE_DRAFT,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = true,
+                hasUnsentDraft = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.CONFIRM_LEAVE_DRAFT,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = false,
+                hasUnsentDraft = true,
+            ),
+        )
+    }
+
+    @Test
+    fun draftConfirmNeverPreemptsMenuTypingOrPopup() {
+        // Those Back steps cannot lose the draft, so they keep priority.
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_MENU,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = false,
+                hasOpenMenu = true, hasUnsentDraft = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.PAUSE_TYPING,
+            KeyRouting.backAction(
+                isEditing = true, hasOpenPopup = false, canGoBack = false,
+                hasUnsentDraft = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_POPUP,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = true, canGoBack = false,
+                hasUnsentDraft = true,
+            ),
+        )
+    }
+
+    @Test
     fun backWalksHistoryThenExits() {
         assertEquals(
             KeyRouting.BackAction.GO_BACK,

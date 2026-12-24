@@ -46,3 +46,13 @@ internal fun AlertDialog.focusPositiveButton() {
     val button = getButton(AlertDialog.BUTTON_POSITIVE) ?: return
     button.post { button.requestFocus() }
 }
+
+/**
+ * Lands D-pad focus on the negative (safe) button, for confirms where
+ * Center must not take the destructive choice by reflex — leaving an
+ * unsent draft, for one. Posted for the same reason as above.
+ */
+internal fun AlertDialog.focusNegativeButton() {
+    val button = getButton(AlertDialog.BUTTON_NEGATIVE) ?: return
+    button.post { button.requestFocus() }
+}

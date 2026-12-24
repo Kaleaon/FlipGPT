@@ -536,10 +536,12 @@ class MainActivity : Activity() {
             KeyRouting.BackAction.CLOSE_POPUP -> popups.closeTop()
             KeyRouting.BackAction.GO_BACK -> webView.goBack()
             KeyRouting.BackAction.EXIT -> finish()
-            // Menu close and typing pause are decided in KeypadLayer
-            // (which reads the page state) before this is called.
+            // Menu close, typing pause and the unsent-draft confirm are
+            // decided in KeypadLayer (which reads the page state) before
+            // this is called; "leave anyway" lands back here to proceed.
             KeyRouting.BackAction.CLOSE_MENU -> Unit
             KeyRouting.BackAction.PAUSE_TYPING -> Unit
+            KeyRouting.BackAction.CONFIRM_LEAVE_DRAFT -> Unit
         }
     }
 
