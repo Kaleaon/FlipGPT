@@ -493,6 +493,29 @@ internal class KeypadLayer(
     }
 
     /**
+     * Dictate into the message box from the menu: the Call key
+     * prefers the page's voice-conversation mode, so speaking a
+     * draft you can read back, fix and send yourself meant hunting
+     * the composer's small microphone button with Left/Right.
+     * Presses only the dictation control, never voice mode; while
+     * dictation is already listening the same entry stops it.
+     * Reading aloud is cut first so the microphone does not hear
+     * the phone's own speech voice.
+     */
+    private fun dictateMessage() {
+        stopReading()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.dictate();") { value ->
+            when (parseJsString(value)) {
+                "started" -> toast(activity.getString(R.string.keypad_dictate_started))
+                "stopped" -> toast(activity.getString(R.string.keypad_dictate_stopped))
+                "menu" -> toast(activity.getString(R.string.keypad_dictate_menu_open))
+                else -> toast(activity.getString(R.string.keypad_dictate_none))
+            }
+        }
+    }
+
+    /**
      * One menu item for the page's own swapping button: while a reply is
      * generating it stops it, otherwise it sends the typed message. The
      * alternative was stepping Left/Right through every button on the page
@@ -1157,6 +1180,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_voice),
+            activity.getString(R.string.keypad_menu_dictate),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_chat_list),
             activity.getString(R.string.keypad_menu_search_chats),
@@ -1225,41 +1249,42 @@ internal class KeypadLayer(
                     3 -> sendOrStop()
                     4 -> attachFile()
                     5 -> toggleVoice()
-                    6 -> evalMain("newChat()")
-                    7 -> toggleChatList()
-                    8 -> searchChats()
-                    9 -> chooseModel()
-                    10 -> chatOptions()
-                    11 -> accountMenu()
+                    6 -> dictateMessage()
+                    7 -> evalMain("newChat()")
+                    8 -> toggleChatList()
+                    9 -> searchChats()
+                    10 -> chooseModel()
+                    11 -> chatOptions()
+                    12 -> accountMenu()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    12 -> eval("scrollEdge(1)")
-                    13 -> eval("scrollEdge(-1)")
-                    14 -> jumpMessage(1)
-                    15 -> jumpMessage(-1)
-                    16 -> targetView()?.reload()
-                    17 -> goForward()
-                    18 -> cycleTextSize()
-                    19 -> toggleKeepScreenOn()
-                    20 -> toggleBuzzOnReply()
-                    21 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    22 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    23 -> shareChatText()
-                    24 -> saveChatText()
-                    25 -> copyMessage()
-                    26 -> copyCodeBlock()
-                    27 -> copyHighlightedLink()
-                    28 -> readMessage()
-                    29 -> regenerateReply()
-                    30 -> continueReply()
-                    31 -> replyVersion()
-                    32 -> rateReply()
-                    33 -> editMessage()
-                    34 -> clearTypedText()
-                    35 -> showFindDialog()
-                    36 -> imageActionsFromMenu()
-                    37 -> showSignInHelp()
-                    38 -> showHelp()
+                    13 -> eval("scrollEdge(1)")
+                    14 -> eval("scrollEdge(-1)")
+                    15 -> jumpMessage(1)
+                    16 -> jumpMessage(-1)
+                    17 -> targetView()?.reload()
+                    18 -> goForward()
+                    19 -> cycleTextSize()
+                    20 -> toggleKeepScreenOn()
+                    21 -> toggleBuzzOnReply()
+                    22 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    23 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    24 -> shareChatText()
+                    25 -> saveChatText()
+                    26 -> copyMessage()
+                    27 -> copyCodeBlock()
+                    28 -> copyHighlightedLink()
+                    29 -> readMessage()
+                    30 -> regenerateReply()
+                    31 -> continueReply()
+                    32 -> replyVersion()
+                    33 -> rateReply()
+                    34 -> editMessage()
+                    35 -> clearTypedText()
+                    36 -> showFindDialog()
+                    37 -> imageActionsFromMenu()
+                    38 -> showSignInHelp()
+                    39 -> showHelp()
                 }
             }
             .create()
@@ -1999,7 +2024,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 32) return;
+              if (window.__flipgpt && window.__flipgpt.version === 33) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2584,7 +2609,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 32,
+                version: 33,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -3453,6 +3478,56 @@ internal class KeypadLayer(
                   }
                   var target = stop || start || dictate;
                   if (!target) return 'none';
+                  clickTarget(target);
+                  return stop ? 'stopped' : 'started';
+                },
+                dictate: function () {
+                  // Dictation only, never voice-conversation mode:
+                  // the spoken words land in the message box to be
+                  // read back and fixed before sending. A stop /
+                  // finish dictation control (or the mic button
+                  // itself while aria-pressed) stops listening.
+                  // The composer's own mic wins over a stray
+                  // microphone button elsewhere; a mic inside a
+                  // sent message is never pressed, and nothing is
+                  // clicked behind an open page menu.
+                  var menu = openMenu();
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var stop = null, start = null, startInForm = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    if (el.closest &&
+                        el.closest('[data-message-author-role]')) continue;
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.getAttribute('data-testid') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    if (/(voice mode|voice chat|start voice|use voice)/.test(label)) {
+                      continue;
+                    }
+                    var pressed = el.getAttribute &&
+                      el.getAttribute('aria-pressed') === 'true';
+                    if (/(stop|finish|end|cancel)[^.]{0,24}(dictat|recording|listening)/.test(label) ||
+                        (pressed && /dictat|microphone|(^| )mic( |$)/.test(label))) {
+                      if (!stop) stop = el;
+                    } else if (/dictat|microphone|start recording|(^| )mic( |$)/.test(label)) {
+                      if (el.closest && el.closest('form')) {
+                        if (!startInForm) startInForm = el;
+                      } else if (!start) {
+                        start = el;
+                      }
+                    }
+                  }
+                  var target = stop || startInForm || start;
+                  if (!target) return 'none';
+                  if (menu && !(menu.contains && menu.contains(target))) {
+                    return 'menu';
+                  }
                   clickTarget(target);
                   return stop ? 'stopped' : 'started';
                 },
