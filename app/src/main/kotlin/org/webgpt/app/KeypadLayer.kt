@@ -97,7 +97,7 @@ internal class KeypadLayer(
                 }
             }
             KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ENDCALL -> {
+            KeyEvent.KEYCODE_ENDCALL, KeyEvent.KEYCODE_ESCAPE -> {
                 if (event.repeatCount == 0) backOrStopTyping()
             }
             KeyEvent.KEYCODE_CALL -> {
@@ -154,9 +154,12 @@ internal class KeypadLayer(
     }
 
     /**
-     * RIGHT/Back while typing pauses typing (blur; the draft stays in the
-     * page) instead of navigating away from it. Pressing it again, now not
-     * editing, does the normal back. Without this there was no way out of
+     * RIGHT/Back, in priority order (see KeyRouting.backAction): close an
+     * open page menu/popover first, then pause typing (blur; the draft
+     * stays in the page) instead of navigating away from it, then the
+     * normal back (popup, history, exit). Without the menu step, opening
+     * the attach/model/message menu left no keypad way to dismiss it —
+     * Back left the chat. Without the typing step there was no way out of
      * the composer except the menu, and Back could exit mid-draft.
      */
     private fun backOrStopTyping() {
@@ -165,22 +168,63 @@ internal class KeypadLayer(
             activity.handleBackKey()
             return
         }
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
-            // Editing pauses typing first; otherwise Back closes the popup
-            // before it can navigate or exit (see KeyRouting.backAction).
-            if (KeyRouting.backAction(
-                    isEditing = value == "true",
-                    hasOpenPopup = activity.popups.hasOpenPopup(),
-                    canGoBack = activity.webViewOrNull?.canGoBack() == true,
-                ) == KeyRouting.BackAction.PAUSE_TYPING
-            ) {
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.backState();") { value ->
+            val state = parseJsString(value).orEmpty()
+            val action = KeyRouting.backAction(
+                isEditing = state.contains("editing"),
+                hasOpenPopup = activity.popups.hasOpenPopup(),
+                canGoBack = activity.webViewOrNull?.canGoBack() == true,
+                hasOpenMenu = state.contains("menu"),
+            )
+            executeBack(webView, action, state.contains("editing"))
+        }
+    }
+
+    private fun executeBack(
+        webView: WebView,
+        action: KeyRouting.BackAction,
+        isEditing: Boolean,
+    ) {
+        when (action) {
+            KeyRouting.BackAction.CLOSE_MENU -> {
+                webView.evaluateJavascript(
+                    HELPER_JS + "\nwindow.__flipgpt.dismissOpenMenu();"
+                ) { value ->
+                    if (parseJsString(value) == "pending") {
+                        // The page may close its menu a frame later. Give
+                        // it a beat; if it is still up, fall through to the
+                        // next Back action instead of trapping the user
+                        // behind a menu that ignores Escape.
+                        handler.postDelayed({
+                            webView.evaluateJavascript(
+                                HELPER_JS + "\nwindow.__flipgpt.hasOpenMenu();"
+                            ) { still ->
+                                if (still == "true") {
+                                    executeBack(
+                                        webView,
+                                        KeyRouting.backAction(
+                                            isEditing = isEditing,
+                                            hasOpenPopup =
+                                                activity.popups.hasOpenPopup(),
+                                            canGoBack =
+                                                activity.webViewOrNull
+                                                    ?.canGoBack() == true,
+                                        ),
+                                        isEditing,
+                                    )
+                                }
+                            }
+                        }, MENU_DISMISS_WAIT_MS)
+                    }
+                }
+            }
+            KeyRouting.BackAction.PAUSE_TYPING -> {
                 commitPending()
                 eval("blurEditing()")
                 hideKeyboard()
                 toast(activity.getString(R.string.keypad_typing_paused))
-            } else {
-                activity.handleBackKey()
             }
+            else -> activity.handleBackKey()
         }
     }
 
@@ -517,6 +561,7 @@ internal class KeypadLayer(
         const val MODE_123 = 3
         val MODE_LABELS = arrayOf("abc", "Abc", "ABC", "123")
         const val MULTI_TAP_WINDOW_MS = 1_200L
+        const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Classic phone-keypad cycles; the digit itself is last. */
         val MULTI_TAP_CYCLES = mapOf(
@@ -547,6 +592,7 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_MENU,
             KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_ENDCALL,
+            KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_CALL,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -564,7 +610,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 11) return;
+              if (window.__flipgpt && window.__flipgpt.version === 12) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -827,8 +873,111 @@ internal class KeypadLayer(
                 return !!(document.execCommand &&
                   document.execCommand('delete', false, null));
               }
+              // The topmost open page menu/popover/modal, if any. These
+              // are what Back must close before it pauses typing,
+              // navigates, or exits; a non-modal dialog (a banner) is
+              // not one, so it can never swallow Back.
+              var lastDismissedMenu = null;
+              function openMenu() {
+                var els = document.querySelectorAll(
+                  '[role="menu"],[role="listbox"],' +
+                  '[role="dialog"][aria-modal="true"]');
+                var found = null;
+                for (var i = 0; i < els.length; i++) {
+                  if (visible(els[i])) found = els[i];
+                }
+                return found;
+              }
+              function menuClosed(m) {
+                return !m || !m.isConnected || !visible(m);
+              }
+              // After a menu closes, settle the one indicator: a cursor
+              // that was inside it is gone with it, and real focus the
+              // page returned to the menu's trigger becomes the orange
+              // cursor instead of a leftover blue ring.
+              function settleDismissed(m) {
+                if (cursor && m && m.contains && m.contains(cursor)) {
+                  cursor = null;
+                  unmark();
+                }
+                var a = realFocus();
+                if (a && !isEditable(a)) {
+                  clearRealFocus();
+                  if (a.isConnected && visible(a)) mark(a, true);
+                }
+              }
+              function dispatchEscape(target) {
+                var types = ['keydown', 'keyup'];
+                for (var i = 0; i < types.length; i++) {
+                  var ev;
+                  try {
+                    ev = new KeyboardEvent(types[i], {
+                      key: 'Escape', code: 'Escape',
+                      keyCode: 27, which: 27, bubbles: true,
+                      cancelable: true
+                    });
+                  } catch (e) {
+                    ev = document.createEvent('Event');
+                    ev.initEvent(types[i], true, true);
+                    ev.key = 'Escape';
+                    ev.keyCode = 27;
+                    ev.which = 27;
+                  }
+                  (target || document).dispatchEvent(ev);
+                }
+              }
+              function dispatchOutsidePress() {
+                // Menus that ignore a synthetic Escape usually close on
+                // a press outside them; the root element is outside.
+                var types = ['pointerdown', 'mousedown'];
+                for (var i = 0; i < types.length; i++) {
+                  var ev;
+                  try {
+                    ev = new MouseEvent(types[i],
+                      {bubbles: true, cancelable: true});
+                  } catch (e) {
+                    ev = document.createEvent('Event');
+                    ev.initEvent(types[i], true, true);
+                  }
+                  document.documentElement.dispatchEvent(ev);
+                }
+              }
               window.__flipgpt = {
-                version: 11,
+                version: 12,
+                backState: function () {
+                  var parts = [];
+                  if (openMenu()) parts.push('menu');
+                  if (this.isEditing()) parts.push('editing');
+                  return parts.join(',');
+                },
+                hasOpenMenu: function () {
+                  if (openMenu()) return true;
+                  if (lastDismissedMenu) {
+                    settleDismissed(lastDismissedMenu);
+                    lastDismissedMenu = null;
+                  }
+                  return false;
+                },
+                dismissOpenMenu: function () {
+                  var m = openMenu();
+                  if (!m) return 'none';
+                  lastDismissedMenu = m;
+                  dispatchEscape(realFocus() || cursor || document.body);
+                  if (menuClosed(m)) {
+                    settleDismissed(m);
+                    lastDismissedMenu = null;
+                    return 'closed';
+                  }
+                  dispatchOutsidePress();
+                  if (menuClosed(m)) {
+                    settleDismissed(m);
+                    lastDismissedMenu = null;
+                    return 'closed';
+                  }
+                  // May still close a frame later; the caller rechecks
+                  // hasOpenMenu() and falls through if it never does.
+                  return 'pending';
+                },
                 isEditing: function () {
                   var a = document.activeElement;
                   if (!isEditable(a)) return false;

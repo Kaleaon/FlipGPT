@@ -79,6 +79,44 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun backClosesOpenPageMenuBeforeEverythingElse() {
+        // Attach/model/message menu up: Back dismisses it, even while
+        // typing or with a popup/history behind it.
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_MENU,
+            KeyRouting.backAction(
+                isEditing = true, hasOpenPopup = true, canGoBack = true,
+                hasOpenMenu = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_MENU,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = false,
+                hasOpenMenu = true,
+            ),
+        )
+    }
+
+    @Test
+    fun backWithoutOpenMenuKeepsOldOrder() {
+        assertEquals(
+            KeyRouting.BackAction.PAUSE_TYPING,
+            KeyRouting.backAction(
+                isEditing = true, hasOpenPopup = false, canGoBack = true,
+                hasOpenMenu = false,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.EXIT,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = false,
+                hasOpenMenu = false,
+            ),
+        )
+    }
+
+    @Test
     fun backWalksHistoryThenExits() {
         assertEquals(
             KeyRouting.BackAction.GO_BACK,
