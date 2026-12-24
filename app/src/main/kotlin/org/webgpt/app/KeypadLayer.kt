@@ -522,6 +522,59 @@ internal class KeypadLayer(
     }
 
     /**
+     * Rate a reply from the menu: the highlighted reply when the
+     * orange cursor is on or inside one (Next/Previous message jump),
+     * else the newest reply. The page thumbs-up/down controls only
+     * appear on hover/tap, so on a keypad they are effectively
+     * unreachable by stepping. A bad rating may open the page's own
+     * feedback form; that is a page menu/modal, so Up/Down steps it
+     * and the right softkey closes it like any other.
+     */
+    private fun rateReply() {
+        val items = arrayOf(
+            activity.getString(R.string.keypad_rate_good),
+            activity.getString(R.string.keypad_rate_bad),
+        )
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_rate_title)
+            .setItems(items) { _, which -> sendRating(which == 0) }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        dialog.listView?.post {
+            dialog.listView?.requestFocus()
+            dialog.listView?.setSelection(0)
+        }
+    }
+
+    private fun sendRating(good: Boolean) {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.rateReply(" + good + ");"
+        ) { value ->
+            when (parseJsString(value)) {
+                "good" ->
+                    toast(activity.getString(R.string.keypad_rated_good))
+                "good-highlighted" -> toast(
+                    activity.getString(R.string.keypad_rated_good_highlighted)
+                )
+                "bad" ->
+                    toast(activity.getString(R.string.keypad_rated_bad))
+                "bad-highlighted" -> toast(
+                    activity.getString(R.string.keypad_rated_bad_highlighted)
+                )
+                "already" ->
+                    toast(activity.getString(R.string.keypad_rated_already))
+                "generating" ->
+                    toast(activity.getString(R.string.keypad_rate_generating))
+                "menu" ->
+                    toast(activity.getString(R.string.keypad_rate_menu_open))
+                else -> toast(activity.getString(R.string.keypad_rate_none))
+            }
+        }
+    }
+
+    /**
      * Edit one of your own sent messages from the menu: the highlighted
      * message when it is yours (Next/Previous message jump), else your
      * newest message. The page edit button only appears on hover/tap, so
@@ -895,6 +948,7 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(R.string.keypad_menu_regenerate),
+            activity.getString(R.string.keypad_menu_rate),
             activity.getString(R.string.keypad_menu_edit_message),
             activity.getString(R.string.keypad_menu_clear_draft),
             activity.getString(R.string.keypad_menu_find),
@@ -934,12 +988,13 @@ internal class KeypadLayer(
                     22 -> copyHighlightedLink()
                     23 -> readMessage()
                     24 -> regenerateReply()
-                    25 -> editMessage()
-                    26 -> clearTypedText()
-                    27 -> showFindDialog()
-                    28 -> imageActionsFromMenu()
-                    29 -> showSignInHelp()
-                    30 -> showHelp()
+                    25 -> rateReply()
+                    26 -> editMessage()
+                    27 -> clearTypedText()
+                    28 -> showFindDialog()
+                    29 -> imageActionsFromMenu()
+                    30 -> showSignInHelp()
+                    31 -> showHelp()
                 }
             }
             .create()
@@ -1502,7 +1557,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 24) return;
+              if (window.__flipgpt && window.__flipgpt.version === 25) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2010,7 +2065,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 24,
+                version: 25,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -2495,6 +2550,147 @@ internal class KeypadLayer(
                   if (menu && !menu.contains(target)) return 'menu';
                   clickTarget(target);
                   return 'clicked';
+                },
+                rateReply: function (good) {
+                  if (openMenu()) return 'menu';
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (!turns.length) return 'none';
+                  // Highlighted reply wins (jump/stepped inside it);
+                  // otherwise the newest reply.
+                  var target = null, targetIndex = turns.length - 1;
+                  var node = liveCursor();
+                  while (node && node !== document.body) {
+                    if (node.getAttribute &&
+                        node.getAttribute('data-message-author-role') ===
+                          'assistant') { target = node; break; }
+                    node = node.parentElement || node.parentNode;
+                  }
+                  if (!target) {
+                    // Stepped onto one of a reply's action buttons:
+                    // those can sit beside the message element inside
+                    // the same turn container, not inside the message
+                    // itself, so the container names the reply too.
+                    var cur = liveCursor();
+                    var curBox = cur && cur.closest ? cur.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    if (curBox && curBox.querySelector) {
+                      target = curBox.querySelector(
+                        '[data-message-author-role="assistant"]');
+                    }
+                  }
+                  var highlighted = !!target;
+                  if (target) {
+                    for (var t = 0; t < turns.length; t++) {
+                      if (turns[t] === target) targetIndex = t;
+                    }
+                  } else {
+                    target = turns[targetIndex];
+                  }
+                  // The thumbs controls are hover-only on the page
+                  // (opacity 0 until the reply is touched), so
+                  // visible() would reject exactly the controls this
+                  // exists to reach. Still refuse display:none /
+                  // visibility:hidden, zero-size, off-canvas and
+                  // disabled controls, and never a like/dislike that
+                  // belongs to something else: the label must name
+                  // rating a reply, or the control must sit in the
+                  // target reply's own turn container.
+                  function usable(el) {
+                    if (el.disabled) return false;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      return false;
+                    }
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return false;
+                    if (r.right <= 0 || r.left >= window.innerWidth) {
+                      return false;
+                    }
+                    var st = window.getComputedStyle(el);
+                    return st.display !== 'none' &&
+                      st.visibility !== 'hidden';
+                  }
+                  function turnOf(el) {
+                    var n = el;
+                    while (n && n !== document.body) {
+                      if (n.getAttribute &&
+                          n.getAttribute('data-message-author-role')) {
+                        return n;
+                      }
+                      n = n.parentElement || n.parentNode;
+                    }
+                    return null;
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var unowned = [], inTarget = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; rating then would race the stream.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      if (visible(el)) return 'generating';
+                      continue;
+                    }
+                    var isRate = good
+                      ? (/^(good|positive)[-_ ]?(response|reply|answer|feedback)?$/.test(testid) ||
+                         /^thumbs?[-_ ]?up$/.test(testid) ||
+                         /^(good (response|reply|answer)|thumbs up|like( this)?( response| reply| answer)?)[.!]?$/.test(label))
+                      : (/^(bad|negative)[-_ ]?(response|reply|answer|feedback)?$/.test(testid) ||
+                         /^thumbs?[-_ ]?down$/.test(testid) ||
+                         /^(bad (response|reply|answer)|thumbs down|dislike( this)?( response| reply| answer)?)[.!]?$/.test(label));
+                    if (!isRate || !usable(el)) continue;
+                    var owner = turnOf(el);
+                    if (owner && owner !== target) continue;
+                    // Actions can sit beside the message element inside
+                    // the same turn container rather than inside it.
+                    var box = el.closest ? el.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    var targetBox = target.closest ? target.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    if (owner === target ||
+                        (box && targetBox && box === targetBox)) {
+                      if (!inTarget) inTarget = el;
+                    } else if (!owner) {
+                      unowned.push(el);
+                    }
+                  }
+                  var button = inTarget;
+                  if (!button && unowned.length === turns.length) {
+                    // One unowned rating button per reply, in page
+                    // order: the target's is the same position.
+                    button = unowned[targetIndex];
+                  } else if (!button && unowned.length === 1 &&
+                      targetIndex === turns.length - 1) {
+                    button = unowned[0];
+                  }
+                  if (!button) return 'none';
+                  // Already rated this way: clicking again would
+                  // toggle the rating off, which is not what choosing
+                  // it from the menu means.
+                  if (button.getAttribute &&
+                      button.getAttribute('aria-pressed') === 'true') {
+                    return 'already';
+                  }
+                  clickTarget(button);
+                  // Leave the orange cursor on the rated reply, not
+                  // on its hover-only button: that button is opacity
+                  // 0, so the cursor would be invisible and the next
+                  // menu action would lose which reply was picked.
+                  // A feedback field the page opened keeps typing
+                  // focus instead (one indicator).
+                  var after = realFocus();
+                  if (!(after && isEditable(after))) mark(target, true);
+                  return (good ? 'good' : 'bad') +
+                    (highlighted ? '-highlighted' : '');
                 },
                 editMessage: function () {
                   if (openMenu()) return 'menu';
