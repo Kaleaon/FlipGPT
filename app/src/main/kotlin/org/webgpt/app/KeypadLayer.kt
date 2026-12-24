@@ -788,6 +788,37 @@ internal class KeypadLayer(
     }
 
     /**
+     * Open the page's own account/profile menu (its settings,
+     * personalization, log out) from the menu — not FlipGPT's
+     * Settings entry below. That button lives at the bottom of the
+     * chat-history drawer, so reaching it by stepping meant walking
+     * the highlight through every chat in the list, and with the
+     * drawer closed it is off-canvas entirely; the helper opens the
+     * drawer itself first in that case, then presses the profile
+     * control and lands the cursor on the first entry. Refuses while
+     * typing (account screens would yank the draft), while a reply is
+     * generating, and behind an open page menu.
+     */
+    private fun accountMenu() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.accountMenu();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(activity.getString(R.string.keypad_account_opened))
+                "generating" -> toast(
+                    activity.getString(R.string.keypad_account_generating)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_account_menu_open)
+                )
+                "editing" -> toast(
+                    activity.getString(R.string.keypad_account_typing)
+                )
+                else -> toast(activity.getString(R.string.keypad_account_none))
+            }
+        }
+    }
+
+    /**
      * Forward through page history, from the menu or a Forward key.
      * Back is the right softkey, but after going back there was no
      * keypad way forward again except re-navigating from scratch — a
@@ -988,6 +1019,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_search_chats),
             activity.getString(R.string.keypad_menu_choose_model),
             activity.getString(R.string.keypad_menu_chat_options),
+            activity.getString(R.string.keypad_menu_account),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_next_message),
@@ -1052,33 +1084,34 @@ internal class KeypadLayer(
                     7 -> searchChats()
                     8 -> chooseModel()
                     9 -> chatOptions()
+                    10 -> accountMenu()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    10 -> eval("scrollEdge(1)")
-                    11 -> eval("scrollEdge(-1)")
-                    12 -> jumpMessage(1)
-                    13 -> jumpMessage(-1)
-                    14 -> targetView()?.reload()
-                    15 -> goForward()
-                    16 -> cycleTextSize()
-                    17 -> toggleKeepScreenOn()
-                    18 -> toggleBuzzOnReply()
-                    19 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    20 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    21 -> shareChatText()
-                    22 -> saveChatText()
-                    23 -> copyMessage()
-                    24 -> copyCodeBlock()
-                    25 -> copyHighlightedLink()
-                    26 -> readMessage()
-                    27 -> regenerateReply()
-                    28 -> rateReply()
-                    29 -> editMessage()
-                    30 -> clearTypedText()
-                    31 -> showFindDialog()
-                    32 -> imageActionsFromMenu()
-                    33 -> showSignInHelp()
-                    34 -> showHelp()
+                    11 -> eval("scrollEdge(1)")
+                    12 -> eval("scrollEdge(-1)")
+                    13 -> jumpMessage(1)
+                    14 -> jumpMessage(-1)
+                    15 -> targetView()?.reload()
+                    16 -> goForward()
+                    17 -> cycleTextSize()
+                    18 -> toggleKeepScreenOn()
+                    19 -> toggleBuzzOnReply()
+                    20 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    21 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    22 -> shareChatText()
+                    23 -> saveChatText()
+                    24 -> copyMessage()
+                    25 -> copyCodeBlock()
+                    26 -> copyHighlightedLink()
+                    27 -> readMessage()
+                    28 -> regenerateReply()
+                    29 -> rateReply()
+                    30 -> editMessage()
+                    31 -> clearTypedText()
+                    32 -> showFindDialog()
+                    33 -> imageActionsFromMenu()
+                    34 -> showSignInHelp()
+                    35 -> showHelp()
                 }
             }
             .create()
@@ -1818,7 +1851,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 28) return;
+              if (window.__flipgpt && window.__flipgpt.version === 29) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2352,7 +2385,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 28,
+                version: 29,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -3002,6 +3035,201 @@ internal class KeypadLayer(
                       }
                     }
                   }, 350);
+                  return 'opened';
+                },
+                accountMenu: function () {
+                  // Never click behind an open page menu/modal, and
+                  // never yank a draft being typed into account
+                  // screens.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  function labelOf(el) {
+                    return ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  function testidOf(el) {
+                    return (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                  }
+                  function textOf(el) {
+                    return (el.textContent || '').toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  // The profile control sits at the bottom of the
+                  // chat-history drawer: with the drawer closed it is
+                  // off-canvas, which visible() rightly rejects for
+                  // stepping but which is exactly the state this
+                  // exists to get past. So classify off-canvas
+                  // separately instead of discarding it; display:none
+                  // / visibility:hidden / zero-size / disabled still
+                  // never count. Opacity is not checked: a hover-only
+                  // control is still the control.
+                  function shape(el) {
+                    if (el.disabled) return null;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      return null;
+                    }
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return null;
+                    var st = window.getComputedStyle(el);
+                    if (st.display === 'none' ||
+                        st.visibility === 'hidden') return null;
+                    return { off: r.right <= 0 ||
+                      r.left >= window.innerWidth };
+                  }
+                  function find() {
+                    var els = document.querySelectorAll(
+                      'button,[role="button"],a[href]');
+                    var visProfile = null, visSettings = null,
+                      visWeak = null, offProfile = null,
+                      offSettings = null, offWeak = null;
+                    for (var i = 0; i < els.length; i++) {
+                      var el = els[i];
+                      var label = labelOf(el);
+                      // A stop control on screen means a reply is
+                      // still generating; account screens then would
+                      // fight the stream, so refuse and let the user
+                      // stop it first.
+                      if (testidOf(el) === 'stop-button' ||
+                          /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                        if (visible(el)) return { generating: true };
+                        continue;
+                      }
+                      var sh = shape(el);
+                      if (!sh) continue;
+                      // A profile mention inside a message, and the
+                      // composer's tool buttons, are not the account
+                      // control.
+                      if (el.closest && el.closest(
+                          '[data-message-author-role],form')) continue;
+                      var inChrome = !!(el.closest && el.closest(
+                        'nav,aside,header'));
+                      var testid = testidOf(el);
+                      var profile =
+                        /(profile|account|user)[-_ ]?(menu|button|avatar)/.test(testid) ||
+                        /(menu|button)[-_ ]?(profile|account)/.test(testid) ||
+                        /^(open )?(your |my )?(profile|account|user)( menu)?[.!]?$/.test(label) ||
+                        /(profile|account) menu/.test(label) ||
+                        /menu for (your )?(profile|account)/.test(label);
+                      // Some layouts put a plain Settings entry in
+                      // the drawer/header itself; that is the same
+                      // destination, but only in page chrome — a
+                      // Settings button elsewhere is some other
+                      // feature's.
+                      var settings = inChrome &&
+                        (label === 'settings' || textOf(el) === 'settings' ||
+                         /(^|[-_])settings($|[-_])/.test(testid));
+                      // Weak: a menu-opening chrome button carrying
+                      // the account's email or an avatar image. A
+                      // bare name is not guessed — clicking the wrong
+                      // drawer button helps nobody.
+                      var popup = (el.getAttribute('aria-haspopup') || '')
+                        .toLowerCase();
+                      var img = el.querySelector ?
+                        el.querySelector('img') : null;
+                      var imgAlt = img ?
+                        (img.getAttribute('alt') || '').toLowerCase() : '';
+                      var weak = inChrome &&
+                        (popup === 'menu' || popup === 'true') &&
+                        (textOf(el).indexOf('@') >= 0 ||
+                         /(profile|account|avatar)/.test(imgAlt) ||
+                         /\bavatar\b/.test(label));
+                      if (profile) {
+                        if (sh.off) { if (!offProfile) offProfile = el; }
+                        else if (!visProfile) visProfile = el;
+                      } else if (settings) {
+                        if (sh.off) { if (!offSettings) offSettings = el; }
+                        else if (!visSettings) visSettings = el;
+                      } else if (weak) {
+                        if (sh.off) { if (!offWeak) offWeak = el; }
+                        else if (!visWeak) visWeak = el;
+                      }
+                    }
+                    var target = visProfile || visSettings || visWeak ||
+                      offProfile || offSettings || offWeak;
+                    return { target: target,
+                      off: !!(target && target === (offProfile ||
+                        offSettings || offWeak) &&
+                        target !== visProfile && target !== visSettings &&
+                        target !== visWeak) };
+                  }
+                  function findSidebarToggle() {
+                    var els = document.querySelectorAll(
+                      'button,[role="button"],a[href]');
+                    for (var i = 0; i < els.length; i++) {
+                      var el = els[i];
+                      if (el.disabled || !visible(el)) continue;
+                      var label = labelOf(el) + ' ' + testidOf(el);
+                      if (/(open|show)[^.]{0,24}(sidebar|chat list|history|conversations)/.test(label)) {
+                        return el;
+                      }
+                    }
+                    return null;
+                  }
+                  var prev = liveCursor();
+                  // Land the orange cursor on the first entry once
+                  // the account menu (or settings dialog) opens,
+                  // unless the user already moved on or started
+                  // typing. If nothing opened and the button is
+                  // hover-invisible, put the cursor back where it
+                  // was instead of stranding it unseen.
+                  function press(target) {
+                    clickTarget(target);
+                    setTimeout(function () {
+                      if (realFocus() && isEditable(realFocus())) return;
+                      if (cursor && cursor !== target) return;
+                      var menu = openMenu();
+                      if (menu) {
+                        var inside = focusables(menu);
+                        if (inside.length) {
+                          clearRealFocus();
+                          mark(inside[0]);
+                          return;
+                        }
+                      }
+                      if (!visible(target)) {
+                        if (prev && prev !== target && prev.isConnected &&
+                            visible(prev)) {
+                          clearRealFocus();
+                          mark(prev, true);
+                        } else {
+                          cursor = null;
+                          unmark();
+                        }
+                      }
+                    }, 350);
+                  }
+                  var found = find();
+                  if (found.generating) return 'generating';
+                  if (!found.target) return 'none';
+                  if (!found.off) {
+                    press(found.target);
+                    return 'opened';
+                  }
+                  // Profile is inside the closed drawer: open the
+                  // drawer first, then press it once it is actually
+                  // on screen. One retry covers a slow slide-in; if
+                  // it still is not reachable the drawer is at
+                  // least open and the cursor sits on its toggle,
+                  // so stepping can take over from there.
+                  var toggle = findSidebarToggle();
+                  if (!toggle) return 'none';
+                  clickTarget(toggle);
+                  var attempts = 0;
+                  function tryPress() {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== toggle) return;
+                    var again = find();
+                    if (again.target && !again.off) {
+                      press(again.target);
+                      return;
+                    }
+                    attempts++;
+                    if (attempts < 2) setTimeout(tryPress, 450);
+                  }
+                  setTimeout(tryPress, 450);
                   return 'opened';
                 },
                 toggleVoice: function () {
