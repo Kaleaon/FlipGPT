@@ -109,12 +109,14 @@ class SettingsActivity : Activity() {
                 updateStatus.text = getString(R.string.update_up_to_date) + " (v$appVersion)"
             else -> {
                 updateStatus.text = getString(R.string.update_available, latestVersion)
-                MaterialAlertDialogBuilder(this)
+                val dialog = MaterialAlertDialogBuilder(this)
                     .setTitle("Update available")
                     .setMessage("Version $latestVersion is available. Open the download page in your browser?")
                     .setPositiveButton("Open") { _, _ -> openInBrowser(releaseUrl) }
                     .setNegativeButton("Cancel", null)
                     .show()
+                // RIGHT softkey = Back, as in every dialog (see Ui.kt).
+                dialog.rightSoftkeyIsBack()
             }
         }
     }

@@ -5,6 +5,8 @@ import android.content.Context
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.webgpt.app.R
 import org.webgpt.app.appPrefs
+import org.webgpt.app.focusPositiveButton
+import org.webgpt.app.rightSoftkeyIsBack
 
 /**
  * First-launch welcome dialog.
@@ -31,7 +33,7 @@ object WelcomeDialog {
     @JvmStatic
     fun showIfNeeded(activity: Activity) {
         if (!needsToShow(activity)) return
-        MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.welcome_title)
             .setMessage(R.string.welcome_body)
             .setCancelable(false)
@@ -40,5 +42,9 @@ object WelcomeDialog {
                 dialog.dismiss()
             }
             .show()
+        // Non-cancelable: RIGHT softkey is consumed, not a dismissal,
+        // and Understood starts focused so Center works with no touch.
+        dialog.rightSoftkeyIsBack(cancelable = false)
+        dialog.focusPositiveButton()
     }
 }

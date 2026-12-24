@@ -12,6 +12,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.webgpt.app.R
 import org.webgpt.app.openInBrowser
+import org.webgpt.app.rightSoftkeyIsBack
 
 /**
  * Material AlertDialog that hosts the WebView picker UI.
@@ -111,6 +112,9 @@ class WebViewManagerDialog @JvmOverloads constructor(
     override fun show(): AlertDialog {
         val dialog = super.show()
         managerDialog = dialog
+        // RIGHT softkey = Back. The non-cancelable forced pick only
+        // consumes it, so the softkey cannot bypass that gate.
+        dialog.rightSoftkeyIsBack(cancelable = managerCancelable)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { showInfoDialog() }
         // Keypad first: focus the first installed-provider row (or the
         // Refresh button when the list is empty) so Up/Down + Center work
@@ -145,7 +149,7 @@ class WebViewManagerDialog @JvmOverloads constructor(
     }
 
     private fun showInfoDialog() {
-        MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.webview_info_title)
             .setMessage(R.string.webview_info_body)
             .setPositiveButton(R.string.understood, null)
@@ -153,6 +157,9 @@ class WebViewManagerDialog @JvmOverloads constructor(
                 if (managerCancelable) managerDialog?.takeIf { it.isShowing }?.dismiss()
             }
             .show()
+        // RIGHT softkey = Back: cancels, so the handler above still
+        // decides whether the manager goes with it.
+        dialog.rightSoftkeyIsBack()
     }
 
     private fun buildSources(): List<WebViewSource> = listOf(

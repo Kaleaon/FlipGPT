@@ -61,6 +61,24 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun rightSoftkeyCancelsACancelableDialog() {
+        assertEquals(
+            KeyRouting.DialogBackAction.CANCEL,
+            KeyRouting.dialogBackAction(isCancelable = true),
+        )
+    }
+
+    @Test
+    fun rightSoftkeyCannotBypassANonCancelableDialog() {
+        // Welcome, offline-retry and the forced WebView pick are
+        // non-cancelable gates; the softkey is consumed, never a dismissal.
+        assertEquals(
+            KeyRouting.DialogBackAction.CONSUME,
+            KeyRouting.dialogBackAction(isCancelable = false),
+        )
+    }
+
+    @Test
     fun backWalksHistoryThenExits() {
         assertEquals(
             KeyRouting.BackAction.GO_BACK,

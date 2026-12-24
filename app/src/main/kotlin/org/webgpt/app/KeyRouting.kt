@@ -31,4 +31,18 @@ internal object KeyRouting {
         canGoBack -> BackAction.GO_BACK
         else -> BackAction.EXIT
     }
+
+    /** What RIGHT softkey does in a dialog window. */
+    enum class DialogBackAction { CANCEL, CONSUME }
+
+    /**
+     * Dialog windows do not treat the RIGHT softkey as Back on their own,
+     * so every dialog maps it explicitly (Ui.rightSoftkeyIsBack). A
+     * cancelable dialog cancels, exactly like the Back key, so cancel
+     * listeners still run. A non-cancelable dialog (welcome, offline
+     * retry, the forced WebView pick) only consumes the key: the softkey
+     * must never become a way around a gate Back cannot bypass either.
+     */
+    fun dialogBackAction(isCancelable: Boolean): DialogBackAction =
+        if (isCancelable) DialogBackAction.CANCEL else DialogBackAction.CONSUME
 }

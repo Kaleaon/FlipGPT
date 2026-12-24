@@ -235,6 +235,12 @@ internal class WebClients(private val activity: MainActivity) {
                     activity.finishAffinity()
                 }
                 .show()
+            // Non-cancelable: RIGHT softkey is consumed, not a dismissal
+            // (dismissing here would strand offlineDialog non-null and
+            // block every later offline dialog), and Retry starts
+            // focused so Center works with no touch.
+            offlineDialog?.rightSoftkeyIsBack(cancelable = false)
+            offlineDialog?.focusPositiveButton()
         }
     }
 

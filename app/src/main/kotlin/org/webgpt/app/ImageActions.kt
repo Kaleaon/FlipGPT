@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import android.util.Log
-import android.view.KeyEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -73,16 +72,8 @@ internal class ImageActions(private val activity: MainActivity) {
         view.findViewById<View>(R.id.action_cancel)?.setOnClickListener {
             dialog.dismiss()
         }
-        // RIGHT softkey = Back everywhere else; in a dialog window it does
-        // not dismiss on its own, so map it here (Back already dismisses).
-        dialog.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
-                if (event.action == KeyEvent.ACTION_DOWN) dialog.dismiss()
-                true
-            } else {
-                false
-            }
-        }
+        // RIGHT softkey = Back, as in every dialog (see Ui.kt).
+        dialog.rightSoftkeyIsBack()
         dialog.show()
         // Keypad: land focus on the first action so Center works at once.
         // Posted: requesting before the window settles can lose the focus.

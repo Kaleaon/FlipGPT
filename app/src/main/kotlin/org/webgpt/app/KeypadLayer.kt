@@ -360,20 +360,8 @@ internal class KeypadLayer(
                 }
             }
             .create()
-        dismissOnRightSoftkey(dialog)
+        dialog.rightSoftkeyIsBack()
         dialog.show()
-    }
-
-    /** RIGHT softkey = Back; dialog windows do not dismiss on it by default. */
-    private fun dismissOnRightSoftkey(dialog: androidx.appcompat.app.AlertDialog) {
-        dialog.setOnKeyListener { _, keyCode, event ->
-            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
-                if (event.action == KeyEvent.ACTION_DOWN) dialog.dismiss()
-                true
-            } else {
-                false
-            }
-        }
     }
 
     /** Image share/save without long-press: focused/largest visible image. */
@@ -395,7 +383,7 @@ internal class KeypadLayer(
             .setMessage(R.string.signin_help_body)
             .setPositiveButton(android.R.string.ok, null)
             .create()
-        dismissOnRightSoftkey(dialog)
+        dialog.rightSoftkeyIsBack()
         dialog.show()
     }
 
@@ -405,7 +393,7 @@ internal class KeypadLayer(
             .setMessage(R.string.keypad_help_body)
             .setPositiveButton(android.R.string.ok, null)
             .create()
-        dismissOnRightSoftkey(dialog)
+        dialog.rightSoftkeyIsBack()
         dialog.show()
     }
 
@@ -842,16 +830,7 @@ internal object GoogleSignInGuard {
                             }
                             .setNegativeButton(R.string.signin_blocked_stay, null)
                             .create()
-                        dialog.setOnKeyListener { _, keyCode, event ->
-                            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
-                                if (event.action == KeyEvent.ACTION_DOWN) {
-                                    dialog.dismiss()
-                                }
-                                true
-                            } else {
-                                false
-                            }
-                        }
+                        dialog.rightSoftkeyIsBack()
                         dialog.show()
                     }
                 }

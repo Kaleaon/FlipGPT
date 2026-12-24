@@ -2,7 +2,9 @@ package org.webgpt.app
 
 import android.content.Context
 import android.content.res.Configuration
+import android.view.KeyEvent
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 
 /** True while the system is in night mode. */
 internal val Context.isDarkMode: Boolean
@@ -11,4 +13,35 @@ internal val Context.isDarkMode: Boolean
 
 internal fun Context.longToast(message: CharSequence) {
     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+}
+
+/**
+ * RIGHT softkey = Back in a dialog window, which does not map it on its
+ * own. Cancelable dialogs cancel (cancel listeners run, same as the Back
+ * key); non-cancelable ones only consume the key so the softkey cannot
+ * bypass a gate. See KeyRouting.dialogBackAction.
+ */
+internal fun AlertDialog.rightSoftkeyIsBack(cancelable: Boolean = true) {
+    setOnKeyListener { _, keyCode, event ->
+        if (keyCode != KeyEvent.KEYCODE_SOFT_RIGHT) {
+            false
+        } else {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                KeyRouting.dialogBackAction(cancelable) ==
+                KeyRouting.DialogBackAction.CANCEL
+            ) {
+                cancel()
+            }
+            true
+        }
+    }
+}
+
+/**
+ * Lands D-pad focus on the positive button so Center activates it at
+ * once. Posted: requesting focus before the window settles can lose it.
+ */
+internal fun AlertDialog.focusPositiveButton() {
+    val button = getButton(AlertDialog.BUTTON_POSITIVE) ?: return
+    button.post { button.requestFocus() }
 }
