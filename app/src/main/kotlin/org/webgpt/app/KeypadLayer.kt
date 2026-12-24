@@ -13,7 +13,9 @@ import org.json.JSONTokener
  * no long-press). LEFT softkey (or Menu) opens the options menu, RIGHT
  * softkey (or Back) goes back, Up/Down scroll the page, Left/Right step a
  * visible highlight through the page's links, buttons and composer, and
- * Center activates the highlighted element.
+ * Center activates the highlighted element. The Call key toggles voice:
+ * it clicks the page's voice-mode / dictation control (or its end/stop
+ * control when voice is already running).
  *
  * The highlight is a virtual cursor (a CSS class), not real DOM focus:
  * really focusing the composer while stepping would trap Left/Right in
@@ -44,6 +46,9 @@ internal class KeypadLayer(
             }
             KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK -> {
                 if (event.repeatCount == 0) activity.handleBackKey()
+            }
+            KeyEvent.KEYCODE_CALL -> {
+                if (event.repeatCount == 0) toggleVoice()
             }
             KeyEvent.KEYCODE_DPAD_UP -> unlessEditing(event) { eval("scrollPage(-1)") }
             KeyEvent.KEYCODE_DPAD_DOWN -> unlessEditing(event) { eval("scrollPage(1)") }
@@ -86,6 +91,18 @@ internal class KeypadLayer(
         }
     }
 
+    /** Call key: start voice/dictation, or end it if already running. */
+    private fun toggleVoice() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleVoice();") { value ->
+            when (parseJsString(value)) {
+                "started" -> toast(activity.getString(R.string.keypad_voice_started))
+                "stopped" -> toast(activity.getString(R.string.keypad_voice_stopped))
+                else -> toast(activity.getString(R.string.keypad_voice_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -107,6 +124,7 @@ internal class KeypadLayer(
     private fun showMenu() {
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
+            activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_settings),
@@ -119,12 +137,13 @@ internal class KeypadLayer(
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> focusComposer()
-                    1 -> eval("newChat()")
-                    2 -> activity.webViewOrNull?.reload()
-                    3 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    4 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    5 -> imageActionsFromMenu()
-                    6 -> showHelp()
+                    1 -> toggleVoice()
+                    2 -> eval("newChat()")
+                    3 -> activity.webViewOrNull?.reload()
+                    4 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    5 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    6 -> imageActionsFromMenu()
+                    7 -> showHelp()
                 }
             }
             .show()
@@ -171,6 +190,7 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_SOFT_RIGHT,
             KeyEvent.KEYCODE_MENU,
             KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_CALL,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT,
@@ -187,7 +207,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt) return;
+              if (window.__flipgpt && window.__flipgpt.toggleVoice) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -334,6 +354,31 @@ internal class KeypadLayer(
                     return true;
                   }
                   return false;
+                },
+                toggleVoice: function () {
+                  var els = document.querySelectorAll('button,[role="button"]');
+                  var stop = null, start = null, dictate = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.getAttribute('data-testid') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase();
+                    if (/(end|stop|close|exit|leave)[^.]{0,24}(voice|call|conversation)/.test(label) ||
+                        /stop recording/.test(label)) {
+                      if (!stop) stop = el;
+                    } else if (/(start|begin|use|open)[^.]{0,24}voice|voice mode|voice chat/.test(label)) {
+                      if (!start) start = el;
+                    } else if (/dictat|microphone|start recording|(^| )mic( |$)/.test(label)) {
+                      if (!dictate) dictate = el;
+                    }
+                  }
+                  var target = stop || start || dictate;
+                  if (!target) return 'none';
+                  mark(target);
+                  target.click();
+                  return stop ? 'stopped' : 'started';
                 },
                 currentImageSrc: function () {
                   var cur = liveCursor();
