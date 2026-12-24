@@ -15,6 +15,8 @@ import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -788,6 +790,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_share_chat),
+            activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_link),
@@ -831,17 +834,18 @@ internal class KeypadLayer(
                     15 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     16 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     17 -> shareChatText()
-                    18 -> copyMessage()
-                    19 -> copyCodeBlock()
-                    20 -> copyHighlightedLink()
-                    21 -> readMessage()
-                    22 -> regenerateReply()
-                    23 -> editMessage()
-                    24 -> clearTypedText()
-                    25 -> showFindDialog()
-                    26 -> imageActionsFromMenu()
-                    27 -> showSignInHelp()
-                    28 -> showHelp()
+                    18 -> saveChatText()
+                    19 -> copyMessage()
+                    20 -> copyCodeBlock()
+                    21 -> copyHighlightedLink()
+                    22 -> readMessage()
+                    23 -> regenerateReply()
+                    24 -> editMessage()
+                    25 -> clearTypedText()
+                    26 -> showFindDialog()
+                    27 -> imageActionsFromMenu()
+                    28 -> showSignInHelp()
+                    29 -> showHelp()
                 }
             }
             .create()
@@ -915,6 +919,27 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_no_chat_share))
             } else {
                 activity.shareText(text, null)
+            }
+        }
+    }
+
+    /**
+     * Save the whole conversation as a plain-text file in the Download
+     * folder. Share chat as text hands it to another app right now;
+     * this keeps a copy on the phone for offline reading or moving off
+     * later. Same extraction as share, only on this explicit menu
+     * choice; the filename carries the chat title and a timestamp.
+     */
+    private fun saveChatText() {
+        val webView = activity.webViewOrNull ?: return
+        val title = webView.title
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.conversationText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrEmpty()) {
+                toast(activity.getString(R.string.keypad_no_chat_save))
+            } else {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                activity.downloads.saveTextFile(ChatSave.fileName(title, stamp), text + "\n")
             }
         }
     }

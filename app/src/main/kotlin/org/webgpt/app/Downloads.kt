@@ -210,6 +210,28 @@ internal class Downloads(private val activity: MainActivity) {
         withStoragePermission { saveBase64(base64, filename, mime) }
     }
 
+    /**
+     * Saves [text] as a plain-text file in the Download folder (the
+     * keypad menu's Save chat as text file). Same folder, permission
+     * gate and "Saved to Download/..." toast as a blob download, so a
+     * saved chat lands where every other save does.
+     */
+    fun saveTextFile(fileName: String, text: String) {
+        withStoragePermission {
+            thread(name = "text-save") {
+                try {
+                    val target = folder.open(fileName, "text/plain")
+                    target.stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    folder.scanLegacy(target.legacyFile, "text/plain")
+                    toast("Saved to Download/$fileName", long = true)
+                } catch (e: Exception) {
+                    Log.e(TAG, "saving text file failed", e)
+                    toast("Save failed: ${e.message}", long = true)
+                }
+            }
+        }
+    }
+
     private fun isRecentDuplicate(length: Int): Boolean = synchronized(saveLock) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastSaveAt < DEDUP_WINDOW_MS && length == lastSaveLength) return true

@@ -1,0 +1,47 @@
+package org.webgpt.app
+
+/**
+ * Filename for "Save chat as text file", kept pure for JVM tests.
+ * Share chat as text hands the conversation to another app; saving
+ * keeps a plain-text copy in the Download folder for offline reading
+ * or moving off the phone later. The page title (the chat's name)
+ * goes in the filename when the page provides a usable one, so a
+ * folder of saved chats stays tellable apart on a keypad file list.
+ */
+internal object ChatSave {
+
+    /** Long titles are cut so the date stamp always survives. */
+    const val MAX_TITLE_CHARS = 48
+
+    /**
+     * [stamp] is a pre-formatted local timestamp (yyyyMMdd-HHmmss)
+     * from the caller, so this stays free of clocks and timezones.
+     */
+    fun fileName(title: String?, stamp: String): String {
+        val clean = title.orEmpty()
+            .map { ch ->
+                when {
+                    ch.isLetterOrDigit() || ch == '-' || ch == '_' -> ch
+                    ch.isWhitespace() -> ' '
+                    else -> ' '
+                }
+            }
+            .joinToString("")
+            .replace(Regex(" +"), " ")
+            .trim()
+            .trim('-', '_', '.', ' ')
+            .take(MAX_TITLE_CHARS)
+            .trimEnd('-', '_', '.', ' ')
+        // A generic page title names no chat; skip it rather than
+        // filing every save under the product name twice.
+        val usable = clean.takeIf {
+            it.isNotEmpty() && !it.equals("ChatGPT", ignoreCase = true) &&
+                !it.equals("FlipGPT", ignoreCase = true)
+        }
+        return if (usable == null) {
+            "flipgpt-chat-$stamp.txt"
+        } else {
+            "flipgpt-chat-$usable-$stamp.txt"
+        }
+    }
+}
