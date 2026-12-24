@@ -409,6 +409,26 @@ internal class KeypadLayer(
     }
 
     /**
+     * Ask for a fresh answer from the menu: clicks the page's own
+     * regenerate/retry control for the newest reply. Without this,
+     * trying again meant stepping the highlight through every button
+     * under the reply to find a small retry icon. Refuses while a
+     * reply is still generating (stop it first) and never clicks
+     * behind an open page menu.
+     */
+    private fun regenerateReply() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.regenerateReply();") { value ->
+            when (parseJsString(value)) {
+                "clicked" -> toast(activity.getString(R.string.keypad_regenerate_started))
+                "generating" -> toast(activity.getString(R.string.keypad_regenerate_generating))
+                "menu" -> toast(activity.getString(R.string.keypad_regenerate_menu_open))
+                else -> toast(activity.getString(R.string.keypad_regenerate_none))
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -662,6 +682,7 @@ internal class KeypadLayer(
                     R.string.keypad_menu_read_reply
                 }
             ),
+            activity.getString(R.string.keypad_menu_regenerate),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -691,10 +712,11 @@ internal class KeypadLayer(
                     15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     16 -> copyLastReply()
                     17 -> readLastReply()
-                    18 -> showFindDialog()
-                    19 -> imageActionsFromMenu()
-                    20 -> showSignInHelp()
-                    21 -> showHelp()
+                    18 -> regenerateReply()
+                    19 -> showFindDialog()
+                    20 -> imageActionsFromMenu()
+                    21 -> showSignInHelp()
+                    22 -> showHelp()
                 }
             }
             .create()
@@ -1065,7 +1087,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 15) return;
+              if (window.__flipgpt && window.__flipgpt.version === 16) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1501,7 +1523,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 15,
+                version: 16,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1871,6 +1893,43 @@ internal class KeypadLayer(
                   if (!target) return 'none';
                   clickTarget(target);
                   return stop ? 'stopped' : 'sent';
+                },
+                regenerateReply: function () {
+                  var els = document.querySelectorAll(
+                    'button,[role="button"],[role="menuitem"]');
+                  var menu = openMenu();
+                  var target = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; regenerating then would fight the
+                    // stream, so refuse and let the user stop it first.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                    if (/regenerate|retry/.test(testid) ||
+                        /(^| )(regenerate|retry|try again|redo)( (response|reply|answer|generation))?[.!]?$/.test(label)) {
+                      // Keep the last match: the newest reply carries
+                      // the live retry control, older ones may be stale.
+                      target = el;
+                    }
+                  }
+                  if (!target) return 'none';
+                  // Never click behind an open page menu/modal; a retry
+                  // item inside that menu itself is fair game.
+                  if (menu && !menu.contains(target)) return 'menu';
+                  clickTarget(target);
+                  return 'clicked';
                 },
                 attachFile: function () {
                   var els = document.querySelectorAll('button,[role="button"]');
