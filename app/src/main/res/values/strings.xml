@@ -28,7 +28,7 @@
 
     <!-- First-launch welcome dialog -->
     <string name="welcome_title">Welcome to FlipGPT</string>
-    <string name="welcome_body">FlipGPT is a D-pad and feature-phone fork of WebGPT, built for keypad phones like the Schok SC3218.\n\nLeft softkey opens the menu (new chat, reload, settings, share, image actions, keypad help). Right softkey goes back. D-pad Up/Down scrolls, Left/Right steps the orange highlight through links and buttons, Center opens the highlighted item or starts typing. The Call key starts or ends voice.\n\nSign-in tip: if Google sign-in is blocked in the WebView, use email sign-in instead.</string>
+    <string name="welcome_body">FlipGPT is a D-pad and feature-phone fork of WebGPT, built for keypad phones like the Schok SC3218.\n\nLeft softkey opens the menu (new chat, reload, settings, share, image actions, keypad help). Right softkey goes back. D-pad Up/Down scrolls, Left/Right steps the orange highlight through links and buttons, Center opens the highlighted item or starts typing. The Call key starts or ends voice.\n\nSign in once and FlipGPT keeps you signed in across restarts. If Google sign-in is blocked in the WebView, use email sign-in instead.</string>
 
     <!-- Image actions bottom sheet -->
     <string name="image_actions_title">Image</string>

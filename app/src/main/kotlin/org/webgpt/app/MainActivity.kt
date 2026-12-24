@@ -512,6 +512,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        // Last chance to persist session cookies before teardown.
+        CookieManager.getInstance().flush()
         // A clean destroy is not a crash. Resetting here stops abandoned launches
         // (swipe-away) from counting toward the "pick another WebView" bounce.
         CrashTracker.reset()
