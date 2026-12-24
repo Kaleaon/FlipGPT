@@ -16,7 +16,8 @@ import org.json.JSONTokener
 /**
  * D-pad / softkey layer for keypad phones (Schok SC3218: no touchscreen,
  * no long-press). LEFT softkey (or Menu) opens the options menu, RIGHT
- * softkey (or Back) goes back, Up/Down scroll the page, Left/Right step a
+ * softkey (or Back, or the End key) goes back, Up/Down scroll the page,
+ * Left/Right step a
  * visible highlight through the page's links, buttons and composer, and
  * Center activates the highlighted element. The Call key toggles voice:
  * it clicks the page's voice-mode / dictation control (or its end/stop
@@ -83,7 +84,8 @@ internal class KeypadLayer(
                     showMenu()
                 }
             }
-            KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK -> {
+            KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_ENDCALL -> {
                 if (event.repeatCount == 0) backOrStopTyping()
             }
             KeyEvent.KEYCODE_CALL -> {
@@ -337,6 +339,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_composer),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
+            activity.getString(R.string.keypad_menu_latest),
+            activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
@@ -351,12 +355,16 @@ internal class KeypadLayer(
                     0 -> focusComposer()
                     1 -> toggleVoice()
                     2 -> evalMain("newChat()")
-                    3 -> targetView()?.reload()
-                    4 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    5 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    6 -> imageActionsFromMenu()
-                    7 -> showSignInHelp()
-                    8 -> showHelp()
+                    // Long threads: Up/Down pages 65% at a time, so the
+                    // ends of a chat need a one-step jump from the menu.
+                    3 -> eval("scrollEdge(1)")
+                    4 -> eval("scrollEdge(-1)")
+                    5 -> targetView()?.reload()
+                    6 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    7 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    8 -> imageActionsFromMenu()
+                    9 -> showSignInHelp()
+                    10 -> showHelp()
                 }
             }
             .create()
@@ -447,6 +455,7 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_SOFT_RIGHT,
             KeyEvent.KEYCODE_MENU,
             KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_ENDCALL,
             KeyEvent.KEYCODE_CALL,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
@@ -464,7 +473,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 4) return;
+              if (window.__flipgpt && window.__flipgpt.version === 5) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -616,7 +625,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 4,
+                version: 5,
                 isEditing: function () { return isEditable(document.activeElement); },
                 blurEditing: function () {
                   var el = document.activeElement;
@@ -666,6 +675,29 @@ internal class KeypadLayer(
                     if (dir < 0 && c.scrollTop <= 2) continue;
                     c.scrollTop = Math.max(0, Math.min(max,
                       c.scrollTop + dir * Math.round(c.clientHeight * 0.65)));
+                    return true;
+                  }
+                  return false;
+                },
+                scrollEdge: function (dir) {
+                  var cands = [];
+                  var root = document.scrollingElement || document.documentElement;
+                  if (root) cands.push(root);
+                  var divs = document.querySelectorAll('main,div');
+                  for (var i = 0; i < divs.length; i++) {
+                    var el = divs[i];
+                    if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 200) {
+                      cands.push(el);
+                    }
+                  }
+                  cands.sort(function (a, b) {
+                    return (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight);
+                  });
+                  for (var j = 0; j < cands.length; j++) {
+                    var c = cands[j];
+                    var max = c.scrollHeight - c.clientHeight;
+                    if (max <= 0) continue;
+                    c.scrollTop = dir > 0 ? max : 0;
                     return true;
                   }
                   return false;

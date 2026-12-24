@@ -57,9 +57,10 @@ class SettingsActivity : Activity() {
         UpdateChecker.findDownloadedApk(this)?.delete()
     }
 
-    /** RIGHT softkey = Back, same as the main screen. */
+    /** RIGHT softkey (and the End key) = Back, same as the main screen. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+        if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT ||
+            event.keyCode == KeyEvent.KEYCODE_ENDCALL) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) finish()
             return true
         }
