@@ -787,6 +787,13 @@ internal class KeypadLayer(
                     activity.appPrefs.getInt(App.PREF_TEXT_ZOOM, TextZoom.DEFAULT)
                 ),
             ),
+            activity.getString(
+                if (activity.keepScreenOnEnabled()) {
+                    R.string.keypad_menu_keep_screen_on
+                } else {
+                    R.string.keypad_menu_keep_screen_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_share_chat),
@@ -831,21 +838,22 @@ internal class KeypadLayer(
                     12 -> targetView()?.reload()
                     13 -> goForward()
                     14 -> cycleTextSize()
-                    15 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    16 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    17 -> shareChatText()
-                    18 -> saveChatText()
-                    19 -> copyMessage()
-                    20 -> copyCodeBlock()
-                    21 -> copyHighlightedLink()
-                    22 -> readMessage()
-                    23 -> regenerateReply()
-                    24 -> editMessage()
-                    25 -> clearTypedText()
-                    26 -> showFindDialog()
-                    27 -> imageActionsFromMenu()
-                    28 -> showSignInHelp()
-                    29 -> showHelp()
+                    15 -> toggleKeepScreenOn()
+                    16 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    17 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    18 -> shareChatText()
+                    19 -> saveChatText()
+                    20 -> copyMessage()
+                    21 -> copyCodeBlock()
+                    22 -> copyHighlightedLink()
+                    23 -> readMessage()
+                    24 -> regenerateReply()
+                    25 -> editMessage()
+                    26 -> clearTypedText()
+                    27 -> showFindDialog()
+                    28 -> imageActionsFromMenu()
+                    29 -> showSignInHelp()
+                    30 -> showHelp()
                 }
             }
             .create()
@@ -1291,6 +1299,26 @@ internal class KeypadLayer(
         activity.webViewOrNull?.settings?.textZoom = next
         activity.popups.topPopup()?.settings?.textZoom = next
         toast(activity.getString(R.string.keypad_text_size_set, next))
+    }
+
+    /**
+     * Keep screen on: reading a long answer (or listening to it) on
+     * a keypad phone means no touch to stop the sleep timer dimming
+     * the screen mid-reply. Persisted, applied to the window at
+     * once, and only while FlipGPT is in front.
+     */
+    private fun toggleKeepScreenOn() {
+        val next = !activity.keepScreenOnEnabled()
+        activity.setKeepScreenOn(next)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_keep_screen_on_set
+                } else {
+                    R.string.keypad_keep_screen_off_set
+                }
+            )
+        )
     }
 
     private fun showSignInHelp() {

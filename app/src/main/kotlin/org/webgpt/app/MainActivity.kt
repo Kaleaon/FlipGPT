@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -85,6 +86,7 @@ class MainActivity : Activity() {
         if (!passesWebViewPreLaunchChecks()) return
 
         setContentView(R.layout.activity_main)
+        applyKeepScreenOn()
 
         webView = findViewById(R.id.activity_main_webview)
         rootLayout = webView.parent as ViewGroup
@@ -118,6 +120,29 @@ class MainActivity : Activity() {
             // navigation. Skipped when restored: the launch intent is stale, and re-processing it
             // after a rotation or process restart would re-copy an old share to the clipboard.
             share.handleShareIntent(intent)
+        }
+    }
+
+    /**
+     * Keep-screen-on (menu toggle): a long reply, read-aloud, or slow
+     * keypad typing can outlast the phone's sleep timer, and a flip
+     * phone gives no touch to wake it with. Off by default; when on,
+     * the flag holds only while this window is in front, so closing
+     * the flip or leaving the app still lets the phone sleep.
+     */
+    internal fun keepScreenOnEnabled(): Boolean =
+        appPrefs.getBoolean(App.PREF_KEEP_SCREEN_ON, false)
+
+    internal fun setKeepScreenOn(enabled: Boolean) {
+        appPrefs.edit().putBoolean(App.PREF_KEEP_SCREEN_ON, enabled).apply()
+        applyKeepScreenOn()
+    }
+
+    private fun applyKeepScreenOn() {
+        if (keepScreenOnEnabled()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
