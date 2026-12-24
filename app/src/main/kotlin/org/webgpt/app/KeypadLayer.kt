@@ -610,7 +610,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 12) return;
+              if (window.__flipgpt && window.__flipgpt.version === 13) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -655,18 +655,22 @@ internal class KeypadLayer(
                 }
                 return null;
               }
-              function focusables() {
+              function focusables(scope) {
                 // Page menus/popovers (attach menu, model picker, a
                 // message's ... menu) are usually divs with menuitem /
                 // option / tab roles, not buttons: without those roles
                 // Left/Right stepped straight past an open menu and it
-                // could not be operated at all on a keypad.
+                // could not be operated at all on a keypad. With a scope
+                // (the open menu/modal) only its own items are stops:
+                // stepping must never wander onto the page behind it,
+                // and a long chat's 300-stop cap must not cut the menu
+                // items (usually last in the DOM) out of the list.
                 var sel = 'a[href],button,input,textarea,select,summary,img,' +
                   '[contenteditable="true"],[role="button"],[role="link"],' +
                   '[role="menuitem"],[role="menuitemcheckbox"],' +
                   '[role="menuitemradio"],[role="option"],[role="tab"],' +
                   '[role="switch"],[role="checkbox"],[role="radio"],[tabindex]';
-                var all = document.querySelectorAll(sel);
+                var all = (scope || document).querySelectorAll(sel);
                 var out = [];
                 for (var i = 0; i < all.length && out.length < 300; i++) {
                   var el = all[i];
@@ -888,6 +892,18 @@ internal class KeypadLayer(
                 }
                 return found;
               }
+              // A modal dialog alone (not a menu/listbox): typing focus
+              // must land inside it, never in the composer behind it.
+              // A plain menu does not trap typing that way.
+              function openModal() {
+                var els = document.querySelectorAll(
+                  '[role="dialog"][aria-modal="true"]');
+                var found = null;
+                for (var i = 0; i < els.length; i++) {
+                  if (visible(els[i])) found = els[i];
+                }
+                return found;
+              }
               function menuClosed(m) {
                 return !m || !m.isConnected || !visible(m);
               }
@@ -943,7 +959,7 @@ internal class KeypadLayer(
                 }
               }
               window.__flipgpt = {
-                version: 12,
+                version: 13,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -997,11 +1013,23 @@ internal class KeypadLayer(
                   return true;
                 },
                 focusFirstEditable: function () {
-                  var el = composer();
-                  if (!el) {
-                    var list = focusables();
-                    for (var i = 0; i < list.length; i++) {
-                      if (isEditable(list[i])) { el = list[i]; break; }
+                  var modal = openModal();
+                  var el = null;
+                  if (modal) {
+                    // A modal (sign-in, share) owns typing: its first
+                    // field, never the composer behind it. No field in
+                    // the modal means no typing target at all.
+                    var inside = focusables(modal);
+                    for (var j = 0; j < inside.length; j++) {
+                      if (isEditable(inside[j])) { el = inside[j]; break; }
+                    }
+                  } else {
+                    el = composer();
+                    if (!el) {
+                      var list = focusables();
+                      for (var i = 0; i < list.length; i++) {
+                        if (isEditable(list[i])) { el = list[i]; break; }
+                      }
                     }
                   }
                   if (!el) return false;
@@ -1083,9 +1111,15 @@ internal class KeypadLayer(
                   // any real focus a click/page left behind first, or its
                   // blue ring stays parked while orange moves.
                   clearRealFocus();
-                  var list = focusables();
+                  // An open page menu/modal traps stepping inside
+                  // itself: the cursor must not wander onto the page
+                  // behind it (and a cursor left on the trigger steps
+                  // in, not onward through the background).
+                  var menu = openMenu();
+                  var list = focusables(menu);
                   if (!list.length) return false;
                   var cur = liveCursor();
+                  if (menu && cur && !menu.contains(cur)) cur = null;
                   var idx = cur ? list.indexOf(cur) : -1;
                   if (idx < 0) {
                     mark(dir > 0 ? list[0] : list[list.length - 1]);
@@ -1096,6 +1130,18 @@ internal class KeypadLayer(
                 },
                 activate: function () {
                   var cur = liveCursor();
+                  var menu = openMenu();
+                  if (menu && (!cur || !menu.contains(cur))) {
+                    // Center with a menu/modal up and the cursor still
+                    // on its trigger (or nowhere) steps into the menu;
+                    // it must not re-click the trigger or jump to the
+                    // composer behind the modal.
+                    var inside = focusables(menu);
+                    if (!inside.length) return 'none';
+                    clearRealFocus();
+                    mark(inside[0]);
+                    return 'menu';
+                  }
                   if (!cur) {
                     return this.focusComposer() ? 'editable' : 'none';
                   }
@@ -1116,6 +1162,10 @@ internal class KeypadLayer(
                 focusComposer: function () {
                   var el = composer();
                   if (!el) return false;
+                  var modal = openModal();
+                  // Behind a modal the composer is not a typing target;
+                  // the caller falls back to the modal's first field.
+                  if (modal && !modal.contains(el)) return false;
                   handOff(el);
                   return true;
                 },
