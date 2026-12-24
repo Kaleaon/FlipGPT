@@ -2069,7 +2069,14 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 34) return;
+              // One version value for both the guard and the installed
+              // object below: when they were two literals they drifted
+              // (guard 34, object 33), so every key re-ran this whole
+              // script, resetting the cursor to null — Left/Right
+              // stepping restarted at the first stop on every press —
+              // and stacked another pair of focus listeners each time.
+              var VERSION = 35;
+              if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2654,7 +2661,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 33,
+                version: VERSION,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
