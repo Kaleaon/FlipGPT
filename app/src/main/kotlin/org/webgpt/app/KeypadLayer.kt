@@ -350,6 +350,23 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Open/close the page's chat-history sidebar from the menu. Previous
+     * chats live in that drawer; without this, reaching one meant stepping
+     * the highlight through the whole page hoping to land on the small
+     * sidebar toggle. Opening also highlights the first chat in the list.
+     */
+    private fun toggleChatList() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleChatList();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(activity.getString(R.string.keypad_chat_list_opened))
+                "closed" -> toast(activity.getString(R.string.keypad_chat_list_closed))
+                else -> toast(activity.getString(R.string.keypad_chat_list_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -387,6 +404,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
+            activity.getString(R.string.keypad_menu_chat_list),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_reload),
@@ -406,17 +424,18 @@ internal class KeypadLayer(
                     2 -> attachFile()
                     3 -> toggleVoice()
                     4 -> evalMain("newChat()")
+                    5 -> toggleChatList()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    5 -> eval("scrollEdge(1)")
-                    6 -> eval("scrollEdge(-1)")
-                    7 -> targetView()?.reload()
-                    8 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    9 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    10 -> copyLastReply()
-                    11 -> imageActionsFromMenu()
-                    12 -> showSignInHelp()
-                    13 -> showHelp()
+                    6 -> eval("scrollEdge(1)")
+                    7 -> eval("scrollEdge(-1)")
+                    8 -> targetView()?.reload()
+                    9 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    10 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    11 -> copyLastReply()
+                    12 -> imageActionsFromMenu()
+                    13 -> showSignInHelp()
+                    14 -> showHelp()
                 }
             }
             .create()
@@ -545,7 +564,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 9) return;
+              if (window.__flipgpt && window.__flipgpt.version === 10) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -560,8 +579,15 @@ internal class KeypadLayer(
                 if (!el || !el.getBoundingClientRect) return false;
                 var r = el.getBoundingClientRect();
                 if (r.width < 4 || r.height < 4) return false;
+                // Off-canvas horizontally = a closed drawer (the chat-list
+                // sidebar): its links must not join Left/Right stepping,
+                // or the orange cursor walks onto invisible items and
+                // movement looks jammed. Below-the-fold stays visible:
+                // stepping scrolls those into view on purpose.
+                if (r.right <= 0 || r.left >= window.innerWidth) return false;
                 var st = window.getComputedStyle(el);
-                return st.display !== 'none' && st.visibility !== 'hidden';
+                return st.display !== 'none' && st.visibility !== 'hidden' &&
+                  st.opacity !== '0';
               }
               function isEditable(el) {
                 if (!el) return false;
@@ -778,7 +804,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 9,
+                version: 10,
                 isEditing: function () {
                   var a = document.activeElement;
                   if (!isEditable(a)) return false;
@@ -935,6 +961,53 @@ internal class KeypadLayer(
                     return true;
                   }
                   return false;
+                },
+                toggleChatList: function () {
+                  var els = document.querySelectorAll(
+                    'button,[role="button"],a[href]');
+                  var open = null, close = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.getAttribute('data-testid') || '')).toLowerCase();
+                    if (!close &&
+                        /(close|hide)[^.]{0,24}(sidebar|chat list|history|conversations)/.test(label)) {
+                      close = el;
+                    } else if (!open &&
+                        (/(open|show)[^.]{0,24}(sidebar|chat list|history|conversations)/.test(label) ||
+                         /^\s*(chat history|conversations|chat list)\s*$/.test(
+                           (el.getAttribute('aria-label') || '').toLowerCase()))) {
+                      open = el;
+                    }
+                  }
+                  // A closed drawer's close button is off-canvas and
+                  // visible() already excluded it, so a surviving close
+                  // toggle means the drawer is open — prefer it even if
+                  // an open toggle also stayed on screen.
+                  var target = close || open;
+                  if (!target) return 'none';
+                  clickTarget(target);
+                  if (close) return 'closed';
+                  // Land the orange cursor on the first chat once the
+                  // drawer slides in, unless the user already moved on
+                  // or started typing in the meantime.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var links = document.querySelectorAll(
+                      'a[href*="/c/"], nav a[href]');
+                    for (var j = 0; j < links.length; j++) {
+                      var a = links[j];
+                      if (!visible(a)) continue;
+                      if (/new chat/i.test(a.getAttribute('aria-label') || '')) continue;
+                      clearRealFocus();
+                      mark(a);
+                      return;
+                    }
+                  }, 350);
+                  return 'opened';
                 },
                 toggleVoice: function () {
                   var els = document.querySelectorAll('button,[role="button"]');
