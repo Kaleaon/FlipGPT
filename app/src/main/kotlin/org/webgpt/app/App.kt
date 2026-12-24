@@ -53,5 +53,6 @@ class App : Application() {
         const val PREF_MULTITAP = "multitap_typing"
         const val PREF_TEXT_ZOOM = "text_zoom"
         const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
+        const val PREF_BUZZ_ON_REPLY = "buzz_on_reply"
     }
 }

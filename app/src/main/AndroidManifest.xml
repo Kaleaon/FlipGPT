@@ -7,7 +7,9 @@
          ACCESS_NETWORK_STATE; CAMERA/RECORD_AUDIO are requested on demand for
          voice mode and photo upload. WRITE_EXTERNAL_STORAGE is only used on
          Android 9 and below (Android 10+ saves via MediaStore). The unused
-         location/wifi/vibrate/wake-lock/download permissions were removed. -->
+         location/wifi/wake-lock/download permissions were removed.
+         VIBRATE is for the buzz-when-a-reply-finishes watch. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Self-update: hand a verified downloaded APK to the system
          installer (which still asks the user). Android 8+ also needs

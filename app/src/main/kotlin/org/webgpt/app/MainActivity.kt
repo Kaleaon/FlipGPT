@@ -478,6 +478,7 @@ class MainActivity : Activity() {
         // to a WebView-picker bounce. A genuine crash loop still trips it,
         // because those launches die in the foreground before the first pause.
         CrashTracker.reset()
+        keypad.stopReplyWatch()
         // Pause JS timers and layout so a streaming chat does not drain the battery in the background.
         webViewOrNull?.onPause()
         popups.pauseAll()
@@ -488,6 +489,7 @@ class MainActivity : Activity() {
         super.onResume()
         webViewOrNull?.onResume()
         popups.resumeAll()
+        keypad.startReplyWatch()
     }
 
     /** Persists the back/forward list so [restoreWebViewState] can reopen the conversation. */

@@ -5,8 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
@@ -99,6 +103,16 @@ internal class KeypadLayer(
     // instead of at the top (see MenuCursor). Session-only on purpose:
     // a fresh launch starts at "Type a message" again.
     private var lastMenuIndex = 0
+
+    // Buzz-when-finished watch (see ReplyWatch): polls the page's
+    // stop-button state while the activity is in front, so a long
+    // answer landing while the phone sits face-up nearby (or while
+    // listening with eyes elsewhere) announces itself. Foreground
+    // only on purpose: onPause pauses the WebView, so a backgrounded
+    // reply is not streaming anyway.
+    private var replyWatchState = ReplyWatch.State()
+    private var replyWatchRunning = false
+    private val replyWatchRunnable = Runnable { pollReplyState() }
 
     // Read-aloud state: the speech engine is created on first use (its
     // init is async, so a reply asked for before it is ready waits in
@@ -495,7 +509,14 @@ internal class KeypadLayer(
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.sendOrStop();") { value ->
             when (parseJsString(value)) {
                 "sent" -> toast(activity.getString(R.string.keypad_message_sent))
-                "stopped" -> toast(activity.getString(R.string.keypad_reply_stopped))
+                "stopped" -> {
+                    // The user stopped it themselves; the finish buzz
+                    // would only tell them what they just did.
+                    replyWatchState = ReplyWatch.suppressNext(
+                        replyWatchState, SystemClock.uptimeMillis()
+                    )
+                    toast(activity.getString(R.string.keypad_reply_stopped))
+                }
                 else -> toast(activity.getString(R.string.keypad_nothing_to_send))
             }
         }
@@ -933,6 +954,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_keep_screen_off
                 }
             ),
+            activity.getString(
+                if (buzzOnReplyEnabled()) {
+                    R.string.keypad_menu_buzz_on
+                } else {
+                    R.string.keypad_menu_buzz_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_share_chat),
@@ -979,22 +1007,23 @@ internal class KeypadLayer(
                     13 -> goForward()
                     14 -> cycleTextSize()
                     15 -> toggleKeepScreenOn()
-                    16 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    17 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    18 -> shareChatText()
-                    19 -> saveChatText()
-                    20 -> copyMessage()
-                    21 -> copyCodeBlock()
-                    22 -> copyHighlightedLink()
-                    23 -> readMessage()
-                    24 -> regenerateReply()
-                    25 -> rateReply()
-                    26 -> editMessage()
-                    27 -> clearTypedText()
-                    28 -> showFindDialog()
-                    29 -> imageActionsFromMenu()
-                    30 -> showSignInHelp()
-                    31 -> showHelp()
+                    16 -> toggleBuzzOnReply()
+                    17 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    18 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    19 -> shareChatText()
+                    20 -> saveChatText()
+                    21 -> copyMessage()
+                    22 -> copyCodeBlock()
+                    23 -> copyHighlightedLink()
+                    24 -> readMessage()
+                    25 -> regenerateReply()
+                    26 -> rateReply()
+                    27 -> editMessage()
+                    28 -> clearTypedText()
+                    29 -> showFindDialog()
+                    30 -> imageActionsFromMenu()
+                    31 -> showSignInHelp()
+                    32 -> showHelp()
                 }
             }
             .create()
@@ -1308,6 +1337,7 @@ internal class KeypadLayer(
 
     /** Release the speech engine with the activity. */
     fun shutdown() {
+        stopReplyWatch()
         stopReading()
         tts?.shutdown()
         tts = null
@@ -1462,6 +1492,88 @@ internal class KeypadLayer(
         )
     }
 
+    private fun buzzOnReplyEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_BUZZ_ON_REPLY, true)
+
+    /**
+     * Buzz when a reply finishes: a long answer landing while the
+     * phone sits nearby (or while listening) should announce itself
+     * — there is no touch to keep checking with. On by default,
+     * persisted, and only while FlipGPT is in front.
+     */
+    private fun toggleBuzzOnReply() {
+        val next = !buzzOnReplyEnabled()
+        activity.appPrefs.edit().putBoolean(App.PREF_BUZZ_ON_REPLY, next).apply()
+        if (!next) replyWatchState = ReplyWatch.State()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_buzz_on_set
+                } else {
+                    R.string.keypad_buzz_off_set
+                }
+            )
+        )
+    }
+
+    /** Called from MainActivity.onResume: start watching for finishes. */
+    fun startReplyWatch() {
+        if (replyWatchRunning) return
+        replyWatchRunning = true
+        handler.postDelayed(replyWatchRunnable, REPLY_POLL_MS)
+    }
+
+    /** Called from MainActivity.onPause and shutdown. */
+    fun stopReplyWatch() {
+        replyWatchRunning = false
+        handler.removeCallbacks(replyWatchRunnable)
+        replyWatchState = ReplyWatch.State()
+    }
+
+    private fun pollReplyState() {
+        if (!replyWatchRunning) return
+        handler.postDelayed(replyWatchRunnable, REPLY_POLL_MS)
+        // The toggle is read every poll so turning it on in the menu
+        // takes effect without a relaunch; off means no page queries.
+        if (!buzzOnReplyEnabled()) {
+            replyWatchState = ReplyWatch.State()
+            return
+        }
+        // A sign-in popup means the chat behind it is not generating;
+        // asking it would only read a stale stop button.
+        if (activity.popups.hasOpenPopup()) return
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.replyState();"
+        ) { value ->
+            if (!replyWatchRunning) return@evaluateJavascript
+            val result = ReplyWatch.observe(
+                replyWatchState,
+                generating = parseJsString(value) == "generating",
+                nowMs = SystemClock.uptimeMillis(),
+            )
+            replyWatchState = result.state
+            if (result.buzz) buzzReplyFinished()
+        }
+    }
+
+    private fun buzzReplyFinished() {
+        val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE)
+            as? Vibrator
+        if (vibrator?.hasVibrator() == true) {
+            val pattern = longArrayOf(0L, 140L, 90L, 140L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createWaveform(pattern, -1)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(pattern, -1)
+            }
+        }
+        toast(activity.getString(R.string.keypad_reply_finished))
+    }
+
     private fun showSignInHelp() {
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.signin_help_title)
@@ -1504,6 +1616,7 @@ internal class KeypadLayer(
         val MODE_LABELS = arrayOf("abc", "Abc", "ABC", "123")
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
+        const val REPLY_POLL_MS = 2_500L
 
         /** "draft:<chars>" token in the helper's backState answer. */
         val DRAFT_STATE = Regex("draft:(\\d+)")
@@ -1557,7 +1670,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 25) return;
+              if (window.__flipgpt && window.__flipgpt.version === 26) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2065,7 +2178,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 25,
+                version: 26,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -2489,6 +2602,30 @@ internal class KeypadLayer(
                   if (!target) return 'none';
                   clickTarget(target);
                   return stop ? 'stopped' : 'started';
+                },
+                replyState: function () {
+                  // The stop control on screen is the page's own
+                  // "still generating" signal — the same one
+                  // sendOrStop presses. Polled by the buzz watch;
+                  // read-only, never clicks anything.
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || ''))
+                      .toLowerCase().replace(/\s+/g, ' ').trim();
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                  }
+                  return 'idle';
                 },
                 sendOrStop: function () {
                   var els = document.querySelectorAll('button,[role="button"]');
