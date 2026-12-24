@@ -806,6 +806,49 @@ internal class KeypadLayer(
     }
 
     /**
+     * Temporary chat on/off from the menu. The page's own toggle is a
+     * small header icon, so turning a one-off private chat on (or back
+     * off) meant stepping the highlight through the whole page to find
+     * it. The helper presses only that control — never a chat in the
+     * list that merely mentions temporary — and refuses while a draft
+     * is typed (switching starts a fresh chat and would throw the
+     * draft away), while a reply is generating, and behind an open
+     * page menu. When the control does not say which way it was set,
+     * the toast stays neutral instead of claiming a private chat the
+     * page may not have started.
+     */
+    private fun toggleTemporaryChat() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.toggleTemporaryChat();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "on" -> toast(
+                    activity.getString(R.string.keypad_temporary_on)
+                )
+                "off" -> toast(
+                    activity.getString(R.string.keypad_temporary_off)
+                )
+                "toggled" -> toast(
+                    activity.getString(R.string.keypad_temporary_toggled)
+                )
+                "draft" -> toast(
+                    activity.getString(R.string.keypad_temporary_draft)
+                )
+                "generating" -> toast(
+                    activity.getString(R.string.keypad_temporary_generating)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_temporary_menu_open)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_temporary_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Open/close the page's chat-history sidebar from the menu. Previous
      * chats live in that drawer; without this, reaching one meant stepping
      * the highlight through the whole page hoping to land on the small
@@ -1182,6 +1225,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_dictate),
             activity.getString(R.string.keypad_menu_new_chat),
+            activity.getString(R.string.keypad_menu_temporary),
             activity.getString(R.string.keypad_menu_chat_list),
             activity.getString(R.string.keypad_menu_search_chats),
             activity.getString(R.string.keypad_menu_choose_model),
@@ -1251,40 +1295,41 @@ internal class KeypadLayer(
                     5 -> toggleVoice()
                     6 -> dictateMessage()
                     7 -> evalMain("newChat()")
-                    8 -> toggleChatList()
-                    9 -> searchChats()
-                    10 -> chooseModel()
-                    11 -> chatOptions()
-                    12 -> accountMenu()
+                    8 -> toggleTemporaryChat()
+                    9 -> toggleChatList()
+                    10 -> searchChats()
+                    11 -> chooseModel()
+                    12 -> chatOptions()
+                    13 -> accountMenu()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    13 -> eval("scrollEdge(1)")
-                    14 -> eval("scrollEdge(-1)")
-                    15 -> jumpMessage(1)
-                    16 -> jumpMessage(-1)
-                    17 -> targetView()?.reload()
-                    18 -> goForward()
-                    19 -> cycleTextSize()
-                    20 -> toggleKeepScreenOn()
-                    21 -> toggleBuzzOnReply()
-                    22 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    23 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    24 -> shareChatText()
-                    25 -> saveChatText()
-                    26 -> copyMessage()
-                    27 -> copyCodeBlock()
-                    28 -> copyHighlightedLink()
-                    29 -> readMessage()
-                    30 -> regenerateReply()
-                    31 -> continueReply()
-                    32 -> replyVersion()
-                    33 -> rateReply()
-                    34 -> editMessage()
-                    35 -> clearTypedText()
-                    36 -> showFindDialog()
-                    37 -> imageActionsFromMenu()
-                    38 -> showSignInHelp()
-                    39 -> showHelp()
+                    14 -> eval("scrollEdge(1)")
+                    15 -> eval("scrollEdge(-1)")
+                    16 -> jumpMessage(1)
+                    17 -> jumpMessage(-1)
+                    18 -> targetView()?.reload()
+                    19 -> goForward()
+                    20 -> cycleTextSize()
+                    21 -> toggleKeepScreenOn()
+                    22 -> toggleBuzzOnReply()
+                    23 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    24 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    25 -> shareChatText()
+                    26 -> saveChatText()
+                    27 -> copyMessage()
+                    28 -> copyCodeBlock()
+                    29 -> copyHighlightedLink()
+                    30 -> readMessage()
+                    31 -> regenerateReply()
+                    32 -> continueReply()
+                    33 -> replyVersion()
+                    34 -> rateReply()
+                    35 -> editMessage()
+                    36 -> clearTypedText()
+                    37 -> showFindDialog()
+                    38 -> imageActionsFromMenu()
+                    39 -> showSignInHelp()
+                    40 -> showHelp()
                 }
             }
             .create()
@@ -2024,7 +2069,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 33) return;
+              if (window.__flipgpt && window.__flipgpt.version === 34) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2907,6 +2952,87 @@ internal class KeypadLayer(
                     return true;
                   }
                   return false;
+                },
+                toggleTemporaryChat: function () {
+                  // Never click behind an open page menu/modal.
+                  if (openMenu()) return 'menu';
+                  // Switching temporary mode starts a fresh chat, so
+                  // a typed draft (being edited or paused) would be
+                  // thrown away; refuse and let the user send or
+                  // clear it first, the same protection Back gives.
+                  var comp = composer();
+                  if (comp && draftTextLength(comp) > 0) return 'draft';
+                  if (isEditable(document.activeElement)) return 'draft';
+                  var els = document.querySelectorAll(
+                    'button,[role="button"],[role="switch"],' +
+                    '[role="menuitemcheckbox"],a[href]');
+                  var target = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; switching chats then would fight
+                    // the stream, so refuse and let the user stop it.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                    // A mention inside a message, a composer tool, or
+                    // a saved chat whose title says temporary is
+                    // content, not the toggle.
+                    if (el.closest && el.closest(
+                        '[data-message-author-role],form')) continue;
+                    var href = (el.getAttribute('href') || '');
+                    if (href.indexOf('/c/') >= 0) continue;
+                    var text = (el.textContent || '').toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    if (!target &&
+                        (/temporary[-_ ]?chat/.test(testid) ||
+                         /temporary[^.]{0,24}(chat|mode)/.test(label) ||
+                         /(turn|switch|toggle|enable|disable|start|exit|leave|close)[^.]{0,24}temporary/.test(label) ||
+                         text === 'temporary chat')) {
+                      target = el;
+                    }
+                  }
+                  if (!target) return 'none';
+                  // Which way it was set, when the control says so:
+                  // pressed/checked state, an on/off data-state, or a
+                  // label that names the direction it will take. A
+                  // bare icon with none of those answers 'toggled'
+                  // rather than claiming a private chat started.
+                  var state = null;
+                  var pressed = target.getAttribute('aria-pressed');
+                  var checked = target.getAttribute('aria-checked');
+                  var dataState = (target.getAttribute('data-state') || '')
+                    .toLowerCase();
+                  var tlabel = ((target.getAttribute('aria-label') || '') +
+                    ' ' + (target.getAttribute('title') || ''))
+                    .toLowerCase();
+                  if (pressed === 'true' || checked === 'true' ||
+                      dataState === 'checked' || dataState === 'on' ||
+                      /(turn|switch|toggle) off|disable|exit|leave|close/.test(tlabel) &&
+                        /temporary/.test(tlabel)) {
+                    state = 'on';
+                  } else if (pressed === 'false' || checked === 'false' ||
+                      dataState === 'unchecked' || dataState === 'off' ||
+                      /(turn|switch|toggle) on|enable|start/.test(tlabel) &&
+                        /temporary/.test(tlabel)) {
+                    state = 'off';
+                  } else if (/[?&]temporary-chat=true/.test(
+                      location.search || '')) {
+                    state = 'on';
+                  }
+                  clickTarget(target);
+                  if (state === 'on') return 'off';
+                  if (state === 'off') return 'on';
+                  return 'toggled';
                 },
                 toggleChatList: function () {
                   var els = document.querySelectorAll(
