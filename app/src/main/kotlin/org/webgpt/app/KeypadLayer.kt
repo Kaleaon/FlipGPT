@@ -83,6 +83,11 @@ internal class KeypadLayer(
     private var findQuery: String? = null
     private var findView: WebView? = null
 
+    // Menu cursor: the entry last chosen, so the menu reopens there
+    // instead of at the top (see MenuCursor). Session-only on purpose:
+    // a fresh launch starts at "Type a message" again.
+    private var lastMenuIndex = 0
+
     // Read-aloud state: the speech engine is created on first use (its
     // init is async, so a reply asked for before it is ready waits in
     // pendingRead), and speaking tracks whether chunks are queued so
@@ -693,6 +698,7 @@ internal class KeypadLayer(
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.keypad_menu_title)
             .setItems(items) { _, which ->
+                lastMenuIndex = which
                 when (which) {
                     0 -> focusComposer()
                     1 -> pasteFromClipboard()
@@ -726,6 +732,58 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
+        applyMenuCursor(dialog, items.size)
+    }
+
+    /**
+     * Lands the menu cursor on the entry last chosen and gives the
+     * list its keypad manners (see MenuCursor): Up at the top wraps
+     * to the bottom, Down at the bottom wraps to the top, and
+     * Left/Right jump a page. Posted: setting the selection before
+     * the window settles can lose it, same as focusPositiveButton.
+     * The list's own key listener is used so the dialog-level
+     * right-softkey handler stays untouched.
+     */
+    private fun applyMenuCursor(
+        dialog: androidx.appcompat.app.AlertDialog,
+        count: Int,
+    ) {
+        val list = dialog.listView ?: return
+        list.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) {
+                false
+            } else {
+                val current = list.selectedItemPosition
+                val target = when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> MenuCursor.wrapTarget(
+                        current, -1, count, event.repeatCount
+                    )
+                    KeyEvent.KEYCODE_DPAD_DOWN -> MenuCursor.wrapTarget(
+                        current, 1, count, event.repeatCount
+                    )
+                    KeyEvent.KEYCODE_DPAD_LEFT ->
+                        MenuCursor.pageJump(current, -1, count)
+                    KeyEvent.KEYCODE_DPAD_RIGHT ->
+                        MenuCursor.pageJump(current, 1, count)
+                    else -> null
+                }
+                if (target == null || target == current) {
+                    // No wrap/page move: Up/Down keep their normal
+                    // one-step move; Left/Right at an end stay put
+                    // instead of hunting for focus outside the list.
+                    keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                        keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                } else {
+                    list.setSelection(target)
+                    true
+                }
+            }
+        }
+        val start = MenuCursor.sanitize(lastMenuIndex, count)
+        list.post {
+            list.requestFocus()
+            list.setSelection(start)
+        }
     }
 
     /**
