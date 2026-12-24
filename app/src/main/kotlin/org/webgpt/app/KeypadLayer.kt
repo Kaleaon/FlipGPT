@@ -537,6 +537,26 @@ internal class KeypadLayer(
     }
 
     /**
+     * Continue a cut-off reply from the menu: clicks the page's own
+     * Continue generating control. A long answer that stops mid-way
+     * leaves that button below the reply, buried in Left/Right
+     * stepping through every link and button in the thread. Refuses
+     * while a reply is still generating and never clicks behind an
+     * open page menu.
+     */
+    private fun continueReply() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.continueReply();") { value ->
+            when (parseJsString(value)) {
+                "clicked" -> toast(activity.getString(R.string.keypad_continue_started))
+                "generating" -> toast(activity.getString(R.string.keypad_continue_generating))
+                "menu" -> toast(activity.getString(R.string.keypad_continue_menu_open))
+                else -> toast(activity.getString(R.string.keypad_continue_none))
+            }
+        }
+    }
+
+    /**
      * Switch between versions of a reply from the menu: after a
      * regenerate or an edit, the page keeps the earlier answers
      * behind a small previous/next switcher under the reply that
@@ -1184,6 +1204,7 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(R.string.keypad_menu_regenerate),
+            activity.getString(R.string.keypad_menu_continue),
             activity.getString(R.string.keypad_menu_version),
             activity.getString(R.string.keypad_menu_rate),
             activity.getString(R.string.keypad_menu_edit_message),
@@ -1230,14 +1251,15 @@ internal class KeypadLayer(
                     27 -> copyHighlightedLink()
                     28 -> readMessage()
                     29 -> regenerateReply()
-                    30 -> replyVersion()
-                    31 -> rateReply()
-                    32 -> editMessage()
-                    33 -> clearTypedText()
-                    34 -> showFindDialog()
-                    35 -> imageActionsFromMenu()
-                    36 -> showSignInHelp()
-                    37 -> showHelp()
+                    30 -> continueReply()
+                    31 -> replyVersion()
+                    32 -> rateReply()
+                    33 -> editMessage()
+                    34 -> clearTypedText()
+                    35 -> showFindDialog()
+                    36 -> imageActionsFromMenu()
+                    37 -> showSignInHelp()
+                    38 -> showHelp()
                 }
             }
             .create()
@@ -1977,7 +1999,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 31) return;
+              if (window.__flipgpt && window.__flipgpt.version === 32) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2562,7 +2584,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 31,
+                version: 32,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -3515,6 +3537,45 @@ internal class KeypadLayer(
                   if (!target) return 'none';
                   // Never click behind an open page menu/modal; a retry
                   // item inside that menu itself is fair game.
+                  if (menu && !menu.contains(target)) return 'menu';
+                  clickTarget(target);
+                  return 'clicked';
+                },
+                continueReply: function () {
+                  var els = document.querySelectorAll(
+                    'button,[role="button"],[role="menuitem"]');
+                  var menu = openMenu();
+                  var target = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means the reply is still
+                    // coming; continuing then would fight the stream.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                    // The label must name continuing the reply: a bare
+                    // Continue is just as likely a sign-in or setup
+                    // step, and pressing that from here would be wrong.
+                    if (/continue[-_ ]?(generating|response|reply|answer|generation)/.test(testid) ||
+                        /^continue (generating|response|reply|answer|generation)[.!]?$/.test(label)) {
+                      // Keep the last match: the newest cut-off reply
+                      // carries the live control.
+                      target = el;
+                    }
+                  }
+                  if (!target) return 'none';
+                  // Never click behind an open page menu/modal; a
+                  // continue item inside that menu itself is fair game.
                   if (menu && !menu.contains(target)) return 'menu';
                   clickTarget(target);
                   return 'clicked';
