@@ -468,6 +468,25 @@ internal class KeypadLayer(
     }
 
     /**
+     * Open the page's model picker from the menu. The switcher is a
+     * small header button; without this, changing model meant stepping
+     * the highlight through the whole page to reach it, even though
+     * the list it opens is already D-pad steppable. Refuses while a
+     * reply is generating and never clicks behind an open page menu.
+     */
+    private fun chooseModel() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.chooseModel();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(activity.getString(R.string.keypad_model_opened))
+                "generating" -> toast(activity.getString(R.string.keypad_model_generating))
+                "menu" -> toast(activity.getString(R.string.keypad_model_menu_open))
+                else -> toast(activity.getString(R.string.keypad_model_none))
+            }
+        }
+    }
+
+    /**
      * Forward through page history, from the menu or a Forward key.
      * Back is the right softkey, but after going back there was no
      * keypad way forward again except re-navigating from scratch — a
@@ -665,6 +684,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_chat_list),
+            activity.getString(R.string.keypad_menu_choose_model),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_next_message),
@@ -708,27 +728,28 @@ internal class KeypadLayer(
                     4 -> toggleVoice()
                     5 -> evalMain("newChat()")
                     6 -> toggleChatList()
+                    7 -> chooseModel()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    7 -> eval("scrollEdge(1)")
-                    8 -> eval("scrollEdge(-1)")
-                    9 -> jumpMessage(1)
-                    10 -> jumpMessage(-1)
-                    11 -> targetView()?.reload()
-                    12 -> goForward()
-                    13 -> cycleTextSize()
-                    14 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    16 -> shareChatText()
-                    17 -> copyMessage()
-                    18 -> copyCodeBlock()
-                    19 -> copyHighlightedLink()
-                    20 -> readMessage()
-                    21 -> regenerateReply()
-                    22 -> showFindDialog()
-                    23 -> imageActionsFromMenu()
-                    24 -> showSignInHelp()
-                    25 -> showHelp()
+                    8 -> eval("scrollEdge(1)")
+                    9 -> eval("scrollEdge(-1)")
+                    10 -> jumpMessage(1)
+                    11 -> jumpMessage(-1)
+                    12 -> targetView()?.reload()
+                    13 -> goForward()
+                    14 -> cycleTextSize()
+                    15 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    16 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    17 -> shareChatText()
+                    18 -> copyMessage()
+                    19 -> copyCodeBlock()
+                    20 -> copyHighlightedLink()
+                    21 -> readMessage()
+                    22 -> regenerateReply()
+                    23 -> showFindDialog()
+                    24 -> imageActionsFromMenu()
+                    25 -> showSignInHelp()
+                    26 -> showHelp()
                 }
             }
             .create()
@@ -1247,7 +1268,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 20) return;
+              if (window.__flipgpt && window.__flipgpt.version === 21) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1683,7 +1704,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 20,
+                version: 21,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -2003,6 +2024,70 @@ internal class KeypadLayer(
                       mark(a);
                       return;
                     }
+                  }, 350);
+                  return 'opened';
+                },
+                chooseModel: function () {
+                  // Never click behind an open page menu/modal: the
+                  // model list is itself a menu, so one already up
+                  // means step inside it or close it first.
+                  if (openMenu()) return 'menu';
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var strong = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; switching model then would fight
+                    // the stream, so refuse and let the user stop it.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                    // The switcher lives in the page header, never in
+                    // a message or the chat-history drawer; a model
+                    // name mentioned there is not the control.
+                    if (el.closest && el.closest(
+                        'nav,aside,[data-message-author-role]')) continue;
+                    var popup = (el.getAttribute('aria-haspopup') || '')
+                      .toLowerCase();
+                    var opensList = popup === 'menu' ||
+                      popup === 'listbox' || popup === 'true';
+                    if (!strong &&
+                        /model[-_ ]?(switcher|selector|picker)/.test(testid)) {
+                      strong = el;
+                    } else if (!weak && opensList &&
+                        (/(choose|select|switch|change)[^.]{0,24}model/.test(label) ||
+                         /^model\b/.test(label) ||
+                         /^(chatgpt|gpt[-\s]?\d|o\d)/.test(
+                           (el.textContent || '').toLowerCase()
+                             .replace(/\s+/g, ' ').trim()))) {
+                      weak = el;
+                    }
+                  }
+                  var target = strong || weak;
+                  if (!target) return 'none';
+                  clickTarget(target);
+                  // Land the orange cursor on the first model once
+                  // the list opens, unless the user already moved on
+                  // or started typing in the meantime.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var menu = openMenu();
+                    if (!menu) return;
+                    var inside = focusables(menu);
+                    if (!inside.length) return;
+                    clearRealFocus();
+                    mark(inside[0]);
                   }, 350);
                   return 'opened';
                 },
