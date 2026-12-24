@@ -633,7 +633,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 13) return;
+              if (window.__flipgpt && window.__flipgpt.version === 14) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -981,8 +981,78 @@ internal class KeypadLayer(
                   document.documentElement.dispatchEvent(ev);
                 }
               }
+              function stepFocus(dir) {
+                // Stepping means the virtual cursor is in charge: blur
+                // any real focus a click/page left behind first, or its
+                // blue ring stays parked while orange moves.
+                clearRealFocus();
+                // An open page menu/modal traps stepping inside
+                // itself: the cursor must not wander onto the page
+                // behind it (and a cursor left on the trigger steps
+                // in, not onward through the background).
+                var menu = openMenu();
+                var list = focusables(menu);
+                if (!list.length) return false;
+                var cur = liveCursor();
+                if (menu && cur && !menu.contains(cur)) cur = null;
+                var idx = cur ? list.indexOf(cur) : -1;
+                if (idx < 0) {
+                  mark(dir > 0 ? list[0] : list[list.length - 1]);
+                } else {
+                  mark(list[(idx + dir + list.length) % list.length]);
+                }
+                return true;
+              }
+              // Scrollable containers, largest first. With a scope (an
+              // open menu/modal) only that element and its descendants
+              // count, and a shorter box qualifies: a menu list is
+              // rarely 200px tall, but it is still what Up/Down must
+              // move, never the chat behind it.
+              function scrollCandidates(scope) {
+                var cands = [];
+                var minHeight = scope ? 80 : 200;
+                if (scope) {
+                  if (scope.scrollHeight > scope.clientHeight + 40 &&
+                      scope.clientHeight > minHeight) cands.push(scope);
+                } else {
+                  var root = document.scrollingElement ||
+                    document.documentElement;
+                  if (root) cands.push(root);
+                }
+                var divs = (scope || document).querySelectorAll('main,div');
+                for (var i = 0; i < divs.length; i++) {
+                  var el = divs[i];
+                  if (el.scrollHeight > el.clientHeight + 40 &&
+                      el.clientHeight > minHeight) {
+                    cands.push(el);
+                  }
+                }
+                cands.sort(function (a, b) {
+                  return (b.clientWidth * b.clientHeight) -
+                    (a.clientWidth * a.clientHeight);
+                });
+                return cands;
+              }
+              function scrollWithin(scope, dir, edge) {
+                var cands = scrollCandidates(scope);
+                for (var j = 0; j < cands.length; j++) {
+                  var c = cands[j];
+                  var max = c.scrollHeight - c.clientHeight;
+                  if (max <= 0) continue;
+                  if (!edge) {
+                    if (dir > 0 && c.scrollTop >= max - 2) continue;
+                    if (dir < 0 && c.scrollTop <= 2) continue;
+                    c.scrollTop = Math.max(0, Math.min(max,
+                      c.scrollTop + dir * Math.round(c.clientHeight * 0.65)));
+                  } else {
+                    c.scrollTop = dir > 0 ? max : 0;
+                  }
+                  return true;
+                }
+                return false;
+              }
               window.__flipgpt = {
-                version: 13,
+                version: 14,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1066,55 +1136,40 @@ internal class KeypadLayer(
                   return insertText(s);
                 },
                 scrollPage: function (dir) {
+                  // Up/Down is the natural direction for a vertical
+                  // page menu/modal, and it was the last leak out of
+                  // one: it scrolled the chat behind the menu while
+                  // Left/Right, Center, typing and Back were already
+                  // trapped inside. With a menu/modal up, Up/Down
+                  // steps its items like Left/Right does; a menu with
+                  // no stops (a reading dialog) scrolls itself.
+                  var menu = openMenu();
+                  if (menu) {
+                    if (focusables(menu).length) return stepFocus(dir);
+                    clearStrayFocus();
+                    return scrollWithin(menu, dir, false);
+                  }
                   clearStrayFocus();
-                  var cands = [];
-                  var root = document.scrollingElement || document.documentElement;
-                  if (root) cands.push(root);
-                  var divs = document.querySelectorAll('main,div');
-                  for (var i = 0; i < divs.length; i++) {
-                    var el = divs[i];
-                    if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 200) {
-                      cands.push(el);
-                    }
-                  }
-                  cands.sort(function (a, b) {
-                    return (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight);
-                  });
-                  for (var j = 0; j < cands.length; j++) {
-                    var c = cands[j];
-                    var max = c.scrollHeight - c.clientHeight;
-                    if (max <= 0) continue;
-                    if (dir > 0 && c.scrollTop >= max - 2) continue;
-                    if (dir < 0 && c.scrollTop <= 2) continue;
-                    c.scrollTop = Math.max(0, Math.min(max,
-                      c.scrollTop + dir * Math.round(c.clientHeight * 0.65)));
-                    return true;
-                  }
-                  return false;
+                  return scrollWithin(null, dir, false);
                 },
                 scrollEdge: function (dir) {
-                  clearStrayFocus();
-                  var cands = [];
-                  var root = document.scrollingElement || document.documentElement;
-                  if (root) cands.push(root);
-                  var divs = document.querySelectorAll('main,div');
-                  for (var i = 0; i < divs.length; i++) {
-                    var el = divs[i];
-                    if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 200) {
-                      cands.push(el);
+                  // Jump to latest/top must not scroll the page
+                  // behind an open menu/modal either: inside one it
+                  // lands on the first/last item, or scrolls the
+                  // menu itself to its end when it has no stops.
+                  var menu = openMenu();
+                  if (menu) {
+                    var list = focusables(menu);
+                    if (list.length) {
+                      clearRealFocus();
+                      mark(dir > 0 ? list[list.length - 1] : list[0]);
+                      return true;
                     }
+                    clearStrayFocus();
+                    return scrollWithin(menu, dir, true);
                   }
-                  cands.sort(function (a, b) {
-                    return (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight);
-                  });
-                  for (var j = 0; j < cands.length; j++) {
-                    var c = cands[j];
-                    var max = c.scrollHeight - c.clientHeight;
-                    if (max <= 0) continue;
-                    c.scrollTop = dir > 0 ? max : 0;
-                    return true;
-                  }
-                  return false;
+                  clearStrayFocus();
+                  return scrollWithin(null, dir, true);
                 },
                 primeFocus: function () {
                   // Popup may have autofocused a field (blue ring) before
@@ -1129,28 +1184,7 @@ internal class KeypadLayer(
                   mark(list[0]);
                   return true;
                 },
-                stepFocus: function (dir) {
-                  // Stepping means the virtual cursor is in charge: blur
-                  // any real focus a click/page left behind first, or its
-                  // blue ring stays parked while orange moves.
-                  clearRealFocus();
-                  // An open page menu/modal traps stepping inside
-                  // itself: the cursor must not wander onto the page
-                  // behind it (and a cursor left on the trigger steps
-                  // in, not onward through the background).
-                  var menu = openMenu();
-                  var list = focusables(menu);
-                  if (!list.length) return false;
-                  var cur = liveCursor();
-                  if (menu && cur && !menu.contains(cur)) cur = null;
-                  var idx = cur ? list.indexOf(cur) : -1;
-                  if (idx < 0) {
-                    mark(dir > 0 ? list[0] : list[list.length - 1]);
-                  } else {
-                    mark(list[(idx + dir + list.length) % list.length]);
-                  }
-                  return true;
-                },
+                stepFocus: stepFocus,
                 activate: function () {
                   var cur = liveCursor();
                   var menu = openMenu();
