@@ -758,6 +758,36 @@ internal class KeypadLayer(
     }
 
     /**
+     * Open this chat's own options (rename, archive, delete, share)
+     * from the menu. The page only shows that control on hover/tap —
+     * in the header, or beside the current chat in the drawer — so on
+     * a keypad a chat could not be renamed or deleted at all. The
+     * helper never guesses another chat's options button in the
+     * drawer: only the header control, or the one in the current
+     * chat's own row, counts. Refuses while typing (rename would yank
+     * the draft), while a reply is generating, and behind an open
+     * page menu.
+     */
+    private fun chatOptions() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.chatOptions();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(activity.getString(R.string.keypad_chat_options_opened))
+                "generating" -> toast(
+                    activity.getString(R.string.keypad_chat_options_generating)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_chat_options_menu_open)
+                )
+                "editing" -> toast(
+                    activity.getString(R.string.keypad_chat_options_typing)
+                )
+                else -> toast(activity.getString(R.string.keypad_chat_options_none))
+            }
+        }
+    }
+
+    /**
      * Forward through page history, from the menu or a Forward key.
      * Back is the right softkey, but after going back there was no
      * keypad way forward again except re-navigating from scratch — a
@@ -957,6 +987,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_chat_list),
             activity.getString(R.string.keypad_menu_search_chats),
             activity.getString(R.string.keypad_menu_choose_model),
+            activity.getString(R.string.keypad_menu_chat_options),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_next_message),
@@ -1020,33 +1051,34 @@ internal class KeypadLayer(
                     6 -> toggleChatList()
                     7 -> searchChats()
                     8 -> chooseModel()
+                    9 -> chatOptions()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    9 -> eval("scrollEdge(1)")
-                    10 -> eval("scrollEdge(-1)")
-                    11 -> jumpMessage(1)
-                    12 -> jumpMessage(-1)
-                    13 -> targetView()?.reload()
-                    14 -> goForward()
-                    15 -> cycleTextSize()
-                    16 -> toggleKeepScreenOn()
-                    17 -> toggleBuzzOnReply()
-                    18 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    19 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    20 -> shareChatText()
-                    21 -> saveChatText()
-                    22 -> copyMessage()
-                    23 -> copyCodeBlock()
-                    24 -> copyHighlightedLink()
-                    25 -> readMessage()
-                    26 -> regenerateReply()
-                    27 -> rateReply()
-                    28 -> editMessage()
-                    29 -> clearTypedText()
-                    30 -> showFindDialog()
-                    31 -> imageActionsFromMenu()
-                    32 -> showSignInHelp()
-                    33 -> showHelp()
+                    10 -> eval("scrollEdge(1)")
+                    11 -> eval("scrollEdge(-1)")
+                    12 -> jumpMessage(1)
+                    13 -> jumpMessage(-1)
+                    14 -> targetView()?.reload()
+                    15 -> goForward()
+                    16 -> cycleTextSize()
+                    17 -> toggleKeepScreenOn()
+                    18 -> toggleBuzzOnReply()
+                    19 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    20 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    21 -> shareChatText()
+                    22 -> saveChatText()
+                    23 -> copyMessage()
+                    24 -> copyCodeBlock()
+                    25 -> copyHighlightedLink()
+                    26 -> readMessage()
+                    27 -> regenerateReply()
+                    28 -> rateReply()
+                    29 -> editMessage()
+                    30 -> clearTypedText()
+                    31 -> showFindDialog()
+                    32 -> imageActionsFromMenu()
+                    33 -> showSignInHelp()
+                    34 -> showHelp()
                 }
             }
             .create()
@@ -1786,7 +1818,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 27) return;
+              if (window.__flipgpt && window.__flipgpt.version === 28) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2320,7 +2352,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 27,
+                version: 28,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -2808,6 +2840,167 @@ internal class KeypadLayer(
                     if (!inside.length) return;
                     clearRealFocus();
                     mark(inside[0]);
+                  }, 350);
+                  return 'opened';
+                },
+                chatOptions: function () {
+                  // Never click behind an open page menu/modal, and
+                  // never yank a draft being typed into a rename box.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  // The control is hover-only (opacity 0 until the
+                  // header or the drawer row is touched), so visible()
+                  // would reject exactly what this exists to reach.
+                  // Still refuse display:none / visibility:hidden,
+                  // zero-size, off-canvas (a closed drawer) and
+                  // disabled controls.
+                  function usable(el) {
+                    if (el.disabled) return false;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      return false;
+                    }
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return false;
+                    if (r.right <= 0 || r.left >= window.innerWidth) {
+                      return false;
+                    }
+                    var st = window.getComputedStyle(el);
+                    return st.display !== 'none' &&
+                      st.visibility !== 'hidden';
+                  }
+                  function labelOf(el) {
+                    return ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  function testidOf(el) {
+                    return (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                  }
+                  function isOptions(el) {
+                    var label = labelOf(el);
+                    return /(conversation|chat)[-_ ]?(options|menu)/.test(
+                        testidOf(el)) ||
+                      /^(open )?(conversation|chat) options\b/.test(label) ||
+                      /^options for (this )?(conversation|chat)\b/.test(label);
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var header = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    var label = labelOf(el);
+                    // A stop control on screen means a reply is still
+                    // generating; renaming or deleting then would
+                    // fight the stream, so refuse and let the user
+                    // stop it first.
+                    if (testidOf(el) === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      if (visible(el)) return 'generating';
+                      continue;
+                    }
+                    if (!usable(el)) continue;
+                    // A message's own ... menu and the composer's
+                    // tool buttons are not this chat's options.
+                    if (el.closest && el.closest(
+                        '[data-message-author-role],form')) continue;
+                    // Every chat in the drawer carries an options
+                    // button with the same label; one of those must
+                    // never be guessed as this chat's (deleting the
+                    // wrong chat is the failure that matters). Only
+                    // a header control counts here; the drawer's is
+                    // identified by its row below.
+                    if (el.closest && el.closest('nav,aside')) continue;
+                    if (!header && isOptions(el)) {
+                      header = el;
+                    } else if (!weak &&
+                        /^(more options|more|options)[.!]?$/.test(label)) {
+                      var popup = (el.getAttribute('aria-haspopup') || '')
+                        .toLowerCase();
+                      if (popup === 'menu' || popup === 'true') weak = el;
+                    }
+                  }
+                  var target = header;
+                  if (!target) {
+                    // Drawer path: the current chat's own row. The
+                    // row is named by its link (href matching this
+                    // page, or aria-current), and the search widens
+                    // only while the container still holds that one
+                    // chat, so a neighbour's button can never match.
+                    var links = document.querySelectorAll('a[href]');
+                    var byHref = null, byCurrent = null;
+                    for (var j = 0; j < links.length; j++) {
+                      var a = links[j];
+                      var href = (a.getAttribute('href') || '')
+                        .split('#')[0].split('?')[0];
+                      var path = href.replace(/^https?:\/\/[^\/]+/, '');
+                      if (!byHref && path && location.pathname &&
+                          path === location.pathname) {
+                        byHref = a;
+                      }
+                      var cur = (a.getAttribute('aria-current') || '')
+                        .toLowerCase();
+                      if (!byCurrent && (cur === 'true' || cur === 'page')) {
+                        byCurrent = a;
+                      }
+                    }
+                    var current = byHref || byCurrent;
+                    var box = current && current.parentElement;
+                    for (var depth = 0; box && depth < 6 && !target;
+                         depth++) {
+                      var chatLinks = box.querySelectorAll ?
+                        box.querySelectorAll('a[href*="/c/"]') : [];
+                      if (chatLinks.length > 1) break;
+                      var buttons = box.querySelectorAll ?
+                        box.querySelectorAll('button,[role="button"]') : [];
+                      for (var k = 0; k < buttons.length; k++) {
+                        var b = buttons[k];
+                        if (!usable(b)) continue;
+                        if (b.closest && b.closest(
+                            '[data-message-author-role],form')) continue;
+                        if (isOptions(b) ||
+                            /^(more options|more|options)[.!]?$/.test(
+                              labelOf(b))) {
+                          target = b;
+                          break;
+                        }
+                      }
+                      box = box.parentElement;
+                    }
+                  }
+                  if (!target) target = weak;
+                  if (!target) return 'none';
+                  var prev = liveCursor();
+                  clickTarget(target);
+                  // Land the orange cursor on the first option once
+                  // the menu opens, unless the user already moved on
+                  // or started typing in the meantime. If no menu
+                  // opened and the button is hover-invisible, put the
+                  // cursor back where it was instead of leaving it
+                  // on an element nobody can see.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var menu = openMenu();
+                    if (menu) {
+                      var inside = focusables(menu);
+                      if (inside.length) {
+                        clearRealFocus();
+                        mark(inside[0]);
+                        return;
+                      }
+                    }
+                    if (!visible(target)) {
+                      if (prev && prev !== target && prev.isConnected &&
+                          visible(prev)) {
+                        clearRealFocus();
+                        mark(prev, true);
+                      } else {
+                        cursor = null;
+                        unmark();
+                      }
+                    }
                   }, 350);
                   return 'opened';
                 },
