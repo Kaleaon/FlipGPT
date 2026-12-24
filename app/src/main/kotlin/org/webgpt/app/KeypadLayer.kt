@@ -675,6 +675,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_reply),
+            activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(
                 if (speaking || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
@@ -711,12 +712,13 @@ internal class KeypadLayer(
                     14 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     16 -> copyLastReply()
-                    17 -> readLastReply()
-                    18 -> regenerateReply()
-                    19 -> showFindDialog()
-                    20 -> imageActionsFromMenu()
-                    21 -> showSignInHelp()
-                    22 -> showHelp()
+                    17 -> copyCodeBlock()
+                    18 -> readLastReply()
+                    19 -> regenerateReply()
+                    20 -> showFindDialog()
+                    21 -> imageActionsFromMenu()
+                    22 -> showSignInHelp()
+                    23 -> showHelp()
                 }
             }
             .create()
@@ -740,6 +742,29 @@ internal class KeypadLayer(
                     as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT reply", text))
                 toast(activity.getString(R.string.keypad_reply_copied, text.length))
+            }
+        }
+    }
+
+    /**
+     * Copy a code block to the clipboard. Copy last reply takes the whole
+     * answer, language header and prose included; the page's own copy
+     * button on a code block is a small target buried in Left/Right
+     * stepping. The helper picks the highlighted message's first block,
+     * else the block on screen, else the newest reply's last block.
+     * Leading indentation is kept; only trailing newlines go.
+     */
+    private fun copyCodeBlock() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.codeBlockText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_code))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT code", text))
+                toast(activity.getString(R.string.keypad_code_copied, text.length))
             }
         }
     }
@@ -1087,7 +1112,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 16) return;
+              if (window.__flipgpt && window.__flipgpt.version === 17) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1523,7 +1548,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 16,
+                version: 17,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1967,6 +1992,69 @@ internal class KeypadLayer(
                   var text = (el.innerText || el.textContent || '').trim();
                   if (!text) return null;
                   return text.length > 100000 ? text.slice(0, 100000) : text;
+                },
+                codeBlockText: function () {
+                  function codeText(pre) {
+                    if (!pre) return null;
+                    // The code element only: a block header (language
+                    // name, the page copy button) must not ride along.
+                    var code = pre.querySelector ?
+                      pre.querySelector('code') : null;
+                    var text = ((code || pre).textContent || '')
+                      .replace(/\n+$/, '');
+                    if (!text.trim()) return null;
+                    return text.length > 100000 ?
+                      text.slice(0, 100000) : text;
+                  }
+                  // Highlighted message (Next/Previous message jump):
+                  // its first block. Highlight inside a block: that one.
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur;
+                    while (node && node !== document.body) {
+                      if ((node.tagName || '').toLowerCase() === 'pre') {
+                        var own = codeText(node);
+                        if (own) return own;
+                      }
+                      node = node.parentElement || node.parentNode;
+                    }
+                    if (cur.querySelectorAll) {
+                      var inCur = cur.querySelectorAll('pre');
+                      for (var i = 0; i < inCur.length; i++) {
+                        var inText = codeText(inCur[i]);
+                        if (inText) return inText;
+                      }
+                    }
+                  }
+                  // Else the block most on screen right now.
+                  var pres = document.querySelectorAll('pre');
+                  var best = null, bestScore = 0;
+                  for (var j = 0; j < pres.length; j++) {
+                    if (!visible(pres[j])) continue;
+                    var r = pres[j].getBoundingClientRect();
+                    var score = Math.min(r.bottom, window.innerHeight) -
+                      Math.max(r.top, 0);
+                    if (score > bestScore && codeText(pres[j])) {
+                      bestScore = score; best = pres[j];
+                    }
+                  }
+                  if (best) return codeText(best);
+                  // Else the newest reply's last block, then any block.
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var inTurn = turns[turns.length - 1]
+                      .querySelectorAll('pre');
+                    for (var k = inTurn.length - 1; k >= 0; k--) {
+                      var turnText = codeText(inTurn[k]);
+                      if (turnText) return turnText;
+                    }
+                  }
+                  for (var m = pres.length - 1; m >= 0; m--) {
+                    var anyText = codeText(pres[m]);
+                    if (anyText) return anyText;
+                  }
+                  return null;
                 },
                 currentImageSrc: function () {
                   var cur = liveCursor();
