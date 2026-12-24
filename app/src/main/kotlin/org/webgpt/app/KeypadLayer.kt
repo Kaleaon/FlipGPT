@@ -306,6 +306,23 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * One menu item for the page's own swapping button: while a reply is
+     * generating it stops it, otherwise it sends the typed message. The
+     * alternative was stepping Left/Right through every button on the page
+     * to reach Send/Stop, and Enter-while-typing depends on the phone IME.
+     */
+    private fun sendOrStop() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.sendOrStop();") { value ->
+            when (parseJsString(value)) {
+                "sent" -> toast(activity.getString(R.string.keypad_message_sent))
+                "stopped" -> toast(activity.getString(R.string.keypad_reply_stopped))
+                else -> toast(activity.getString(R.string.keypad_nothing_to_send))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -339,6 +356,7 @@ internal class KeypadLayer(
     private fun showMenu() {
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
+            activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_latest),
@@ -356,19 +374,20 @@ internal class KeypadLayer(
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> focusComposer()
-                    1 -> toggleVoice()
-                    2 -> evalMain("newChat()")
+                    1 -> sendOrStop()
+                    2 -> toggleVoice()
+                    3 -> evalMain("newChat()")
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    3 -> eval("scrollEdge(1)")
-                    4 -> eval("scrollEdge(-1)")
-                    5 -> targetView()?.reload()
-                    6 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    7 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    8 -> copyLastReply()
-                    9 -> imageActionsFromMenu()
-                    10 -> showSignInHelp()
-                    11 -> showHelp()
+                    4 -> eval("scrollEdge(1)")
+                    5 -> eval("scrollEdge(-1)")
+                    6 -> targetView()?.reload()
+                    7 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    8 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    9 -> copyLastReply()
+                    10 -> imageActionsFromMenu()
+                    11 -> showSignInHelp()
+                    12 -> showHelp()
                 }
             }
             .create()
@@ -497,7 +516,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 6) return;
+              if (window.__flipgpt && window.__flipgpt.version === 7) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -649,7 +668,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 6,
+                version: 7,
                 isEditing: function () { return isEditable(document.activeElement); },
                 blurEditing: function () {
                   var el = document.activeElement;
@@ -814,6 +833,31 @@ internal class KeypadLayer(
                   mark(target);
                   target.click();
                   return stop ? 'stopped' : 'started';
+                },
+                sendOrStop: function () {
+                  var els = document.querySelectorAll('button,[role="button"]');
+                  var stop = null, send = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var testid = (el.getAttribute('data-testid') || '').toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '')).toLowerCase().trim();
+                    if (!stop && (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label))) {
+                      stop = el;
+                    } else if (!send && (testid === 'send-button' ||
+                        /(^| )send (message|prompt)($| )/.test(label))) {
+                      send = el;
+                    }
+                  }
+                  var target = stop || send;
+                  if (!target) return 'none';
+                  mark(target);
+                  target.click();
+                  return stop ? 'stopped' : 'sent';
                 },
                 lastReplyText: function () {
                   var turns = document.querySelectorAll(
