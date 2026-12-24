@@ -85,6 +85,16 @@ internal class KeypadLayer(
     private var findQuery: String? = null
     private var findView: WebView? = null
 
+    // Held D-pad pacing (see DpadRepeat): when the last scroll/step
+    // actually ran, in KeyEvent.eventTime's monotonic clock, plus the
+    // last editing state the JS check reported. The cached state is
+    // what lets caret repeats through unthrottled while typing; it
+    // refreshes on every D-pad/Center check, and a fresh press always
+    // runs, so a stale cache can only affect repeats for a beat.
+    private var lastScrollRunMs = 0L
+    private var lastStepRunMs = 0L
+    private var lastKnownEditing = false
+
     // Menu cursor: the entry last chosen, so the menu reopens there
     // instead of at the top (see MenuCursor). Session-only on purpose:
     // a fresh launch starts at "Type a message" again.
@@ -141,10 +151,18 @@ internal class KeypadLayer(
                     showFindDialog()
                 }
             }
-            KeyEvent.KEYCODE_DPAD_UP -> { commitPending(); unlessEditing(event) { eval("scrollPage(-1)") } }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { commitPending(); unlessEditing(event) { eval("scrollPage(1)") } }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { commitPending(); unlessEditing(event) { eval("stepFocus(-1)") } }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { commitPending(); unlessEditing(event) { eval("stepFocus(1)") } }
+            KeyEvent.KEYCODE_DPAD_UP -> if (allowDpad(event, scroll = true)) {
+                commitPending(); unlessEditing(event) { eval("scrollPage(-1)") }
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (allowDpad(event, scroll = true)) {
+                commitPending(); unlessEditing(event) { eval("scrollPage(1)") }
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (allowDpad(event, scroll = false)) {
+                commitPending(); unlessEditing(event) { eval("stepFocus(-1)") }
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (allowDpad(event, scroll = false)) {
+                commitPending(); unlessEditing(event) { eval("stepFocus(1)") }
+            }
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -177,9 +195,37 @@ internal class KeypadLayer(
      * original key event is re-dispatched to the WebView for caret/Enter
      * handling.
      */
+    /**
+     * Held-key pace gate (see DpadRepeat): a fresh D-pad press always
+     * acts, repeats act at a steady pace and early ones are dropped
+     * instead of queueing JS round-trips that keep scrolling or
+     * stepping after the key is released. While a text field is
+     * focused (last reported state) repeats pass untouched, so
+     * holding Left/Right still moves the caret at the phone's rate.
+     */
+    private fun allowDpad(event: KeyEvent, scroll: Boolean): Boolean {
+        if (event.repeatCount > 0 && lastKnownEditing) return true
+        val interval = if (scroll) {
+            DpadRepeat.SCROLL_INTERVAL_MS
+        } else {
+            DpadRepeat.STEP_INTERVAL_MS
+        }
+        val last = if (scroll) lastScrollRunMs else lastStepRunMs
+        if (!DpadRepeat.shouldRun(
+                event.repeatCount, event.eventTime, last, interval
+            )
+        ) {
+            return false
+        }
+        if (scroll) lastScrollRunMs = event.eventTime
+        else lastStepRunMs = event.eventTime
+        return true
+    }
+
     private fun unlessEditing(event: KeyEvent, action: () -> Unit) {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            lastKnownEditing = value == "true"
             if (value == "true") {
                 webView.dispatchKeyEvent(event)
             } else {
