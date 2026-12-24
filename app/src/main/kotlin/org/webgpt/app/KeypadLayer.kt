@@ -434,6 +434,30 @@ internal class KeypadLayer(
     }
 
     /**
+     * Edit one of your own sent messages from the menu: the highlighted
+     * message when it is yours (Next/Previous message jump), else your
+     * newest message. The page edit button only appears on hover/tap, so
+     * on a keypad it is effectively unreachable by stepping. Refuses
+     * while typing (a draft must never be yanked away), while a reply is
+     * generating, and behind an open page menu.
+     */
+    private fun editMessage() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.editMessage();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> {
+                    toast(activity.getString(R.string.keypad_edit_opened))
+                    showKeyboard()
+                }
+                "generating" -> toast(activity.getString(R.string.keypad_edit_generating))
+                "menu" -> toast(activity.getString(R.string.keypad_edit_menu_open))
+                "editing" -> toast(activity.getString(R.string.keypad_edit_typing))
+                else -> toast(activity.getString(R.string.keypad_edit_none))
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -711,6 +735,7 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(R.string.keypad_menu_regenerate),
+            activity.getString(R.string.keypad_menu_edit_message),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -746,10 +771,11 @@ internal class KeypadLayer(
                     20 -> copyHighlightedLink()
                     21 -> readMessage()
                     22 -> regenerateReply()
-                    23 -> showFindDialog()
-                    24 -> imageActionsFromMenu()
-                    25 -> showSignInHelp()
-                    26 -> showHelp()
+                    23 -> editMessage()
+                    24 -> showFindDialog()
+                    25 -> imageActionsFromMenu()
+                    26 -> showSignInHelp()
+                    27 -> showHelp()
                 }
             }
             .create()
@@ -1268,7 +1294,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 21) return;
+              if (window.__flipgpt && window.__flipgpt.version === 22) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1704,7 +1730,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 21,
+                version: 22,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -2175,6 +2201,136 @@ internal class KeypadLayer(
                   if (menu && !menu.contains(target)) return 'menu';
                   clickTarget(target);
                   return 'clicked';
+                },
+                editMessage: function () {
+                  if (openMenu()) return 'menu';
+                  var focus = realFocus();
+                  if (focus && isEditable(focus)) return 'editing';
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="user"]');
+                  if (!turns.length) return 'none';
+                  // Highlighted own message wins (jump/stepped inside
+                  // it); otherwise the newest message you sent.
+                  var target = null, targetIndex = turns.length - 1;
+                  var cur = liveCursor();
+                  var node = cur;
+                  while (node && node !== document.body) {
+                    if (node.getAttribute &&
+                        node.getAttribute('data-message-author-role') ===
+                          'user') { target = node; break; }
+                    node = node.parentElement || node.parentNode;
+                  }
+                  if (target) {
+                    for (var t = 0; t < turns.length; t++) {
+                      if (turns[t] === target) targetIndex = t;
+                    }
+                  } else {
+                    target = turns[targetIndex];
+                  }
+                  // The edit button is hover-only on the page (opacity
+                  // 0 until the message is touched), so visible() would
+                  // reject exactly the control this exists to reach.
+                  // Still refuse display:none / visibility:hidden,
+                  // zero-size, off-canvas and disabled controls, and
+                  // never an "Edit" that belongs to something else
+                  // (profile, title, canvas): the label must be the
+                  // message edit, or the control must sit in the
+                  // target message's own turn container.
+                  function usable(el) {
+                    if (el.disabled) return false;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      return false;
+                    }
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return false;
+                    if (r.right <= 0 || r.left >= window.innerWidth) {
+                      return false;
+                    }
+                    var st = window.getComputedStyle(el);
+                    return st.display !== 'none' &&
+                      st.visibility !== 'hidden';
+                  }
+                  function turnOf(el) {
+                    var n = el;
+                    while (n && n !== document.body) {
+                      if (n.getAttribute &&
+                          n.getAttribute('data-message-author-role')) {
+                        return n;
+                      }
+                      n = n.parentElement || n.parentNode;
+                    }
+                    return null;
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var edits = [], inTarget = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; editing then would fight the stream.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      if (visible(el)) return 'generating';
+                      continue;
+                    }
+                    var isEdit = /edit[-_ ]?(message|prompt)/.test(testid) ||
+                      /^edit( message| prompt)?[.!]?$/.test(label);
+                    if (!isEdit || !usable(el)) continue;
+                    var owner = turnOf(el);
+                    if (owner && owner !== target) continue;
+                    // Actions can sit beside the message element inside
+                    // the same turn container rather than inside it.
+                    var box = el.closest ? el.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    var targetBox = target.closest ? target.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    if (owner === target ||
+                        (box && targetBox && box === targetBox)) {
+                      if (!inTarget) inTarget = el;
+                    } else if (!owner) {
+                      edits.push(el);
+                    }
+                  }
+                  var button = inTarget;
+                  if (!button && edits.length === turns.length) {
+                    // One unowned edit button per sent message, in page
+                    // order: the target's is the same position.
+                    button = edits[targetIndex];
+                  } else if (!button && edits.length === 1 &&
+                      targetIndex === turns.length - 1) {
+                    button = edits[0];
+                  }
+                  if (!button) return 'none';
+                  clickTarget(button);
+                  // The page swaps the message for a text field; land
+                  // typing focus in it (one indicator: its own ring),
+                  // unless the user already moved on or started typing
+                  // somewhere else in the meantime.
+                  setTimeout(function () {
+                    var now = realFocus();
+                    if (now && isEditable(now)) return;
+                    if (cursor && cursor !== button &&
+                        cursor !== target) return;
+                    var fields = document.querySelectorAll(
+                      'textarea,[contenteditable="true"]');
+                    var box = target.closest ? target.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    for (var j = 0; j < fields.length; j++) {
+                      var f = fields[j];
+                      if (!visible(f) || f === composer()) continue;
+                      if (box && !box.contains(f)) continue;
+                      handOff(f);
+                      return;
+                    }
+                  }, 350);
+                  return 'opened';
                 },
                 attachFile: function () {
                   var els = document.querySelectorAll('button,[role="button"]');
