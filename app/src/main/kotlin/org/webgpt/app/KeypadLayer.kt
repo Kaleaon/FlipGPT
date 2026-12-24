@@ -1,5 +1,7 @@
 package org.webgpt.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -344,6 +346,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
+            activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
             activity.getString(R.string.keypad_menu_help),
@@ -362,14 +365,35 @@ internal class KeypadLayer(
                     5 -> targetView()?.reload()
                     6 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     7 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    8 -> imageActionsFromMenu()
-                    9 -> showSignInHelp()
-                    10 -> showHelp()
+                    8 -> copyLastReply()
+                    9 -> imageActionsFromMenu()
+                    10 -> showSignInHelp()
+                    11 -> showHelp()
                 }
             }
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
+    }
+
+    /**
+     * Copy the newest assistant reply to the clipboard. A keypad phone has
+     * no touch text selection, so without this there is no way to get a
+     * reply out of the page except sharing the whole chat link.
+     */
+    private fun copyLastReply() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.lastReplyText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrEmpty()) {
+                toast(activity.getString(R.string.keypad_no_reply))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT reply", text))
+                toast(activity.getString(R.string.keypad_reply_copied, text.length))
+            }
+        }
     }
 
     /** Image share/save without long-press: focused/largest visible image. */
@@ -473,7 +497,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 5) return;
+              if (window.__flipgpt && window.__flipgpt.version === 6) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -625,7 +649,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 5,
+                version: 6,
                 isEditing: function () { return isEditable(document.activeElement); },
                 blurEditing: function () {
                   var el = document.activeElement;
@@ -790,6 +814,15 @@ internal class KeypadLayer(
                   mark(target);
                   target.click();
                   return stop ? 'stopped' : 'started';
+                },
+                lastReplyText: function () {
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (!turns.length) return null;
+                  var el = turns[turns.length - 1];
+                  var text = (el.innerText || el.textContent || '').trim();
+                  if (!text) return null;
+                  return text.length > 100000 ? text.slice(0, 100000) : text;
                 },
                 currentImageSrc: function () {
                   var cur = liveCursor();
