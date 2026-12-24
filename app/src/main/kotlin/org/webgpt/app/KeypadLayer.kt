@@ -537,6 +537,74 @@ internal class KeypadLayer(
     }
 
     /**
+     * Switch between versions of a reply from the menu: after a
+     * regenerate or an edit, the page keeps the earlier answers
+     * behind a small previous/next switcher under the reply that
+     * only shows on hover/tap, so a keypad user could not get back
+     * to the version they liked. Acts on the highlighted reply,
+     * else the newest; refuses while generating and behind an open
+     * page menu, and says so at the first/last version instead of
+     * silently doing nothing.
+     */
+    private fun replyVersion() {
+        val items = arrayOf(
+            activity.getString(R.string.keypad_version_previous),
+            activity.getString(R.string.keypad_version_next),
+        )
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_version_title)
+            .setItems(items) { _, which ->
+                sendReplyVersion(if (which == 0) -1 else 1)
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        dialog.listView?.post {
+            dialog.listView?.requestFocus()
+            dialog.listView?.setSelection(0)
+        }
+    }
+
+    private fun sendReplyVersion(dir: Int) {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.switchReplyVersion(" + dir + ");"
+        ) { value ->
+            when (parseJsString(value)) {
+                "previous" -> toast(
+                    activity.getString(R.string.keypad_version_shown_previous)
+                )
+                "previous-highlighted" -> toast(
+                    activity.getString(
+                        R.string.keypad_version_shown_previous_highlighted
+                    )
+                )
+                "next" -> toast(
+                    activity.getString(R.string.keypad_version_shown_next)
+                )
+                "next-highlighted" -> toast(
+                    activity.getString(
+                        R.string.keypad_version_shown_next_highlighted
+                    )
+                )
+                "edge" -> toast(
+                    activity.getString(
+                        if (dir < 0) R.string.keypad_version_first
+                        else R.string.keypad_version_last
+                    )
+                )
+                "generating" -> toast(
+                    activity.getString(R.string.keypad_version_generating)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_version_menu_open)
+                )
+                else -> toast(activity.getString(R.string.keypad_version_none))
+            }
+        }
+    }
+
+    /**
      * Rate a reply from the menu: the highlighted reply when the
      * orange cursor is on or inside one (Next/Previous message jump),
      * else the newest reply. The page thumbs-up/down controls only
@@ -1116,6 +1184,7 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(R.string.keypad_menu_regenerate),
+            activity.getString(R.string.keypad_menu_version),
             activity.getString(R.string.keypad_menu_rate),
             activity.getString(R.string.keypad_menu_edit_message),
             activity.getString(R.string.keypad_menu_clear_draft),
@@ -1161,13 +1230,14 @@ internal class KeypadLayer(
                     27 -> copyHighlightedLink()
                     28 -> readMessage()
                     29 -> regenerateReply()
-                    30 -> rateReply()
-                    31 -> editMessage()
-                    32 -> clearTypedText()
-                    33 -> showFindDialog()
-                    34 -> imageActionsFromMenu()
-                    35 -> showSignInHelp()
-                    36 -> showHelp()
+                    30 -> replyVersion()
+                    31 -> rateReply()
+                    32 -> editMessage()
+                    33 -> clearTypedText()
+                    34 -> showFindDialog()
+                    35 -> imageActionsFromMenu()
+                    36 -> showSignInHelp()
+                    37 -> showHelp()
                 }
             }
             .create()
@@ -1907,7 +1977,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 30) return;
+              if (window.__flipgpt && window.__flipgpt.version === 31) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2492,7 +2562,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 30,
+                version: 31,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -3448,6 +3518,148 @@ internal class KeypadLayer(
                   if (menu && !menu.contains(target)) return 'menu';
                   clickTarget(target);
                   return 'clicked';
+                },
+                switchReplyVersion: function (dir) {
+                  if (openMenu()) return 'menu';
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (!turns.length) return 'none';
+                  // Highlighted reply wins (jump/stepped inside it, or
+                  // stepped onto one of its action buttons in the same
+                  // turn container); otherwise the newest reply.
+                  var target = null, targetIndex = turns.length - 1;
+                  var node = liveCursor();
+                  while (node && node !== document.body) {
+                    if (node.getAttribute &&
+                        node.getAttribute('data-message-author-role') ===
+                          'assistant') { target = node; break; }
+                    node = node.parentElement || node.parentNode;
+                  }
+                  if (!target) {
+                    var cur = liveCursor();
+                    var curBox = cur && cur.closest ? cur.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    if (curBox && curBox.querySelector) {
+                      target = curBox.querySelector(
+                        '[data-message-author-role="assistant"]');
+                    }
+                  }
+                  var highlighted = !!target;
+                  if (target) {
+                    for (var t = 0; t < turns.length; t++) {
+                      if (turns[t] === target) targetIndex = t;
+                    }
+                  } else {
+                    target = turns[targetIndex];
+                  }
+                  var targetBox = target.closest ? target.closest(
+                    'article,[data-testid^="conversation-turn"]') : null;
+                  // The version switcher is hover-only (opacity 0), so
+                  // visible() would reject exactly the control this
+                  // exists to reach. Still refuse display:none /
+                  // visibility:hidden, zero-size and off-canvas. A
+                  // disabled switcher is kept as a candidate so the
+                  // first/last version can be reported, not hidden.
+                  function shapeOk(el) {
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return false;
+                    if (r.right <= 0 || r.left >= window.innerWidth) {
+                      return false;
+                    }
+                    var st = window.getComputedStyle(el);
+                    return st.display !== 'none' &&
+                      st.visibility !== 'hidden';
+                  }
+                  function turnOf(el) {
+                    var n = el;
+                    while (n && n !== document.body) {
+                      if (n.getAttribute &&
+                          n.getAttribute('data-message-author-role')) {
+                        return n;
+                      }
+                      n = n.parentElement || n.parentNode;
+                    }
+                    return null;
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var unowned = [], inTarget = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '') + ' ' +
+                      (el.textContent || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is still
+                    // generating; switching versions then would race
+                    // the stream.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      if (visible(el)) return 'generating';
+                      continue;
+                    }
+                    var owner = turnOf(el);
+                    var box = el.closest ? el.closest(
+                      'article,[data-testid^="conversation-turn"]') : null;
+                    var mine = owner === target ||
+                      (box && targetBox && box === targetBox);
+                    // The label must name a reply version, or be a bare
+                    // Previous/Next inside the target reply's own turn
+                    // (the switcher chevrons): a bare Previous anywhere
+                    // else is some other pager (find, carousel, drawer).
+                    var named = dir < 0
+                      ? (/(prev|previous|older)[-_ ]?(response|reply|answer|version|generation)/.test(testid) ||
+                         /^(previous|prev|older) (response|reply|answer|version|generation)[.!]?$/.test(label))
+                      : (/(next|newer)[-_ ]?(response|reply|answer|version|generation)/.test(testid) ||
+                         /^(next|newer) (response|reply|answer|version|generation)[.!]?$/.test(label));
+                    var bare = mine && (dir < 0
+                      ? /^(previous|prev)[.!]?$/.test(label)
+                      : /^next[.!]?$/.test(label));
+                    if ((!named && !bare) || !shapeOk(el)) continue;
+                    if (owner && owner !== target) continue;
+                    if (box && targetBox && box !== targetBox) continue;
+                    if (mine) {
+                      if (!inTarget) inTarget = el;
+                    } else if (!owner) {
+                      unowned.push(el);
+                    }
+                  }
+                  var button = inTarget;
+                  if (!button && unowned.length === turns.length) {
+                    // One unowned switcher per reply, in page order:
+                    // the target's is the same position.
+                    button = unowned[targetIndex];
+                  } else if (!button && unowned.length === 1 &&
+                      targetIndex === turns.length - 1) {
+                    button = unowned[0];
+                  }
+                  if (!button) return 'none';
+                  if (button.disabled ||
+                      (button.getAttribute &&
+                       button.getAttribute('aria-disabled') === 'true')) {
+                    return 'edge';
+                  }
+                  clickTarget(button);
+                  // Leave the orange cursor on the reply itself, not
+                  // its hover-only switcher button. The page may swap
+                  // in a fresh message node for the other version, so
+                  // re-find the same reply position if the old node
+                  // left the page. A field the page opened keeps
+                  // typing focus instead (one indicator).
+                  var after = realFocus();
+                  if (!(after && isEditable(after))) {
+                    var landing = target;
+                    if (!landing.isConnected) {
+                      var now = document.querySelectorAll(
+                        '[data-message-author-role="assistant"]');
+                      landing = now[targetIndex] || null;
+                    }
+                    if (landing) mark(landing, true);
+                  }
+                  return (dir < 0 ? 'previous' : 'next') +
+                    (highlighted ? '-highlighted' : '');
                 },
                 rateReply: function (good) {
                   if (openMenu()) return 'menu';
