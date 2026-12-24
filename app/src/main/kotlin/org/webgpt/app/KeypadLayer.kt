@@ -323,6 +323,23 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Attach a file or photo from the menu: clicks the page's own
+     * attach/upload control, which raises the existing system file
+     * chooser (or the page's attach menu, steppable with Left/Right).
+     * Without this, attaching meant stepping the highlight through every
+     * button on the page to find a small plus/attach icon.
+     */
+    private fun attachFile() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.attachFile();") { value ->
+            when (parseJsString(value)) {
+                "opening" -> toast(activity.getString(R.string.keypad_attach_opening))
+                else -> toast(activity.getString(R.string.keypad_attach_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -357,6 +374,7 @@ internal class KeypadLayer(
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
             activity.getString(R.string.keypad_menu_send_stop),
+            activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_latest),
@@ -375,19 +393,20 @@ internal class KeypadLayer(
                 when (which) {
                     0 -> focusComposer()
                     1 -> sendOrStop()
-                    2 -> toggleVoice()
-                    3 -> evalMain("newChat()")
+                    2 -> attachFile()
+                    3 -> toggleVoice()
+                    4 -> evalMain("newChat()")
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    4 -> eval("scrollEdge(1)")
-                    5 -> eval("scrollEdge(-1)")
-                    6 -> targetView()?.reload()
-                    7 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    8 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    9 -> copyLastReply()
-                    10 -> imageActionsFromMenu()
-                    11 -> showSignInHelp()
-                    12 -> showHelp()
+                    5 -> eval("scrollEdge(1)")
+                    6 -> eval("scrollEdge(-1)")
+                    7 -> targetView()?.reload()
+                    8 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    9 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    10 -> copyLastReply()
+                    11 -> imageActionsFromMenu()
+                    12 -> showSignInHelp()
+                    13 -> showHelp()
                 }
             }
             .create()
@@ -516,7 +535,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 7) return;
+              if (window.__flipgpt && window.__flipgpt.version === 8) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -668,7 +687,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 7,
+                version: 8,
                 isEditing: function () { return isEditable(document.activeElement); },
                 blurEditing: function () {
                   var el = document.activeElement;
@@ -858,6 +877,35 @@ internal class KeypadLayer(
                   mark(target);
                   target.click();
                   return stop ? 'stopped' : 'sent';
+                },
+                attachFile: function () {
+                  var els = document.querySelectorAll('button,[role="button"]');
+                  var strong = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    var label = ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '') + ' ' +
+                      (el.getAttribute('data-testid') || '')).toLowerCase();
+                    // Never a remove/download/share control that merely
+                    // mentions an attachment or a file.
+                    if (/(remove|delete|download|share|preview)/.test(label)) continue;
+                    if (!strong && /(attach|upload)[^.]{0,24}(file|photo|image|document|attachment)/.test(label)) {
+                      strong = el;
+                    } else if (!weak &&
+                        (/add files/.test(label) ||
+                         /add[^.]{0,24}(photo|image|attachment)/.test(label) ||
+                         label.trim() === 'attach' || label.trim() === 'upload')) {
+                      weak = el;
+                    }
+                  }
+                  var target = strong || weak;
+                  if (!target) return 'none';
+                  mark(target);
+                  target.click();
+                  return 'opening';
                 },
                 lastReplyText: function () {
                   var turns = document.querySelectorAll(
