@@ -37,6 +37,10 @@ class SettingsActivity : Activity() {
         // Off by default. MainActivity re-reads it whenever the loading screen
         // appears, so it applies on the next page load without a restart.
         bindPrefSwitch(R.id.loading_progress_switch, App.PREF_LOADING_PROGRESS, "Loading progress bar")
+        // Off by default: only for phones whose keypad IME sends raw digits
+        // into the page instead of letters. KeypadLayer re-reads it on every
+        // key press, so it applies immediately, no restart needed.
+        bindPrefSwitch(R.id.multitap_switch, App.PREF_MULTITAP, "Multi-tap keypad typing")
 
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)

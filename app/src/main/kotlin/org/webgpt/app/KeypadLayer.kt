@@ -2,10 +2,15 @@ package org.webgpt.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
@@ -26,15 +31,44 @@ import org.json.JSONTokener
  * D-pad and Center keys are handed back to the WebView untouched, so caret
  * movement and Enter keep their normal meaning. The editing check is a JS
  * round-trip, so a handed-back key lands a beat late; acceptable for v1.
+ *
+ * Text entry (slice 5): pressing a number key with nothing focused jumps
+ * to the composer (or the first sign-in box) and delivers the key there,
+ * so typing never goes nowhere. RIGHT/Back while editing pauses typing
+ * (blur, draft kept) instead of navigating away; a second press goes back.
+ * If the phone's keypad IME sends raw digits into the page instead of
+ * letters, Settings can turn on a built-in multi-tap bridge (2=abc, ...,
+ * * punctuation, # cycles abc/Abc/ABC/123) that inserts via JS. It is off
+ * by default so a working IME is never double-fed.
  */
 internal class KeypadLayer(
     private val activity: MainActivity,
     private val imageActions: ImageActions,
 ) {
 
+    // Multi-tap state (only used when the Settings toggle is on). The
+    // pending character is already inserted in the page; pressing the same
+    // key again inside the window replaces it with the next in its cycle.
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingKey = -1
+    private var pendingIndex = 0
+    private var typingMode = MODE_ABC
+    private val commitPendingRunnable = Runnable { commitPending() }
+
     /** @return true if the key was consumed. */
     fun handle(event: KeyEvent): Boolean {
         val code = event.keyCode
+        if (code in TEXT_KEYS) {
+            // A sign-in popup owns typing while it is up: its fields are in
+            // that WebView, not the main page this layer scripts. Let the
+            // key fall through to the focused popup untouched.
+            if (activity.popups.hasOpenPopup()) return false
+            if (event.action != KeyEvent.ACTION_DOWN) return true
+            // Holding a digit must not spray repeats; holding Delete may.
+            if (event.repeatCount > 0 && code != KeyEvent.KEYCODE_DEL) return true
+            handleTextKey(event)
+            return true
+        }
         if (code !in HANDLED_KEYS) return false
         // Consume the matching key-up so the WebView never sees half a press
         // (and Back does not also fire onBackPressed on release).
@@ -42,22 +76,31 @@ internal class KeypadLayer(
 
         when (code) {
             KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU -> {
-                if (event.repeatCount == 0) showMenu()
+                if (event.repeatCount == 0) {
+                    commitPending()
+                    showMenu()
+                }
             }
             KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK -> {
-                if (event.repeatCount == 0) activity.handleBackKey()
+                if (event.repeatCount == 0) backOrStopTyping()
             }
             KeyEvent.KEYCODE_CALL -> {
-                if (event.repeatCount == 0) toggleVoice()
+                if (event.repeatCount == 0) {
+                    commitPending()
+                    toggleVoice()
+                }
             }
-            KeyEvent.KEYCODE_DPAD_UP -> unlessEditing(event) { eval("scrollPage(-1)") }
-            KeyEvent.KEYCODE_DPAD_DOWN -> unlessEditing(event) { eval("scrollPage(1)") }
-            KeyEvent.KEYCODE_DPAD_LEFT -> unlessEditing(event) { eval("stepFocus(-1)") }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> unlessEditing(event) { eval("stepFocus(1)") }
+            KeyEvent.KEYCODE_DPAD_UP -> { commitPending(); unlessEditing(event) { eval("scrollPage(-1)") } }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { commitPending(); unlessEditing(event) { eval("scrollPage(1)") } }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { commitPending(); unlessEditing(event) { eval("stepFocus(-1)") } }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { commitPending(); unlessEditing(event) { eval("stepFocus(1)") } }
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (event.repeatCount == 0) unlessEditing(event) { activate() }
+                if (event.repeatCount == 0) {
+                    commitPending()
+                    unlessEditing(event) { activate() }
+                }
             }
         }
         return true
@@ -77,6 +120,123 @@ internal class KeypadLayer(
                 action()
             }
         }
+    }
+
+    /**
+     * RIGHT/Back while typing pauses typing (blur; the draft stays in the
+     * page) instead of navigating away from it. Pressing it again, now not
+     * editing, does the normal back. Without this there was no way out of
+     * the composer except the menu, and Back could exit mid-draft.
+     */
+    private fun backOrStopTyping() {
+        val webView = activity.webViewOrNull
+        if (webView == null || activity.popups.hasOpenPopup()) {
+            activity.handleBackKey()
+            return
+        }
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                commitPending()
+                eval("blurEditing()")
+                hideKeyboard()
+                toast(activity.getString(R.string.keypad_typing_paused))
+            } else {
+                activity.handleBackKey()
+            }
+        }
+    }
+
+    private fun multiTapEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_MULTITAP, false)
+
+    /**
+     * A number/*/#/Delete key. If a text box is already focused the key is
+     * delivered there (multi-tap bridge or the phone's own IME). If nothing
+     * is focused, focus the composer / first sign-in box first, then
+     * deliver — typing must never silently go nowhere. Delete on a fresh
+     * focus only focuses; it must not eat a character the user has not seen.
+     */
+    private fun handleTextKey(event: KeyEvent) {
+        val webView = activity.webViewOrNull ?: return
+        val code = event.keyCode
+        if (code == KeyEvent.KEYCODE_POUND && multiTapEnabled()) {
+            commitPending()
+            typingMode = (typingMode + 1) % MODE_LABELS.size
+            toast(activity.getString(R.string.keypad_typing_mode, MODE_LABELS[typingMode]))
+            return
+        }
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                deliverTextKey(event)
+            } else {
+                webView.evaluateJavascript(
+                    HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                ) { focused ->
+                    if (focused == "true") {
+                        showKeyboard()
+                        if (code != KeyEvent.KEYCODE_DEL) deliverTextKey(event)
+                    } else {
+                        toast(activity.getString(R.string.keypad_no_text_field))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun deliverTextKey(event: KeyEvent) {
+        if (multiTapEnabled()) {
+            feedMultiTap(event.keyCode)
+        } else {
+            // The phone's own IME / key character map handles the key.
+            activity.webViewOrNull?.dispatchKeyEvent(event)
+        }
+    }
+
+    /** One multi-tap press: cycle, insert, delete, or punctuation. */
+    private fun feedMultiTap(code: Int) {
+        if (code == KeyEvent.KEYCODE_DEL) {
+            handler.removeCallbacks(commitPendingRunnable)
+            pendingKey = -1
+            eval("deleteBackward()")
+            return
+        }
+        val cycle = MULTI_TAP_CYCLES[code] ?: return
+        if (typingMode == MODE_123 && code != KeyEvent.KEYCODE_STAR) {
+            commitPending()
+            insertText(cycle.last().toString())
+            return
+        }
+        if (code == pendingKey) {
+            pendingIndex = (pendingIndex + 1) % cycle.length
+            eval("replaceLast(" + JSONObject.quote(applyCase(cycle[pendingIndex])) + ")")
+        } else {
+            commitPending()
+            pendingKey = code
+            pendingIndex = 0
+            insertText(applyCase(cycle[0]))
+        }
+        handler.removeCallbacks(commitPendingRunnable)
+        handler.postDelayed(commitPendingRunnable, MULTI_TAP_WINDOW_MS)
+    }
+
+    private fun applyCase(ch: Char): String = when (typingMode) {
+        MODE_ABC_UPPER, MODE_ABC_NEXT -> ch.uppercaseChar().toString()
+        else -> ch.toString()
+    }
+
+    private fun insertText(text: String) {
+        eval("insertText(" + JSONObject.quote(text) + ")")
+    }
+
+    /**
+     * The pending character is already in the page; committing just ends
+     * the cycle window (and drops Abc back to abc after its one capital).
+     */
+    private fun commitPending() {
+        handler.removeCallbacks(commitPendingRunnable)
+        if (pendingKey != -1 && typingMode == MODE_ABC_NEXT) typingMode = MODE_ABC
+        pendingKey = -1
+        pendingIndex = 0
     }
 
     private fun eval(call: String) {
@@ -131,6 +291,12 @@ internal class KeypadLayer(
         imm?.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
     }
 
+    private fun hideKeyboard() {
+        val webView = activity.webViewOrNull ?: return
+        val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(webView.windowToken, 0)
+    }
+
     private fun showMenu() {
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
@@ -140,6 +306,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_image),
+            activity.getString(R.string.keypad_menu_signin),
             activity.getString(R.string.keypad_menu_help),
         )
         val dialog = MaterialAlertDialogBuilder(activity)
@@ -153,7 +320,8 @@ internal class KeypadLayer(
                     4 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     5 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     6 -> imageActionsFromMenu()
-                    7 -> showHelp()
+                    7 -> showSignInHelp()
+                    8 -> showHelp()
                 }
             }
             .create()
@@ -186,6 +354,16 @@ internal class KeypadLayer(
         }
     }
 
+    private fun showSignInHelp() {
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.signin_help_title)
+            .setMessage(R.string.signin_help_body)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dismissOnRightSoftkey(dialog)
+        dialog.show()
+    }
+
     private fun showHelp() {
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.keypad_help_title)
@@ -211,6 +389,36 @@ internal class KeypadLayer(
     }
 
     private companion object {
+        const val MODE_ABC = 0
+        const val MODE_ABC_NEXT = 1
+        const val MODE_ABC_UPPER = 2
+        const val MODE_123 = 3
+        val MODE_LABELS = arrayOf("abc", "Abc", "ABC", "123")
+        const val MULTI_TAP_WINDOW_MS = 1_200L
+
+        /** Classic phone-keypad cycles; the digit itself is last. */
+        val MULTI_TAP_CYCLES = mapOf(
+            KeyEvent.KEYCODE_0 to " 0",
+            KeyEvent.KEYCODE_1 to ".,?!'-1",
+            KeyEvent.KEYCODE_2 to "abc2",
+            KeyEvent.KEYCODE_3 to "def3",
+            KeyEvent.KEYCODE_4 to "ghi4",
+            KeyEvent.KEYCODE_5 to "jkl5",
+            KeyEvent.KEYCODE_6 to "mno6",
+            KeyEvent.KEYCODE_7 to "pqrs7",
+            KeyEvent.KEYCODE_8 to "tuv8",
+            KeyEvent.KEYCODE_9 to "wxyz9",
+            KeyEvent.KEYCODE_STAR to ".,?!'@*",
+        )
+
+        val TEXT_KEYS = setOf(
+            KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2,
+            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5,
+            KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_8,
+            KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_STAR,
+            KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_DEL,
+        )
+
         val HANDLED_KEYS = setOf(
             KeyEvent.KEYCODE_SOFT_LEFT,
             KeyEvent.KEYCODE_SOFT_RIGHT,
@@ -233,7 +441,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 2) return;
+              if (window.__flipgpt && window.__flipgpt.version === 3) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -316,9 +524,103 @@ internal class KeypadLayer(
                 cursor = null;
                 return null;
               }
+              function dispatchInput(el, type, data) {
+                try {
+                  el.dispatchEvent(new InputEvent('input',
+                    {bubbles: true, inputType: type, data: data}));
+                } catch (e) {
+                  var ev = document.createEvent('Event');
+                  ev.initEvent('input', true, false);
+                  el.dispatchEvent(ev);
+                }
+              }
+              function insertText(s) {
+                var el = document.activeElement;
+                if (!isEditable(el)) return false;
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  var a = el.selectionStart, b = el.selectionEnd;
+                  if (a === null || a === undefined) { a = el.value.length; b = a; }
+                  if (el.setRangeText) {
+                    el.setRangeText(s, a, b, 'end');
+                  } else {
+                    el.value = el.value.slice(0, a) + s + el.value.slice(b);
+                    try { el.selectionStart = el.selectionEnd = a + s.length; } catch (e) {}
+                  }
+                  dispatchInput(el, 'insertText', s);
+                  return true;
+                }
+                if (document.execCommand &&
+                    document.execCommand('insertText', false, s)) return true;
+                var sel = window.getSelection();
+                if (sel && sel.rangeCount) {
+                  var r = sel.getRangeAt(0);
+                  r.deleteContents();
+                  var n = document.createTextNode(s);
+                  r.insertNode(n);
+                  r.setStartAfter(n);
+                  r.collapse(true);
+                  sel.removeAllRanges();
+                  sel.addRange(r);
+                  dispatchInput(el, 'insertText', s);
+                  return true;
+                }
+                return false;
+              }
+              function deleteBackward() {
+                var el = document.activeElement;
+                if (!isEditable(el)) return false;
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  var a = el.selectionStart, b = el.selectionEnd;
+                  if (a === null || a === undefined) {
+                    a = el.value.length; b = a;
+                  }
+                  if (a === b) {
+                    if (a <= 0) return false;
+                    a = a - 1;
+                  }
+                  if (el.setRangeText) {
+                    el.setRangeText('', a, b, 'end');
+                  } else {
+                    el.value = el.value.slice(0, a) + el.value.slice(b);
+                    try { el.selectionStart = el.selectionEnd = a; } catch (e) {}
+                  }
+                  dispatchInput(el, 'deleteContentBackward', null);
+                  return true;
+                }
+                return !!(document.execCommand &&
+                  document.execCommand('delete', false, null));
+              }
               window.__flipgpt = {
-                version: 2,
+                version: 3,
                 isEditing: function () { return isEditable(document.activeElement); },
+                blurEditing: function () {
+                  var el = document.activeElement;
+                  if (!isEditable(el)) return false;
+                  el.blur();
+                  return true;
+                },
+                focusFirstEditable: function () {
+                  var el = composer();
+                  if (!el) {
+                    var list = focusables();
+                    for (var i = 0; i < list.length; i++) {
+                      if (isEditable(list[i])) { el = list[i]; break; }
+                    }
+                  }
+                  if (!el) return false;
+                  mark(el);
+                  window.__flipgptKeyFocusUntil = Date.now() + 5000;
+                  el.focus();
+                  return true;
+                },
+                insertText: insertText,
+                deleteBackward: deleteBackward,
+                replaceLast: function (s) {
+                  deleteBackward();
+                  return insertText(s);
+                },
                 scrollPage: function (dir) {
                   var cands = [];
                   var root = document.scrollingElement || document.documentElement;
@@ -457,4 +759,69 @@ internal class KeypadLayer(
             })();
         """.trimIndent()
     }
+}
+
+/**
+ * Google sometimes refuses sign-in inside a WebView ("This browser or app
+ * may not be secure"). That dead end gives a keypad user no next step, so
+ * when the accounts.google.com page shows the block, say so once per app
+ * run and offer the way out: back, then email sign-in. Checked from both
+ * the main WebView and sign-in popups, after a short delay because the
+ * Google page renders its message with JS after onPageFinished.
+ */
+internal object GoogleSignInGuard {
+
+    private var shownThisRun = false
+
+    fun check(activity: MainActivity, view: WebView, url: String?) {
+        if (shownThisRun || url == null) return
+        val host = try {
+            Uri.parse(url).host
+        } catch (t: Throwable) {
+            null
+        }
+        if (host != "accounts.google.com") return
+        view.postDelayed({
+            if (!shownThisRun && !activity.isFinishing && !activity.isDestroyed) {
+                view.evaluateJavascript(BLOCKED_CHECK_JS) { value ->
+                    if (value == "true" && !shownThisRun &&
+                        !activity.isFinishing && !activity.isDestroyed
+                    ) {
+                        shownThisRun = true
+                        val dialog = MaterialAlertDialogBuilder(activity)
+                            .setTitle(R.string.signin_blocked_title)
+                            .setMessage(R.string.signin_blocked_body)
+                            .setPositiveButton(R.string.signin_blocked_go_back) { _, _ ->
+                                if (view.canGoBack()) view.goBack()
+                                else activity.handleBackKey()
+                            }
+                            .setNegativeButton(R.string.signin_blocked_stay, null)
+                            .create()
+                        dialog.setOnKeyListener { _, keyCode, event ->
+                            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+                                if (event.action == KeyEvent.ACTION_DOWN) {
+                                    dialog.dismiss()
+                                }
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        dialog.show()
+                    }
+                }
+            }
+        }, CHECK_DELAY_MS)
+    }
+
+    private const val CHECK_DELAY_MS = 1_500L
+
+    private val BLOCKED_CHECK_JS = """
+        (function () {
+          var t = ((document.body && document.body.innerText) || '').toLowerCase();
+          return t.indexOf('browser or app may not be secure') >= 0 ||
+            t.indexOf('disallowed_useragent') >= 0 ||
+            t.indexOf("couldn't sign you in") >= 0;
+        })();
+    """.trimIndent()
 }

@@ -186,6 +186,7 @@ internal class WebClients(private val activity: MainActivity) {
             CrashTracker.reset()
             CookieManager.getInstance().flush()
             injectAllOverrides(view)
+            GoogleSignInGuard.check(activity, view, url)
             activity.share.kickPendingSharePipelines()
             if (activity.initialLoadComplete) return
             // Fallback only. The primary signal is the DOM-ready watcher

@@ -98,6 +98,9 @@ internal class PopupManager(private val activity: MainActivity) {
      * A popup that has not been attached yet (or never will be) is invisible, so Back
      * must not spend a press on it.
      */
+    /** True while a popup (e.g. the sign-in chain) is on screen. */
+    fun hasOpenPopup(): Boolean = views.any { it.parent != null }
+
     fun closeTop(): Boolean {
         val top = views.lastOrNull { it.parent != null } ?: return false
         remove(top)
@@ -181,6 +184,7 @@ internal class PopupManager(private val activity: MainActivity) {
                 super.onPageFinished(view, url)
                 CookieManager.getInstance().flush()
                 view.evaluateJavascript(PageScripts.pageOverrides(activity), null)
+                GoogleSignInGuard.check(activity, view, url)
                 if (url == null) return
                 if (NavigationPolicy.isLoginFinishedUrl(url)) {
                     state.loginChain = false // handled here, so no second reload

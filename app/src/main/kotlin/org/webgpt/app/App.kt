@@ -50,5 +50,6 @@ class App : Application() {
         const val PREFS_NAME = "webgpt_prefs"
         const val PREF_WEBVIEW_OPTIMIZE = "webview_optimize"
         const val PREF_LOADING_PROGRESS = "loading_progress"
+        const val PREF_MULTITAP = "multitap_typing"
     }
 }

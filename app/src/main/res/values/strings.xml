@@ -18,6 +18,8 @@
     <!-- Loading screen progress bar (Settings → Interface) -->
     <string name="loading_progress_title">Show page loading progress</string>
     <string name="loading_progress_summary">Displays a Material progress bar at the top of the loading screen while the page loads</string>
+    <string name="multitap_title">Multi-tap keypad typing</string>
+    <string name="multitap_summary">Turn on only if typing gives you digits instead of letters: 2 = abc, 3 = def, * = punctuation, # switches abc / Abc / ABC / 123. Applies immediately.</string>
     <string name="webview_restart_required">Restart required to apply the new WebView</string>
     <string name="webview_pick_another">Select another WebView implementation to stop the crashes</string>
 
@@ -55,9 +57,19 @@
     <string name="keypad_menu_settings">Settings</string>
     <string name="keypad_menu_share">Share page</string>
     <string name="keypad_menu_image">Image actions</string>
+    <string name="keypad_menu_signin">Sign-in help</string>
     <string name="keypad_menu_help">Keypad help</string>
     <string name="keypad_no_composer">No message box on this page yet</string>
+    <string name="keypad_no_text_field">No text box on this page yet</string>
+    <string name="keypad_typing_paused">Typing paused — Center resumes, Right softkey again goes back</string>
+    <string name="keypad_typing_mode">Typing mode: %1$s</string>
+    <string name="signin_help_title">Sign-in help</string>
+    <string name="signin_help_body">Sign in once and FlipGPT keeps you signed in across restarts.\n\nIf Google says the browser or app may not be secure, Google is blocking sign-in inside the WebView. Press the right softkey to go back, then choose the email sign-in option instead of Google, and type your email and password there. Left/Right steps the orange highlight to each box, Center starts typing in it.\n\nIf typing gives you digits instead of letters, turn on Multi-tap keypad typing in Settings (left softkey, then Settings). Then 2 = abc, 3 = def, and so on; * is punctuation and # switches abc / Abc / ABC / 123.</string>
+    <string name="signin_blocked_title">Google sign-in blocked</string>
+    <string name="signin_blocked_body">Google seems to be blocking sign-in inside FlipGPT. Go back and use the email sign-in option instead of Google — that path works in the WebView, and FlipGPT keeps you signed in afterwards.</string>
+    <string name="signin_blocked_go_back">Go back</string>
+    <string name="signin_blocked_stay">Stay here</string>
     <string name="keypad_no_image">No image on screen</string>
     <string name="keypad_help_title">Keypad help</string>
-    <string name="keypad_help_body">Left softkey: menu (new chat, reload, settings, share, image actions).\n\nRight softkey: back (closes popups, then page history, then exits).\n\nD-pad Up/Down: scroll the page.\n\nD-pad Left/Right: move the orange highlight through links, buttons and the message box.\n\nCenter: open the highlighted item; with nothing highlighted, jump to the message box to type.\n\nPictures: Left/Right highlights a picture too — Center on it (or Left softkey, then Image actions) shares or saves it, no long-press needed.\n\nCall key: start or end voice (also in the left-softkey menu).\n\nWhile typing, the D-pad moves the text cursor instead. Press the left softkey for the menu at any time.</string>
+    <string name="keypad_help_body">Left softkey: menu (new chat, reload, settings, share, image actions).\n\nRight softkey: back (closes popups, then page history, then exits).\n\nD-pad Up/Down: scroll the page.\n\nD-pad Left/Right: move the orange highlight through links, buttons and the message box.\n\nCenter: open the highlighted item; with nothing highlighted, jump to the message box to type.\n\nPictures: Left/Right highlights a picture too — Center on it (or Left softkey, then Image actions) shares or saves it, no long-press needed.\n\nCall key: start or end voice (also in the left-softkey menu).\n\nTyping: just start pressing number keys and FlipGPT jumps to the message box (or the sign-in box) for you. While typing, the D-pad moves the text cursor instead, and the right softkey pauses typing without losing your draft — press it again to actually go back. If you get digits instead of letters, turn on Multi-tap keypad typing in Settings; then # switches abc / Abc / ABC / 123 and * is punctuation.\n\nPress the left softkey for the menu at any time, including Sign-in help if Google sign-in is blocked.</string>
 </resources>
