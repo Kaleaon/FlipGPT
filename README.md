@@ -1,3 +1,18 @@
+# FlipGPT
+
+**A D-pad and feature-phone fork of [WebGPT](https://github.com/MrHuaweiFan/WebGPT), built for keypad phones like the Schok SC3218 (Android 8.1 Go, no touchscreen, no long-press).**
+
+FlipGPT loads the public `chatgpt.com` website inside an Android WebView, with a keypad-first
+control layer being built on top of upstream's WebView switcher, sharing, and download handling:
+D-pad scrolling and focus stepping, softkey menus (LEFT = Menu, RIGHT = Back), and settings
+reachable in-app instead of only through Android's App info gear.
+
+- Upstream: [MrHuaweiFan/WebGPT](https://github.com/MrHuaweiFan/WebGPT) (F-Droid: `org.webgpt.app`), MIT License — see [LICENSE](LICENSE). Upstream README follows below.
+- FlipGPT package: `org.flipgpt.app` (installs alongside WebGPT). Independent and unofficial; not affiliated with OpenAI. "ChatGPT" is a trademark of OpenAI.
+- Builds run on GitHub Actions; APKs are delivered as direct files (no Play Store).
+
+---
+
 <div align="center">
 
 <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="128" alt="WebGPT logo">

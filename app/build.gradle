@@ -16,11 +16,11 @@ android {
     }
 
     defaultConfig {
-        applicationId "org.webgpt.app"
+        applicationId "org.flipgpt.app"
         minSdk 21
         targetSdk 34
-        versionCode 111
-        versionName "6.30"
+        versionCode 1
+        versionName "1.0.0"
         // AGP 8+ disables BuildConfig generation by default. We need it for
         // BuildConfig.APPLICATION_ID in Hooker.kt and BuildConfig.EXPERIMENTAL in
         // the app code.

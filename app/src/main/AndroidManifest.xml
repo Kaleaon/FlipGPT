@@ -147,21 +147,21 @@
 
             <!-- Receive text shares ("Ask WebGPT" appears in the share menu
                  when sharing text from other apps) -->
-            <intent-filter android:label="Ask WebGPT">
+            <intent-filter android:label="Ask FlipGPT">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
             </intent-filter>
 
             <!-- Receive file shares (any file type — image, document, code, etc.) -->
-            <intent-filter android:label="Send to WebGPT">
+            <intent-filter android:label="Send to FlipGPT">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
 
             <!-- "Ask WebGPT" in text selection menu (long-press text in any app) -->
-            <intent-filter android:label="Ask WebGPT">
+            <intent-filter android:label="Ask FlipGPT">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

@@ -14,14 +14,14 @@ object SiteConfig {
     const val HOME_URL = "https://$HOME_HOST/"
 
     /** Tag of every log line the app writes. */
-    const val LOG_TAG = "WebGPTApp"
+    const val LOG_TAG = "FlipGPTApp"
 
     /** Name prefix of images saved into Download. */
     const val IMAGE_FILE_PREFIX = "chatgpt_image_"
 
     /** GitHub repository whose releases the Settings update check reads. */
-    const val RELEASES_REPO = "MrHuaweiFan/WebGPT"
-    const val UPDATER_USER_AGENT = "WebGPT-Android-Updater/6.0"
+    const val RELEASES_REPO = "Kaleaon/FlipGPT"
+    const val UPDATER_USER_AGENT = "FlipGPT-Android-Updater/1.0"
 
     /**
      * Desktop-class Chrome token on a Pixel 8. The default WebView user agent
