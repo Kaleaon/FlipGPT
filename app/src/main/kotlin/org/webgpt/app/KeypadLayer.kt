@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
+import android.widget.EditText
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
@@ -74,6 +75,11 @@ internal class KeypadLayer(
     private var typingMode = MODE_ABC
     private val commitPendingRunnable = Runnable { commitPending() }
 
+    // Find-in-page state: the word whose matches are highlighted, and
+    // the WebView holding those highlights (popup vs main page differ).
+    private var findQuery: String? = null
+    private var findView: WebView? = null
+
     /** @return true if the key was consumed. */
     fun handle(event: KeyEvent): Boolean {
         val code = event.keyCode
@@ -108,6 +114,12 @@ internal class KeypadLayer(
             }
             KeyEvent.KEYCODE_FORWARD -> {
                 if (event.repeatCount == 0) goForward()
+            }
+            KeyEvent.KEYCODE_SEARCH -> {
+                if (event.repeatCount == 0) {
+                    commitPending()
+                    showFindDialog()
+                }
             }
             KeyEvent.KEYCODE_DPAD_UP -> { commitPending(); unlessEditing(event) { eval("scrollPage(-1)") } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { commitPending(); unlessEditing(event) { eval("scrollPage(1)") } }
@@ -489,6 +501,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_reply),
+            activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
             activity.getString(R.string.keypad_menu_help),
@@ -513,9 +526,10 @@ internal class KeypadLayer(
                     11 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     12 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     13 -> copyLastReply()
-                    14 -> imageActionsFromMenu()
-                    15 -> showSignInHelp()
-                    16 -> showHelp()
+                    14 -> showFindDialog()
+                    15 -> imageActionsFromMenu()
+                    16 -> showSignInHelp()
+                    17 -> showHelp()
                 }
             }
             .create()
@@ -541,6 +555,105 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_reply_copied, text.length))
             }
         }
+    }
+
+    /**
+     * Find a word in the page. A long chat has no Ctrl+F and no touch
+     * find bar on a keypad, so the menu (or a Search key, where the
+     * phone has one) opens this box instead. The dialog closes on
+     * Find so the match is not hidden behind it; reopening with the
+     * same word steps to the next/previous match (see FindInPage),
+     * and the right softkey leaves the highlights up for reading.
+     */
+    private fun showFindDialog() {
+        val webView = targetView() ?: return
+        val input = EditText(activity).apply {
+            isSingleLine = true
+            hint = activity.getString(R.string.keypad_find_hint)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            if (findView === webView) {
+                setText(findQuery.orEmpty())
+                setSelection(text.length)
+            }
+        }
+        val hasActiveFind = findView === webView && !findQuery.isNullOrEmpty()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_find_title)
+            .setView(input)
+            .setPositiveButton(R.string.keypad_find_next) { _, _ ->
+                runFind(input.text?.toString(), forward = true)
+            }
+            .setNeutralButton(R.string.keypad_find_previous) { _, _ ->
+                runFind(input.text?.toString(), forward = false)
+            }
+            .setNegativeButton(
+                if (hasActiveFind) R.string.keypad_find_clear
+                else android.R.string.cancel
+            ) { _, _ ->
+                if (hasActiveFind) clearFind()
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        input.requestFocus()
+        val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE)
+            as? InputMethodManager
+        imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun runFind(rawQuery: String?, forward: Boolean) {
+        val webView = targetView() ?: return
+        val query = FindInPage.normalize(rawQuery)
+        when (FindInPage.action(query, findQuery, findView === webView, forward)) {
+            FindInPage.Action.EMPTY ->
+                toast(activity.getString(R.string.keypad_find_empty))
+            FindInPage.Action.NEW_SEARCH -> {
+                // Highlights left in the other view (popup vs main)
+                // would confuse the next search there; clear them.
+                if (findView !== webView) findView?.clearMatches()
+                findQuery = query
+                findView = webView
+                // findAllAsync highlights every match; one findNext
+                // then scrolls to the first (or last) of them. The
+                // listener toasts only once counting is done and that
+                // first step has landed, so the number is truthful.
+                var stepped = false
+                webView.setFindListener { ordinal, total, done ->
+                    if (!done) return@setFindListener
+                    if (total > 0 && !stepped) {
+                        stepped = true
+                        webView.findNext(forward)
+                    } else {
+                        toastFindResult(query, ordinal, total)
+                    }
+                }
+                webView.findAllAsync(query)
+            }
+            FindInPage.Action.NEXT, FindInPage.Action.PREVIOUS -> {
+                webView.setFindListener { ordinal, total, done ->
+                    if (done) toastFindResult(query, ordinal, total)
+                }
+                webView.findNext(forward)
+            }
+        }
+    }
+
+    private fun toastFindResult(query: String, ordinal: Int, total: Int) {
+        val shown = FindInPage.displayOrdinal(ordinal, total)
+        if (shown == null) {
+            toast(activity.getString(R.string.keypad_find_none, query))
+        } else {
+            toast(activity.getString(R.string.keypad_find_match, shown, total, query))
+        }
+    }
+
+    private fun clearFind() {
+        findView?.clearMatches()
+        findView?.setFindListener(null)
+        findView = null
+        findQuery = null
+        toast(activity.getString(R.string.keypad_find_cleared))
     }
 
     /** Image share/save without long-press: focused/largest visible image. */
@@ -647,6 +760,7 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_CALL,
             KeyEvent.KEYCODE_FORWARD,
+            KeyEvent.KEYCODE_SEARCH,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT,
