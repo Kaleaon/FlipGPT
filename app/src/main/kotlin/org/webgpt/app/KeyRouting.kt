@@ -28,7 +28,12 @@ internal object KeyRouting {
      * An open page menu/popover (attach choices, model list, a message
      * menu) closes first: it is the topmost thing on screen, and Back
      * navigating away or exiting while it is up strands the user mid-task
-     * with no keypad way to just dismiss it. Then typing pauses, then a
+     * with no keypad way to just dismiss it. One exception: typing in a
+     * field inside that menu/modal (the search-chats box and its results)
+     * pauses first, so Left/Right can step to a result instead of Back
+     * throwing the whole search away; the next Back closes it. Typing
+     * behind a menu (composer draft, attach menu up) still closes the
+     * menu first and keeps the typing focus. Then typing pauses, then a
      * popup closes (that cannot lose the main page's draft), then an
      * unsent draft asks before Back walks history or exits — on a keypad
      * the End key is Back, so one stray press could otherwise throw a
@@ -40,7 +45,9 @@ internal object KeyRouting {
         canGoBack: Boolean,
         hasOpenMenu: Boolean = false,
         hasUnsentDraft: Boolean = false,
+        isEditingInMenu: Boolean = false,
     ): BackAction = when {
+        isEditingInMenu -> BackAction.PAUSE_TYPING
         hasOpenMenu -> BackAction.CLOSE_MENU
         isEditing -> BackAction.PAUSE_TYPING
         hasOpenPopup -> BackAction.CLOSE_POPUP

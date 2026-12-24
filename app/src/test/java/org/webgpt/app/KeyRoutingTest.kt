@@ -99,6 +99,28 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun backPausesTypingInsideAnOpenMenuBeforeClosingIt() {
+        // Search-chats box inside its dialog: Back pauses typing so
+        // Left/Right can step to a result; it must not close the
+        // search and throw the query away. The next Back (no longer
+        // editing) closes the menu as before.
+        assertEquals(
+            KeyRouting.BackAction.PAUSE_TYPING,
+            KeyRouting.backAction(
+                isEditing = true, hasOpenPopup = false, canGoBack = true,
+                hasOpenMenu = true, isEditingInMenu = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_MENU,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = true,
+                hasOpenMenu = true, isEditingInMenu = false,
+            ),
+        )
+    }
+
+    @Test
     fun backWithoutOpenMenuKeepsOldOrder() {
         assertEquals(
             KeyRouting.BackAction.PAUSE_TYPING,

@@ -275,14 +275,19 @@ internal class KeypadLayer(
             // message (never while editing or behind a page menu).
             val draftLength = DRAFT_STATE.find(state)
                 ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            // Exact tokens, not substrings: "menu-editing" (typing in a
+            // field inside the open menu/modal, e.g. search chats)
+            // contains both other words but means pause typing first.
+            val tokens = state.split(",").toSet()
             val action = KeyRouting.backAction(
-                isEditing = state.contains("editing"),
+                isEditing = "editing" in tokens,
                 hasOpenPopup = activity.popups.hasOpenPopup(),
                 canGoBack = activity.webViewOrNull?.canGoBack() == true,
-                hasOpenMenu = state.contains("menu"),
+                hasOpenMenu = "menu" in tokens,
                 hasUnsentDraft = draftLength > 0,
+                isEditingInMenu = "menu-editing" in tokens,
             )
-            executeBack(webView, action, state.contains("editing"), draftLength)
+            executeBack(webView, action, "editing" in tokens, draftLength)
         }
     }
 
@@ -707,6 +712,33 @@ internal class KeypadLayer(
     }
 
     /**
+     * Search previous chats from the menu: presses the page's own
+     * search-chats control (or focuses its search box when the sidebar
+     * shows one directly) and lands typing focus in the box. Without
+     * this, finding an old chat meant opening the drawer and stepping
+     * the highlight through every chat in it. Refuses while typing (a
+     * draft must never be yanked away) and behind an open page menu;
+     * a search dialog already up just gets its box refocused. After
+     * typing, the right softkey pauses typing inside the dialog (see
+     * KeyRouting) so Left/Right can step to a result and Center opens
+     * it; the next right softkey closes the search.
+     */
+    private fun searchChats() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.searchChats();") { value ->
+            when (parseJsString(value)) {
+                "opened" -> {
+                    toast(activity.getString(R.string.keypad_search_chats_opened))
+                    showKeyboard()
+                }
+                "menu" -> toast(activity.getString(R.string.keypad_search_chats_menu_open))
+                "editing" -> toast(activity.getString(R.string.keypad_search_chats_typing))
+                else -> toast(activity.getString(R.string.keypad_search_chats_none))
+            }
+        }
+    }
+
+    /**
      * Open the page's model picker from the menu. The switcher is a
      * small header button; without this, changing model meant stepping
      * the highlight through the whole page to reach it, even though
@@ -923,6 +955,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_new_chat),
             activity.getString(R.string.keypad_menu_chat_list),
+            activity.getString(R.string.keypad_menu_search_chats),
             activity.getString(R.string.keypad_menu_choose_model),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
@@ -985,34 +1018,35 @@ internal class KeypadLayer(
                     4 -> toggleVoice()
                     5 -> evalMain("newChat()")
                     6 -> toggleChatList()
-                    7 -> chooseModel()
+                    7 -> searchChats()
+                    8 -> chooseModel()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    8 -> eval("scrollEdge(1)")
-                    9 -> eval("scrollEdge(-1)")
-                    10 -> jumpMessage(1)
-                    11 -> jumpMessage(-1)
-                    12 -> targetView()?.reload()
-                    13 -> goForward()
-                    14 -> cycleTextSize()
-                    15 -> toggleKeepScreenOn()
-                    16 -> toggleBuzzOnReply()
-                    17 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    18 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    19 -> shareChatText()
-                    20 -> saveChatText()
-                    21 -> copyMessage()
-                    22 -> copyCodeBlock()
-                    23 -> copyHighlightedLink()
-                    24 -> readMessage()
-                    25 -> regenerateReply()
-                    26 -> rateReply()
-                    27 -> editMessage()
-                    28 -> clearTypedText()
-                    29 -> showFindDialog()
-                    30 -> imageActionsFromMenu()
-                    31 -> showSignInHelp()
-                    32 -> showHelp()
+                    9 -> eval("scrollEdge(1)")
+                    10 -> eval("scrollEdge(-1)")
+                    11 -> jumpMessage(1)
+                    12 -> jumpMessage(-1)
+                    13 -> targetView()?.reload()
+                    14 -> goForward()
+                    15 -> cycleTextSize()
+                    16 -> toggleKeepScreenOn()
+                    17 -> toggleBuzzOnReply()
+                    18 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    19 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    20 -> shareChatText()
+                    21 -> saveChatText()
+                    22 -> copyMessage()
+                    23 -> copyCodeBlock()
+                    24 -> copyHighlightedLink()
+                    25 -> readMessage()
+                    26 -> regenerateReply()
+                    27 -> rateReply()
+                    28 -> editMessage()
+                    29 -> clearTypedText()
+                    30 -> showFindDialog()
+                    31 -> imageActionsFromMenu()
+                    32 -> showSignInHelp()
+                    33 -> showHelp()
                 }
             }
             .create()
@@ -1752,7 +1786,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 26) return;
+              if (window.__flipgpt && window.__flipgpt.version === 27) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2259,14 +2293,48 @@ internal class KeypadLayer(
                 }
                 return false;
               }
+              // The page's search-chats box. Inside an open dialog any
+              // search-ish field counts (its placeholder may just say
+              // "Search"); loose in the page it must name chats/
+              // conversations/history, so an unrelated search box (or
+              // the composer) is never taken for it.
+              function searchField(scope) {
+                var els = (scope || document).querySelectorAll(
+                  'input,textarea,[contenteditable="true"]');
+                for (var i = 0; i < els.length; i++) {
+                  var el = els[i];
+                  if (el.disabled || !visible(el) || !isEditable(el)) continue;
+                  if (el.id === 'prompt-textarea') continue;
+                  var label = ((el.getAttribute('placeholder') || '') + ' ' +
+                    (el.getAttribute('aria-label') || '') + ' ' +
+                    (el.getAttribute('title') || '')).toLowerCase()
+                    .replace(/\s+/g, ' ').trim();
+                  var type = (el.type || '').toLowerCase();
+                  if (scope) {
+                    if (type === 'search' || /\bsearch\b/.test(label)) return el;
+                  } else if (/search[^.]{0,24}(chats|conversations|history)/.test(label) ||
+                      /(chats|conversations|history)[^.]{0,24}search/.test(label)) {
+                    return el;
+                  }
+                }
+                return null;
+              }
               window.__flipgpt = {
-                version: 26,
+                version: 27,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
                   if (menu) parts.push('menu');
                   var editing = this.isEditing();
                   if (editing) parts.push('editing');
+                  // Typing in a field inside the open menu/modal
+                  // (search-chats box): Back pauses typing first so
+                  // the results can be stepped to, instead of closing
+                  // the whole dialog and losing the query.
+                  if (menu && editing && document.activeElement &&
+                      menu.contains(document.activeElement)) {
+                    parts.push('menu-editing');
+                  }
                   // A paused unsent message: Back must ask before it
                   // walks history or exits. Only the composer counts,
                   // and only when neither a page menu nor live typing
@@ -2593,6 +2661,88 @@ internal class KeypadLayer(
                       clearRealFocus();
                       mark(a);
                       return;
+                    }
+                  }, 350);
+                  return 'opened';
+                },
+                searchChats: function () {
+                  // A draft being typed must never be yanked away to
+                  // go searching; pausing typing first is deliberate.
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var menu = openMenu();
+                  if (menu) {
+                    // Search dialog already up: refocus its box.
+                    // Any other menu/modal owns the screen; never
+                    // click behind it.
+                    var inside = searchField(menu);
+                    if (!inside) return 'menu';
+                    handOff(inside);
+                    return 'opened';
+                  }
+                  // Some layouts show the search box directly in the
+                  // sidebar; typing focus goes straight there.
+                  var field = searchField(null);
+                  if (field) {
+                    handOff(field);
+                    return 'opened';
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"],a[href]');
+                  var strong = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    // A search mention inside a message is content,
+                    // not the control.
+                    if (el.closest && el.closest(
+                        '[data-message-author-role]')) continue;
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || ''))
+                      .toLowerCase().replace(/\s+/g, ' ').trim();
+                    var text = (el.textContent || '').toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                    // "Search the web" is a composer tool toggle,
+                    // never the chat search.
+                    if (/search[^.]{0,24}\bweb\b/.test(label + ' ' + text)) {
+                      continue;
+                    }
+                    if (!strong &&
+                        (/search[-_ ]?(chats|conversations|history)/.test(testid) ||
+                         /search[^.]{0,24}(chats|conversations|history)/.test(label) ||
+                         /(chats|conversations|history)[^.]{0,24}search/.test(label))) {
+                      strong = el;
+                    } else if (!weak &&
+                        (label === 'search' || text === 'search')) {
+                      weak = el;
+                    }
+                  }
+                  var target = strong || weak;
+                  if (!target) return 'none';
+                  clickTarget(target);
+                  // Land typing focus in the search box once the
+                  // dialog opens, unless the user already moved on
+                  // or started typing in the meantime. If the page
+                  // opened something without a search box, mark its
+                  // first stop so stepping still starts inside it.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var opened = openMenu();
+                    var box = searchField(opened) || searchField(null);
+                    if (box) {
+                      handOff(box);
+                      return;
+                    }
+                    if (opened) {
+                      var stops = focusables(opened);
+                      if (stops.length) {
+                        clearRealFocus();
+                        mark(stops[0]);
+                      }
                     }
                   }, 350);
                   return 'opened';
