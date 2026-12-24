@@ -40,6 +40,12 @@ import org.json.JSONTokener
  * letters, Settings can turn on a built-in multi-tap bridge (2=abc, ...,
  * * punctuation, # cycles abc/Abc/ABC/123) that inserts via JS. It is off
  * by default so a working IME is never double-fed.
+ *
+ * Popup focus trap (Joe, Dec 24, 2026: D-pad focus stayed on the page
+ * behind the sign-in popup): while a popup is on screen every key action
+ * scripts the popup WebView, never the main page behind it. The popup
+ * also takes Android focus when it attaches and primes a visible
+ * highlight on its first field, so stepping starts inside the popup.
  */
 internal class KeypadLayer(
     private val activity: MainActivity,
@@ -59,10 +65,6 @@ internal class KeypadLayer(
     fun handle(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (code in TEXT_KEYS) {
-            // A sign-in popup owns typing while it is up: its fields are in
-            // that WebView, not the main page this layer scripts. Let the
-            // key fall through to the focused popup untouched.
-            if (activity.popups.hasOpenPopup()) return false
             if (event.action != KeyEvent.ACTION_DOWN) return true
             // Holding a digit must not spray repeats; holding Delete may.
             if (event.repeatCount > 0 && code != KeyEvent.KEYCODE_DEL) return true
@@ -107,12 +109,27 @@ internal class KeypadLayer(
     }
 
     /**
+     * The WebView keys act on: the top popup while one is on screen, else
+     * the main page. This is the focus trap; see [KeyRouting].
+     */
+    private fun targetView(): WebView? =
+        when (KeyRouting.target(activity.popups.hasOpenPopup())) {
+            KeyRouting.Target.POPUP -> activity.popups.topPopup()
+            KeyRouting.Target.MAIN -> activity.webViewOrNull
+        } ?: activity.webViewOrNull
+
+    /** Highlights the first field/button in a freshly loaded popup. */
+    fun primeFocus(view: WebView) {
+        view.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.primeFocus();", null)
+    }
+
+    /**
      * Runs [action] unless a text field is really focused, in which case the
      * original key event is re-dispatched to the WebView for caret/Enter
      * handling.
      */
     private fun unlessEditing(event: KeyEvent, action: () -> Unit) {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
                 webView.dispatchKeyEvent(event)
@@ -129,13 +146,20 @@ internal class KeypadLayer(
      * the composer except the menu, and Back could exit mid-draft.
      */
     private fun backOrStopTyping() {
-        val webView = activity.webViewOrNull
-        if (webView == null || activity.popups.hasOpenPopup()) {
+        val webView = targetView()
+        if (webView == null) {
             activity.handleBackKey()
             return
         }
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
-            if (value == "true") {
+            // Editing pauses typing first; otherwise Back closes the popup
+            // before it can navigate or exit (see KeyRouting.backAction).
+            if (KeyRouting.backAction(
+                    isEditing = value == "true",
+                    hasOpenPopup = activity.popups.hasOpenPopup(),
+                    canGoBack = activity.webViewOrNull?.canGoBack() == true,
+                ) == KeyRouting.BackAction.PAUSE_TYPING
+            ) {
                 commitPending()
                 eval("blurEditing()")
                 hideKeyboard()
@@ -150,14 +174,14 @@ internal class KeypadLayer(
         activity.appPrefs.getBoolean(App.PREF_MULTITAP, false)
 
     /**
-     * A number/*/#/Delete key. If a text box is already focused the key is
+     * A number, star, pound or Delete key. If a text box is already focused the key is
      * delivered there (multi-tap bridge or the phone's own IME). If nothing
      * is focused, focus the composer / first sign-in box first, then
      * deliver — typing must never silently go nowhere. Delete on a fresh
      * focus only focuses; it must not eat a character the user has not seen.
      */
     private fun handleTextKey(event: KeyEvent) {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_POUND && multiTapEnabled()) {
             commitPending()
@@ -188,7 +212,7 @@ internal class KeypadLayer(
             feedMultiTap(event.keyCode)
         } else {
             // The phone's own IME / key character map handles the key.
-            activity.webViewOrNull?.dispatchKeyEvent(event)
+            targetView()?.dispatchKeyEvent(event)
         }
     }
 
@@ -240,6 +264,11 @@ internal class KeypadLayer(
     }
 
     private fun eval(call: String) {
+        targetView()?.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt." + call + ";", null)
+    }
+
+    /** Main-page-only actions (New chat) never script a popup. */
+    private fun evalMain(call: String) {
         activity.webViewOrNull?.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt." + call + ";", null)
     }
 
@@ -248,7 +277,7 @@ internal class KeypadLayer(
      * highlighted picture, or focus the composer if nothing is highlighted.
      */
     private fun activate() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.activate();") { value ->
             val result = parseJsString(value)
             when {
@@ -263,7 +292,7 @@ internal class KeypadLayer(
 
     /** Call key: start voice/dictation, or end it if already running. */
     private fun toggleVoice() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleVoice();") { value ->
             when (parseJsString(value)) {
                 "started" -> toast(activity.getString(R.string.keypad_voice_started))
@@ -274,25 +303,31 @@ internal class KeypadLayer(
     }
 
     private fun focusComposer() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
             if (value == "true") {
                 showKeyboard()
             } else {
-                toast(activity.getString(R.string.keypad_no_composer))
+                // A sign-in popup has no composer; land on its first field.
+                webView.evaluateJavascript(
+                    HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                ) { focused ->
+                    if (focused == "true") showKeyboard()
+                    else toast(activity.getString(R.string.keypad_no_composer))
+                }
             }
         }
     }
 
     private fun showKeyboard() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.requestFocus()
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private fun hideKeyboard() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(webView.windowToken, 0)
     }
@@ -315,8 +350,8 @@ internal class KeypadLayer(
                 when (which) {
                     0 -> focusComposer()
                     1 -> toggleVoice()
-                    2 -> eval("newChat()")
-                    3 -> activity.webViewOrNull?.reload()
+                    2 -> evalMain("newChat()")
+                    3 -> targetView()?.reload()
                     4 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     5 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     6 -> imageActionsFromMenu()
@@ -343,7 +378,7 @@ internal class KeypadLayer(
 
     /** Image share/save without long-press: focused/largest visible image. */
     private fun imageActionsFromMenu() {
-        val webView = activity.webViewOrNull ?: return
+        val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.currentImageSrc();") { value ->
             val src = parseJsString(value)
             if (src.isNullOrEmpty()) {
@@ -441,7 +476,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 3) return;
+              if (window.__flipgpt && window.__flipgpt.version === 4) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -593,7 +628,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 3,
+                version: 4,
                 isEditing: function () { return isEditable(document.activeElement); },
                 blurEditing: function () {
                   var el = document.activeElement;
@@ -646,6 +681,16 @@ internal class KeypadLayer(
                     return true;
                   }
                   return false;
+                },
+                primeFocus: function () {
+                  if (liveCursor()) return true;
+                  var list = focusables();
+                  if (!list.length) return false;
+                  for (var i = 0; i < list.length; i++) {
+                    if (isEditable(list[i])) { mark(list[i]); return true; }
+                  }
+                  mark(list[0]);
+                  return true;
                 },
                 stepFocus: function (dir) {
                   var list = focusables();

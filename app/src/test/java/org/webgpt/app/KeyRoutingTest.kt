@@ -1,0 +1,74 @@
+package org.webgpt.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * Login-popup regression tests (promised Dec 24, 2026).
+ *
+ * Covered here, on the JVM: D-pad/typing keys target the popup while it
+ * is on screen (the reported "focus stays on the page behind the popup"
+ * failure), and Back closes the popup without exiting the app.
+ *
+ * Still device-verified only (Joe's Schok is the gate; no JVM test can
+ * prove them): the popup actually attaching/rendering in-app, the
+ * sign-in redirect returning to the main page, and session cookies
+ * persisting across restart. Those paths live in PopupManager /
+ * NavigationPolicy and depend on a real WebView and CookieManager.
+ */
+class KeyRoutingTest {
+
+    @Test
+    fun keysTargetPopupWhileItIsOpen() {
+        assertEquals(KeyRouting.Target.POPUP, KeyRouting.target(hasOpenPopup = true))
+    }
+
+    @Test
+    fun keysTargetMainPageWhenNoPopup() {
+        assertEquals(KeyRouting.Target.MAIN, KeyRouting.target(hasOpenPopup = false))
+    }
+
+    @Test
+    fun backClosesPopupInsteadOfExiting() {
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_POPUP,
+            KeyRouting.backAction(isEditing = false, hasOpenPopup = true, canGoBack = false),
+        )
+    }
+
+    @Test
+    fun backClosesPopupBeforeMainPageHistory() {
+        assertEquals(
+            KeyRouting.BackAction.CLOSE_POPUP,
+            KeyRouting.backAction(isEditing = false, hasOpenPopup = true, canGoBack = true),
+        )
+    }
+
+    @Test
+    fun backPausesTypingBeforeClosingPopup() {
+        assertEquals(
+            KeyRouting.BackAction.PAUSE_TYPING,
+            KeyRouting.backAction(isEditing = true, hasOpenPopup = true, canGoBack = true),
+        )
+    }
+
+    @Test
+    fun backPausesTypingOnMainPageToo() {
+        assertEquals(
+            KeyRouting.BackAction.PAUSE_TYPING,
+            KeyRouting.backAction(isEditing = true, hasOpenPopup = false, canGoBack = false),
+        )
+    }
+
+    @Test
+    fun backWalksHistoryThenExits() {
+        assertEquals(
+            KeyRouting.BackAction.GO_BACK,
+            KeyRouting.backAction(isEditing = false, hasOpenPopup = false, canGoBack = true),
+        )
+        assertEquals(
+            KeyRouting.BackAction.EXIT,
+            KeyRouting.backAction(isEditing = false, hasOpenPopup = false, canGoBack = false),
+        )
+    }
+}

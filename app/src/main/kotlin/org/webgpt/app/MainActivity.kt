@@ -73,7 +73,7 @@ class MainActivity : Activity() {
     private val imageActions = ImageActions(this)
 
     /** D-pad / softkey layer: keypad phones have no touch or long-press. */
-    private val keypad = KeypadLayer(this, imageActions)
+    internal val keypad = KeypadLayer(this, imageActions)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -498,10 +498,16 @@ class MainActivity : Activity() {
 
     /** RIGHT softkey / Back: close popup, else WebView history, else exit. */
     internal fun handleBackKey() {
-        when {
-            popups.closeTop() -> Unit
-            webViewOrNull?.canGoBack() == true -> webView.goBack()
-            else -> finish()
+        when (KeyRouting.backAction(
+            isEditing = false,
+            hasOpenPopup = popups.hasOpenPopup(),
+            canGoBack = webViewOrNull?.canGoBack() == true,
+        )) {
+            KeyRouting.BackAction.CLOSE_POPUP -> popups.closeTop()
+            KeyRouting.BackAction.GO_BACK -> webView.goBack()
+            KeyRouting.BackAction.EXIT -> finish()
+            // Typing pause is decided in KeypadLayer before this is called.
+            KeyRouting.BackAction.PAUSE_TYPING -> Unit
         }
     }
 

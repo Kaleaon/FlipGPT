@@ -1,0 +1,34 @@
+package org.webgpt.app
+
+/**
+ * Pure key-routing decisions for the D-pad layer, split out so they can be
+ * regression-tested on the JVM (KeyRoutingTest) without a device.
+ *
+ * The bug these pin down (Joe, Dec 24, 2026): with the sign-in popup on
+ * screen, D-pad focus stayed on the page behind it, because every key
+ * action scripted the main WebView. While a popup is up, keys target the
+ * popup. Back likewise closes the popup before it can navigate the main
+ * page or exit the app, and pauses typing before either.
+ */
+internal object KeyRouting {
+
+    /** Which WebView a key action scripts. */
+    enum class Target { POPUP, MAIN }
+
+    /** What RIGHT softkey / Back does, in priority order. */
+    enum class BackAction { PAUSE_TYPING, CLOSE_POPUP, GO_BACK, EXIT }
+
+    fun target(hasOpenPopup: Boolean): Target =
+        if (hasOpenPopup) Target.POPUP else Target.MAIN
+
+    fun backAction(
+        isEditing: Boolean,
+        hasOpenPopup: Boolean,
+        canGoBack: Boolean,
+    ): BackAction = when {
+        isEditing -> BackAction.PAUSE_TYPING
+        hasOpenPopup -> BackAction.CLOSE_POPUP
+        canGoBack -> BackAction.GO_BACK
+        else -> BackAction.EXIT
+    }
+}

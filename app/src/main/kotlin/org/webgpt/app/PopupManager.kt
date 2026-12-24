@@ -48,6 +48,10 @@ internal class PopupManager(private val activity: MainActivity) {
         val mainView = activity.webViewOrNull ?: return false
 
         val popup = WebView(activity)
+        // Focusable so the popup, not the main page behind it, holds
+        // Android focus (and therefore key/IME delivery) while on screen.
+        popup.isFocusable = true
+        popup.isFocusableInTouchMode = true
         popup.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -99,7 +103,10 @@ internal class PopupManager(private val activity: MainActivity) {
      * must not spend a press on it.
      */
     /** True while a popup (e.g. the sign-in chain) is on screen. */
-    fun hasOpenPopup(): Boolean = views.any { it.parent != null }
+    fun hasOpenPopup(): Boolean = topPopup() != null
+
+    /** The newest popup on screen: the key layer's target while it is up. */
+    fun topPopup(): WebView? = views.lastOrNull { it.parent != null }
 
     fun closeTop(): Boolean {
         val top = views.lastOrNull { it.parent != null } ?: return false
@@ -190,6 +197,11 @@ internal class PopupManager(private val activity: MainActivity) {
                     state.loginChain = false // handled here, so no second reload
                     activity.webViewOrNull?.loadSiteUrl(url)
                     remove(popup)
+                } else if (popup.parent != null) {
+                    // Re-assert the trap after each sign-in hop and show
+                    // where D-pad stepping will start.
+                    popup.requestFocus()
+                    activity.keypad.primeFocus(popup)
                 }
             }
         }
@@ -230,6 +242,9 @@ internal class PopupManager(private val activity: MainActivity) {
         if (popup !in views) return
         try {
             activity.rootLayout.addView(popup)
+            popup.requestFocus()
+            // Focus can be refused before first layout; ask again posted.
+            popup.post { if (popup.parent != null) popup.requestFocus() }
         } catch (t: Throwable) {
             Log.e(TAG, "attachOnce failed", t)
         }
@@ -307,6 +322,11 @@ internal class PopupManager(private val activity: MainActivity) {
         try {
             activity.rootLayout.removeView(popup)
             views.remove(popup)
+            if (!immediate) {
+                // Hand focus to the next popup, else back to the main page,
+                // so keys never land on a detached view or nowhere.
+                (topPopup() ?: activity.webViewOrNull)?.requestFocus()
+            }
             if (immediate) {
                 popup.destroy()
             } else {

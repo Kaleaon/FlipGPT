@@ -52,6 +52,9 @@ jobs:
           echo "WEBGPT_KEY_ALIAS=${{ secrets.WEBGPT_KEY_ALIAS }}" >> $GITHUB_ENV
           echo "WEBGPT_KEY_PASSWORD=${{ secrets.WEBGPT_KEY_PASSWORD }}" >> $GITHUB_ENV
 
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 

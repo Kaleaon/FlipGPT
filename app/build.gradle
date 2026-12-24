@@ -101,4 +101,8 @@ dependencies {
     // androidx.webkit: gives us WebViewFeature.isFeatureSupported() which we
     // use to detect whether the current WebView is new enough.
     implementation 'androidx.webkit:webkit:1.10.0'
+
+    // JVM regression tests for the key-routing decisions (popup focus
+    // trap, Back order). Run in CI before the APK build.
+    testImplementation 'junit:junit:4.13.2'
 }
