@@ -713,9 +713,9 @@ internal class KeypadLayer(
                     14 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     16 -> shareChatText()
-                    17 -> copyLastReply()
+                    17 -> copyMessage()
                     18 -> copyCodeBlock()
-                    19 -> readLastReply()
+                    19 -> readMessage()
                     20 -> regenerateReply()
                     21 -> showFindDialog()
                     22 -> imageActionsFromMenu()
@@ -747,27 +747,54 @@ internal class KeypadLayer(
     }
 
     /**
-     * Copy the newest assistant reply to the clipboard. A keypad phone has
-     * no touch text selection, so without this there is no way to get a
-     * reply out of the page except sharing the whole chat link.
+     * Copy a message to the clipboard: the highlighted one when the
+     * orange cursor sits on or inside a message (Next/Previous message
+     * jump, or stepping into it), else the newest assistant reply. A
+     * keypad phone has no touch text selection, so without this there
+     * is no way to get a reply out of the page except sharing the
+     * whole chat link — and an older answer was unreachable entirely.
      */
-    private fun copyLastReply() {
+    private fun copyMessage() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.lastReplyText();") { value ->
-            val text = parseJsString(value)?.trim()
-            if (text.isNullOrEmpty()) {
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.messageText();") { value ->
+            val picked = parsePickedMessage(value)
+            if (picked == null) {
                 toast(activity.getString(R.string.keypad_no_reply))
             } else {
+                val (highlighted, text) = picked
                 val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
                     as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT reply", text))
-                toast(activity.getString(R.string.keypad_reply_copied, text.length))
+                toast(
+                    activity.getString(
+                        if (highlighted) {
+                            R.string.keypad_message_copied
+                        } else {
+                            R.string.keypad_reply_copied
+                        },
+                        text.length,
+                    )
+                )
             }
         }
     }
 
     /**
-     * Copy a code block to the clipboard. Copy last reply takes the whole
+     * The helper prefixes its pick with a one-line header
+     * ("highlighted" or "last") so the toast can say which message
+     * was taken; the message itself follows the first newline.
+     */
+    private fun parsePickedMessage(value: String?): Pair<Boolean, String>? {
+        val raw = parseJsString(value) ?: return null
+        val split = raw.indexOf('\n')
+        if (split <= 0) return null
+        val text = raw.substring(split + 1).trim()
+        if (text.isEmpty()) return null
+        return (raw.substring(0, split) == "highlighted") to text
+    }
+
+    /**
+     * Copy a code block to the clipboard. Copy message takes the whole
      * answer, language header and prose included; the page's own copy
      * button on a code block is a small target buried in Left/Right
      * stepping. The helper picks the highlighted message's first block,
@@ -790,7 +817,9 @@ internal class KeypadLayer(
     }
 
     /**
-     * Read the newest assistant reply aloud with the phone's speech
+     * Read a message aloud — the highlighted one when the cursor is
+     * on or inside a message, else the newest assistant reply — with
+     * the phone's speech
      * voice, or stop if it is already reading. Scrolling a long answer
      * a page at a time on a 480x800 screen is the slow path; listening
      * is the flip-phone one. Markup stripping and chunking are
@@ -798,15 +827,15 @@ internal class KeypadLayer(
      * reply asked for before it is ready waits, and a phone with no
      * usable voice says so instead of failing silently.
      */
-    private fun readLastReply() {
+    private fun readMessage() {
         if (speaking || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
         }
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.lastReplyText();") { value ->
-            val text = parseJsString(value)?.trim()
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.messageText();") { value ->
+            val text = parsePickedMessage(value)?.second
             if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_reply_read))
             } else {
@@ -1132,7 +1161,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 18) return;
+              if (window.__flipgpt && window.__flipgpt.version === 19) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1568,7 +1597,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 18,
+                version: 19,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -2040,14 +2069,37 @@ internal class KeypadLayer(
                   }
                   return out;
                 },
-                lastReplyText: function () {
+                messageText: function () {
+                  // Copy / read aloud target: the highlighted message
+                  // when the orange cursor is on it (Next/Previous
+                  // jump) or inside it (stepped to one of its
+                  // buttons), else the newest assistant reply. The
+                  // one-line header tells the app which was picked.
+                  function pick(el, kind) {
+                    var text = (el.innerText || el.textContent || '')
+                      .trim();
+                    if (!text) return null;
+                    if (text.length > 100000) {
+                      text = text.slice(0, 100000);
+                    }
+                    return kind + '\n' + text;
+                  }
+                  var cur = liveCursor();
+                  var node = cur;
+                  while (node && node !== document.body) {
+                    var role = node.getAttribute &&
+                      node.getAttribute('data-message-author-role');
+                    if (role === 'user' || role === 'assistant') {
+                      var own = pick(node, 'highlighted');
+                      if (own) return own;
+                      break;
+                    }
+                    node = node.parentElement || node.parentNode;
+                  }
                   var turns = document.querySelectorAll(
                     '[data-message-author-role="assistant"]');
                   if (!turns.length) return null;
-                  var el = turns[turns.length - 1];
-                  var text = (el.innerText || el.textContent || '').trim();
-                  if (!text) return null;
-                  return text.length > 100000 ? text.slice(0, 100000) : text;
+                  return pick(turns[turns.length - 1], 'last');
                 },
                 codeBlockText: function () {
                   function codeText(pre) {
