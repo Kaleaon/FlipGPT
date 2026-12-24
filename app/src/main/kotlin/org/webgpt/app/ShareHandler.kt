@@ -185,7 +185,7 @@ class ShareHandler(private val activity: MainActivity) {
         }
         activity.webViewOrNull?.postDelayed({
             if (pendingShareFileUri != null && !activity.isFinishing) {
-                activity.longToast("Couldn't attach automatically — tap + and choose Files")
+                activity.longToast("Couldn't attach automatically — left softkey, then Attach file or photo")
             }
         }, 25_000)
     }
@@ -378,7 +378,7 @@ class ShareHandler(private val activity: MainActivity) {
             // Attached. Clear the manual-fallback Uri so it cannot hijack a later chooser.
             pendingShareFileUri = null
         } else if (pendingShareFileUri != null) {
-            activity.longToast("Couldn't attach automatically — tap + and choose Files")
+            activity.longToast("Couldn't attach automatically — left softkey, then Attach file or photo")
         }
     }
 

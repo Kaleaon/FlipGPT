@@ -564,7 +564,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 10) return;
+              if (window.__flipgpt && window.__flipgpt.version === 11) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -610,16 +610,40 @@ internal class KeypadLayer(
                 return null;
               }
               function focusables() {
-                var sel = 'a[href],button,input,textarea,select,img,' +
-                  '[contenteditable="true"],[role="button"],[tabindex]';
+                // Page menus/popovers (attach menu, model picker, a
+                // message's ... menu) are usually divs with menuitem /
+                // option / tab roles, not buttons: without those roles
+                // Left/Right stepped straight past an open menu and it
+                // could not be operated at all on a keypad.
+                var sel = 'a[href],button,input,textarea,select,summary,img,' +
+                  '[contenteditable="true"],[role="button"],[role="link"],' +
+                  '[role="menuitem"],[role="menuitemcheckbox"],' +
+                  '[role="menuitemradio"],[role="option"],[role="tab"],' +
+                  '[role="switch"],[role="checkbox"],[role="radio"],[tabindex]';
                 var all = document.querySelectorAll(sel);
                 var out = [];
                 for (var i = 0; i < all.length && out.length < 300; i++) {
                   var el = all[i];
                   if (el.disabled) continue;
+                  // tabindex -1 normally means "not a stop", but page
+                  // menus give every item but one tabindex -1 (roving
+                  // tabindex); those items are exactly what stepping
+                  // must reach, so menu roles are exempt.
+                  var role = el.getAttribute ? el.getAttribute('role') : null;
+                  var menuRole = role === 'menuitem' ||
+                    role === 'menuitemcheckbox' || role === 'menuitemradio' ||
+                    role === 'option' || role === 'tab';
                   if (el.getAttribute && el.getAttribute('tabindex') === '-1' &&
-                      !isEditable(el)) continue;
+                      !isEditable(el) && !menuRole) continue;
                   if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') continue;
+                  if (el.getAttribute &&
+                      el.getAttribute('aria-disabled') === 'true') continue;
+                  // A button/link nested inside a menu item is the same
+                  // stop twice; step the wrapper only. A text field
+                  // inside a menu (search box) still steps on its own.
+                  if (!isEditable(el) && el.parentElement && el.parentElement.closest &&
+                      el.parentElement.closest(
+                        '[role="menuitem"],[role="option"],[role="tab"]')) continue;
                   if (!visible(el)) continue;
                   if ((el.tagName || '').toLowerCase() === 'img') {
                     // Pictures join the stepping so a specific one can be
@@ -804,7 +828,7 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 10,
+                version: 11,
                 isEditing: function () {
                   var a = document.activeElement;
                   if (!isEditable(a)) return false;
