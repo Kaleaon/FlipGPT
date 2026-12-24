@@ -106,6 +106,9 @@ internal class KeypadLayer(
                     toggleVoice()
                 }
             }
+            KeyEvent.KEYCODE_FORWARD -> {
+                if (event.repeatCount == 0) goForward()
+            }
             KeyEvent.KEYCODE_DPAD_UP -> { commitPending(); unlessEditing(event) { eval("scrollPage(-1)") } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { commitPending(); unlessEditing(event) { eval("scrollPage(1)") } }
             KeyEvent.KEYCODE_DPAD_LEFT -> { commitPending(); unlessEditing(event) { eval("stepFocus(-1)") } }
@@ -411,6 +414,30 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Forward through page history, from the menu or a Forward key.
+     * Back is the right softkey, but after going back there was no
+     * keypad way forward again except re-navigating from scratch — a
+     * touchscreen user just taps the browser forward arrow. Acts on
+     * the popup while one is open, same trap as Reload. Refuses while
+     * typing so it can never yank a draft away; pausing typing with
+     * the right softkey first is the deliberate path, same as Back.
+     */
+    private fun goForward() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            when {
+                value == "true" ->
+                    toast(activity.getString(R.string.keypad_forward_typing))
+                webView.canGoForward() -> {
+                    commitPending()
+                    webView.goForward()
+                }
+                else -> toast(activity.getString(R.string.keypad_no_forward))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -452,6 +479,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_reload),
+            activity.getString(R.string.keypad_menu_forward),
             activity.getString(
                 R.string.keypad_menu_text_size,
                 TextZoom.sanitize(
@@ -480,13 +508,14 @@ internal class KeypadLayer(
                     6 -> eval("scrollEdge(1)")
                     7 -> eval("scrollEdge(-1)")
                     8 -> targetView()?.reload()
-                    9 -> cycleTextSize()
-                    10 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    11 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    12 -> copyLastReply()
-                    13 -> imageActionsFromMenu()
-                    14 -> showSignInHelp()
-                    15 -> showHelp()
+                    9 -> goForward()
+                    10 -> cycleTextSize()
+                    11 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    12 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    13 -> copyLastReply()
+                    14 -> imageActionsFromMenu()
+                    15 -> showSignInHelp()
+                    16 -> showHelp()
                 }
             }
             .create()
@@ -617,6 +646,7 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_ENDCALL,
             KeyEvent.KEYCODE_ESCAPE,
             KeyEvent.KEYCODE_CALL,
+            KeyEvent.KEYCODE_FORWARD,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT,
