@@ -557,6 +557,7 @@ class MainActivity : Activity() {
             }
         }
         fileChooser.release()
+        keypad.shutdown()
         share.clearPending()
         super.onDestroy()
     }

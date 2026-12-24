@@ -7,12 +7,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Locale
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -79,6 +82,16 @@ internal class KeypadLayer(
     // the WebView holding those highlights (popup vs main page differ).
     private var findQuery: String? = null
     private var findView: WebView? = null
+
+    // Read-aloud state: the speech engine is created on first use (its
+    // init is async, so a reply asked for before it is ready waits in
+    // pendingRead), and speaking tracks whether chunks are queued so
+    // the menu item can offer Stop instead of starting over.
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var speaking = false
+    private var pendingRead: String? = null
+    private var lastUtteranceId: String? = null
 
     /** @return true if the key was consumed. */
     fun handle(event: KeyEvent): Boolean {
@@ -365,6 +378,9 @@ internal class KeypadLayer(
 
     /** Call key: start voice/dictation, or end it if already running. */
     private fun toggleVoice() {
+        // The page microphone and the speech voice must not talk over
+        // each other; starting voice cuts any reading off first.
+        stopReading()
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleVoice();") { value ->
             when (parseJsString(value)) {
@@ -501,6 +517,13 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_reply),
+            activity.getString(
+                if (speaking || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
+                    R.string.keypad_menu_read_reply
+                }
+            ),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -526,10 +549,11 @@ internal class KeypadLayer(
                     11 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
                     12 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
                     13 -> copyLastReply()
-                    14 -> showFindDialog()
-                    15 -> imageActionsFromMenu()
-                    16 -> showSignInHelp()
-                    17 -> showHelp()
+                    14 -> readLastReply()
+                    15 -> showFindDialog()
+                    16 -> imageActionsFromMenu()
+                    17 -> showSignInHelp()
+                    18 -> showHelp()
                 }
             }
             .create()
@@ -555,6 +579,129 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_reply_copied, text.length))
             }
         }
+    }
+
+    /**
+     * Read the newest assistant reply aloud with the phone's speech
+     * voice, or stop if it is already reading. Scrolling a long answer
+     * a page at a time on a 480x800 screen is the slow path; listening
+     * is the flip-phone one. Markup stripping and chunking are
+     * [ReadAloud]; this owns the engine, which initializes async — a
+     * reply asked for before it is ready waits, and a phone with no
+     * usable voice says so instead of failing silently.
+     */
+    private fun readLastReply() {
+        if (speaking || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.lastReplyText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_reply_read))
+            } else {
+                speakReply(text)
+            }
+        }
+    }
+
+    private fun speakReply(text: String) {
+        val engine = tts
+        if (engine != null && ttsReady) {
+            enqueueSpeech(engine, text)
+            return
+        }
+        pendingRead = text
+        if (engine != null) return // init already in flight; it will speak
+        tts = TextToSpeech(activity) { status ->
+            val created = tts
+            val language = if (status == TextToSpeech.SUCCESS && created != null) {
+                created.setLanguage(Locale.getDefault())
+            } else {
+                TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            if (created == null ||
+                language == TextToSpeech.LANG_MISSING_DATA ||
+                language == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                speechUnavailable()
+            } else {
+                created.setOnUtteranceProgressListener(
+                    object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = Unit
+
+                        override fun onDone(utteranceId: String?) {
+                            if (utteranceId == lastUtteranceId) speaking = false
+                        }
+
+                        override fun onError(utteranceId: String?) {
+                            if (utteranceId == lastUtteranceId) speaking = false
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            onError(utteranceId)
+                        }
+                    }
+                )
+                ttsReady = true
+                val pending = pendingRead
+                pendingRead = null
+                if (pending != null) enqueueSpeech(created, pending)
+            }
+        }
+    }
+
+    private fun enqueueSpeech(engine: TextToSpeech, text: String) {
+        val chunks = ReadAloud.chunks(text)
+        if (chunks.isEmpty()) return
+        speaking = true
+        var queued = true
+        chunks.forEachIndexed { index, chunk ->
+            val id = "flipgpt-read-$index"
+            lastUtteranceId = id
+            val mode = if (index == 0) {
+                TextToSpeech.QUEUE_FLUSH
+            } else {
+                TextToSpeech.QUEUE_ADD
+            }
+            if (engine.speak(chunk, mode, null, id) == TextToSpeech.ERROR) {
+                queued = false
+            }
+        }
+        if (queued) {
+            toast(activity.getString(R.string.keypad_reading))
+        } else {
+            speaking = false
+            toast(activity.getString(R.string.keypad_read_unavailable))
+        }
+    }
+
+    private fun speechUnavailable() {
+        pendingRead = null
+        speaking = false
+        ttsReady = false
+        tts?.shutdown()
+        tts = null
+        toast(activity.getString(R.string.keypad_read_unavailable))
+    }
+
+    /** Cut any reading (or queued reading) off; silent when idle. */
+    private fun stopReading() {
+        pendingRead = null
+        if (speaking) {
+            speaking = false
+            tts?.stop()
+        }
+    }
+
+    /** Release the speech engine with the activity. */
+    fun shutdown() {
+        stopReading()
+        tts?.shutdown()
+        tts = null
+        ttsReady = false
     }
 
     /**
