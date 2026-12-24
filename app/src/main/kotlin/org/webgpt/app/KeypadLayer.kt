@@ -458,6 +458,70 @@ internal class KeypadLayer(
     }
 
     /**
+     * Clear the typed text from the menu: the field being edited, else
+     * the composer. Deleting a long draft one Delete press at a time is
+     * the slowest path on a keypad, and there is no touch select-all.
+     * Asks first with the character count (right softkey = Back keeps
+     * the draft), and never clears a field behind an open page menu or
+     * modal. The helper re-checks the target when the clear lands, so a
+     * page change during the confirm cannot clear the wrong box.
+     */
+    private fun clearTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.draftLength();") { value ->
+            val length = value?.trim()?.toIntOrNull() ?: -1
+            when {
+                length == -2 ->
+                    toast(activity.getString(R.string.keypad_clear_menu_open))
+                length <= 0 ->
+                    toast(activity.getString(R.string.keypad_clear_none))
+                else -> {
+                    val dialog = MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.keypad_clear_confirm_title)
+                        .setMessage(
+                            activity.getString(
+                                R.string.keypad_clear_confirm_body, length
+                            )
+                        )
+                        .setPositiveButton(R.string.keypad_clear_confirm) { _, _ ->
+                            webView.evaluateJavascript(
+                                HELPER_JS + "\nwindow.__flipgpt.clearDraft();"
+                            ) { cleared ->
+                                val count =
+                                    cleared?.trim()?.toIntOrNull() ?: -1
+                                when {
+                                    count > 0 -> {
+                                        showKeyboard()
+                                        toast(
+                                            activity.getString(
+                                                R.string.keypad_cleared, count
+                                            )
+                                        )
+                                    }
+                                    count == -2 -> toast(
+                                        activity.getString(
+                                            R.string.keypad_clear_menu_open
+                                        )
+                                    )
+                                    else -> toast(
+                                        activity.getString(
+                                            R.string.keypad_clear_none
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create()
+                    dialog.rightSoftkeyIsBack()
+                    dialog.show()
+                }
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -736,6 +800,7 @@ internal class KeypadLayer(
             ),
             activity.getString(R.string.keypad_menu_regenerate),
             activity.getString(R.string.keypad_menu_edit_message),
+            activity.getString(R.string.keypad_menu_clear_draft),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -772,10 +837,11 @@ internal class KeypadLayer(
                     21 -> readMessage()
                     22 -> regenerateReply()
                     23 -> editMessage()
-                    24 -> showFindDialog()
-                    25 -> imageActionsFromMenu()
-                    26 -> showSignInHelp()
-                    27 -> showHelp()
+                    24 -> clearTypedText()
+                    25 -> showFindDialog()
+                    26 -> imageActionsFromMenu()
+                    27 -> showSignInHelp()
+                    28 -> showHelp()
                 }
             }
             .create()
@@ -1294,7 +1360,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 22) return;
+              if (window.__flipgpt && window.__flipgpt.version === 23) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1561,6 +1627,78 @@ internal class KeypadLayer(
                 return !!(document.execCommand &&
                   document.execCommand('delete', false, null));
               }
+              // Clear typed text: the field being edited, else the
+              // composer. Behind an open page menu/modal only a field
+              // inside it counts, so a draft can never be cleared out
+              // from under a dialog the user is looking at; that case
+              // answers -2 so the app can say close the menu first.
+              function draftTarget() {
+                var menu = openMenu();
+                var a = document.activeElement;
+                if (isEditable(a) && visible(a)) {
+                  if (menu && !menu.contains(a)) return 'menu';
+                  return a;
+                }
+                if (menu) return 'menu';
+                return composer();
+              }
+              function draftTextLength(el) {
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  return (el.value || '').length;
+                }
+                var text = el.innerText;
+                if (text === undefined || text === null) {
+                  text = el.textContent || '';
+                }
+                // An empty composer still holds placeholder markup
+                // whose text is blank lines; that is no draft.
+                return text.replace(/\u00a0/g, ' ').trim().length;
+              }
+              function draftLength() {
+                var el = draftTarget();
+                if (el === 'menu') return -2;
+                if (!el) return -1;
+                return draftTextLength(el);
+              }
+              function clearDraft() {
+                var el = draftTarget();
+                if (el === 'menu') return -2;
+                if (!el) return -1;
+                var count = draftTextLength(el);
+                if (count <= 0) return 0;
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  if (document.activeElement !== el) handOff(el);
+                  if (el.setRangeText) {
+                    el.setRangeText('', 0, (el.value || '').length, 'end');
+                  } else {
+                    el.value = '';
+                  }
+                  dispatchInput(el, 'deleteContentBackward', null);
+                } else {
+                  // Contenteditable composer: focus first (orange
+                  // steps aside, one indicator), select everything in
+                  // the box and delete it through the editor, so the
+                  // page sees the same edit a touch select-all makes.
+                  if (document.activeElement !== el) handOff(el);
+                  var done = false;
+                  try {
+                    var sel = window.getSelection();
+                    var range = document.createRange();
+                    range.selectNodeContents(el);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    done = !!(document.execCommand &&
+                      document.execCommand('delete', false, null));
+                  } catch (e) { done = false; }
+                  if (!done || draftTextLength(el) > 0) {
+                    el.textContent = '';
+                    dispatchInput(el, 'deleteContentBackward', null);
+                  }
+                }
+                return draftTextLength(el) > 0 ? 0 : count;
+              }
               // The topmost open page menu/popover/modal, if any. These
               // are what Back must close before it pauses typing,
               // navigates, or exits; a non-modal dialog (a banner) is
@@ -1730,7 +1868,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 22,
+                version: 23,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1809,6 +1947,8 @@ internal class KeypadLayer(
                 },
                 insertText: insertText,
                 deleteBackward: deleteBackward,
+                draftLength: draftLength,
+                clearDraft: clearDraft,
                 replaceLast: function (s) {
                   deleteBackward();
                   return insertText(s);
