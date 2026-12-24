@@ -994,6 +994,60 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * A new line inside the message. Enter sends on ChatGPT and the
+     * multi-tap cycles have no newline character, so without this a
+     * keypad draft is one paragraph no matter how long. Lands where
+     * typing would go, exactly like paste: the field being edited,
+     * else the composer, else the first field (never behind a modal).
+     */
+    private fun insertLineBreakFromMenu() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                finishLineBreak(webView)
+            } else {
+                webView.evaluateJavascript(
+                    HELPER_JS + "\nwindow.__flipgpt.focusComposer();"
+                ) { focused ->
+                    if (focused == "true") {
+                        finishLineBreak(webView)
+                    } else {
+                        webView.evaluateJavascript(
+                            HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                        ) { first ->
+                            if (first == "true") finishLineBreak(webView)
+                            else toast(
+                                activity.getString(R.string.keypad_no_text_field)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun finishLineBreak(webView: WebView) {
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.insertLineBreak();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "ok" -> {
+                    showKeyboard()
+                    toast(activity.getString(R.string.keypad_line_break_added))
+                }
+                // A one-line box (search, sign-in) cannot take a break;
+                // say so instead of silently doing nothing.
+                "single" -> toast(
+                    activity.getString(R.string.keypad_line_break_single)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_no_text_field)
+                )
+            }
+        }
+    }
+
     private fun showKeyboard() {
         val webView = targetView() ?: return
         webView.requestFocus()
@@ -1011,6 +1065,7 @@ internal class KeypadLayer(
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
             activity.getString(R.string.keypad_menu_paste),
+            activity.getString(R.string.keypad_menu_line_break),
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_voice),
@@ -1076,42 +1131,43 @@ internal class KeypadLayer(
                 when (which) {
                     0 -> focusComposer()
                     1 -> pasteFromClipboard()
-                    2 -> sendOrStop()
-                    3 -> attachFile()
-                    4 -> toggleVoice()
-                    5 -> evalMain("newChat()")
-                    6 -> toggleChatList()
-                    7 -> searchChats()
-                    8 -> chooseModel()
-                    9 -> chatOptions()
-                    10 -> accountMenu()
+                    2 -> insertLineBreakFromMenu()
+                    3 -> sendOrStop()
+                    4 -> attachFile()
+                    5 -> toggleVoice()
+                    6 -> evalMain("newChat()")
+                    7 -> toggleChatList()
+                    8 -> searchChats()
+                    9 -> chooseModel()
+                    10 -> chatOptions()
+                    11 -> accountMenu()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    11 -> eval("scrollEdge(1)")
-                    12 -> eval("scrollEdge(-1)")
-                    13 -> jumpMessage(1)
-                    14 -> jumpMessage(-1)
-                    15 -> targetView()?.reload()
-                    16 -> goForward()
-                    17 -> cycleTextSize()
-                    18 -> toggleKeepScreenOn()
-                    19 -> toggleBuzzOnReply()
-                    20 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    21 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    22 -> shareChatText()
-                    23 -> saveChatText()
-                    24 -> copyMessage()
-                    25 -> copyCodeBlock()
-                    26 -> copyHighlightedLink()
-                    27 -> readMessage()
-                    28 -> regenerateReply()
-                    29 -> rateReply()
-                    30 -> editMessage()
-                    31 -> clearTypedText()
-                    32 -> showFindDialog()
-                    33 -> imageActionsFromMenu()
-                    34 -> showSignInHelp()
-                    35 -> showHelp()
+                    12 -> eval("scrollEdge(1)")
+                    13 -> eval("scrollEdge(-1)")
+                    14 -> jumpMessage(1)
+                    15 -> jumpMessage(-1)
+                    16 -> targetView()?.reload()
+                    17 -> goForward()
+                    18 -> cycleTextSize()
+                    19 -> toggleKeepScreenOn()
+                    20 -> toggleBuzzOnReply()
+                    21 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    22 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    23 -> shareChatText()
+                    24 -> saveChatText()
+                    25 -> copyMessage()
+                    26 -> copyCodeBlock()
+                    27 -> copyHighlightedLink()
+                    28 -> readMessage()
+                    29 -> regenerateReply()
+                    30 -> rateReply()
+                    31 -> editMessage()
+                    32 -> clearTypedText()
+                    33 -> showFindDialog()
+                    34 -> imageActionsFromMenu()
+                    35 -> showSignInHelp()
+                    36 -> showHelp()
                 }
             }
             .create()
@@ -1851,7 +1907,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 29) return;
+              if (window.__flipgpt && window.__flipgpt.version === 30) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -2092,6 +2148,57 @@ internal class KeypadLayer(
                   return true;
                 }
                 return false;
+              }
+              function insertLineBreak() {
+                var el = document.activeElement;
+                if (!isEditable(el)) return 'none';
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input') return 'single';
+                if (tag === 'textarea') {
+                  return insertText('\n') ? 'ok' : 'none';
+                }
+                // Contenteditable composer: Enter sends, Shift+Enter is
+                // the page's own new-line gesture, but a keypad has no
+                // Shift. Ask the editor for a paragraph break first and
+                // only believe it if the text actually changed — some
+                // editors report success and do nothing.
+                function snapshot() {
+                  return (el.innerText !== undefined ? el.innerText
+                    : el.textContent || '') + '|' + (el.innerHTML || '');
+                }
+                var before = snapshot();
+                if (document.execCommand) {
+                  document.execCommand('insertParagraph', false, null);
+                  if (snapshot() !== before) return 'ok';
+                  document.execCommand('insertLineBreak', false, null);
+                  if (snapshot() !== before) return 'ok';
+                }
+                try {
+                  el.dispatchEvent(new KeyboardEvent('keydown', {
+                    key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+                    shiftKey: true, bubbles: true, cancelable: true
+                  }));
+                } catch (e) {}
+                if (snapshot() !== before) return 'ok';
+                if (insertText('\n') && snapshot() !== before) return 'ok';
+                // Last resort: a plain <br> at the caret, announced as
+                // an ordinary edit so the page re-reads the box.
+                var sel = window.getSelection();
+                if (sel && sel.rangeCount) {
+                  var r = sel.getRangeAt(0);
+                  if (el.contains(r.commonAncestorContainer)) {
+                    r.deleteContents();
+                    var br = document.createElement('br');
+                    r.insertNode(br);
+                    r.setStartAfter(br);
+                    r.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(r);
+                    dispatchInput(el, 'insertParagraph', null);
+                    return 'ok';
+                  }
+                }
+                return 'none';
               }
               function deleteBackward() {
                 var el = document.activeElement;
@@ -2385,7 +2492,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
-                version: 29,
+                version: 30,
                 backState: function () {
                   var parts = [];
                   var menu = openMenu();
@@ -2483,6 +2590,7 @@ internal class KeypadLayer(
                   return true;
                 },
                 insertText: insertText,
+                insertLineBreak: insertLineBreak,
                 deleteBackward: deleteBackward,
                 draftLength: draftLength,
                 clearDraft: clearDraft,
