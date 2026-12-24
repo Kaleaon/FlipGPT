@@ -466,6 +466,47 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the start of the next/previous message in the chat.
+     * Up/Down pages 65% of the screen at a time and the menu could
+     * jump to the two ends, but reading a long thread message by
+     * message meant paging through every screenful of a long reply
+     * to reach the next turn. The helper lands the orange highlight
+     * on the whole message and reports its position, so the toast
+     * can say where in the thread the jump landed.
+     */
+    private fun jumpMessage(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.jumpMessage(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val parts = result.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    if (index != null && total != null) {
+                        toast(
+                            activity.getString(
+                                R.string.keypad_message_position, index, total
+                            )
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_message_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_message_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_message_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_message_typing))
+                else -> toast(activity.getString(R.string.keypad_message_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -601,6 +642,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_chat_list),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
+            activity.getString(R.string.keypad_menu_next_message),
+            activity.getString(R.string.keypad_menu_previous_message),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -639,17 +682,19 @@ internal class KeypadLayer(
                     // ends of a chat need a one-step jump from the menu.
                     7 -> eval("scrollEdge(1)")
                     8 -> eval("scrollEdge(-1)")
-                    9 -> targetView()?.reload()
-                    10 -> goForward()
-                    11 -> cycleTextSize()
-                    12 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    13 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    14 -> copyLastReply()
-                    15 -> readLastReply()
-                    16 -> showFindDialog()
-                    17 -> imageActionsFromMenu()
-                    18 -> showSignInHelp()
-                    19 -> showHelp()
+                    9 -> jumpMessage(1)
+                    10 -> jumpMessage(-1)
+                    11 -> targetView()?.reload()
+                    12 -> goForward()
+                    13 -> cycleTextSize()
+                    14 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    15 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    16 -> copyLastReply()
+                    17 -> readLastReply()
+                    18 -> showFindDialog()
+                    19 -> imageActionsFromMenu()
+                    20 -> showSignInHelp()
+                    21 -> showHelp()
                 }
             }
             .create()
@@ -1020,7 +1065,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 14) return;
+              if (window.__flipgpt && window.__flipgpt.version === 15) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1383,6 +1428,23 @@ internal class KeypadLayer(
                 var cur = liveCursor();
                 if (menu && cur && !menu.contains(cur)) cur = null;
                 var idx = cur ? list.indexOf(cur) : -1;
+                if (idx < 0 && cur && !menu &&
+                    cur.compareDocumentPosition) {
+                  // The cursor can sit on a whole message (after a
+                  // Next/Previous message jump), which is not itself
+                  // a stepping stop. Step relative to where that
+                  // message is in the page instead of restarting
+                  // from the first/last stop: Right lands on the
+                  // message's first button/link, Left on the stop
+                  // just before the message.
+                  var near = null;
+                  for (var k = 0; k < list.length; k++) {
+                    var pos = cur.compareDocumentPosition(list[k]);
+                    if (dir > 0 && (pos & 4)) { near = list[k]; break; }
+                    if (dir < 0 && (pos & 2)) near = list[k];
+                  }
+                  if (near) { mark(near); return true; }
+                }
                 if (idx < 0) {
                   mark(dir > 0 ? list[0] : list[list.length - 1]);
                 } else {
@@ -1439,7 +1501,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 14,
+                version: 15,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -1558,6 +1620,80 @@ internal class KeypadLayer(
                   clearStrayFocus();
                   return scrollWithin(null, dir, true);
                 },
+                jumpMessage: function (dir) {
+                  // Message-to-message reading: land on the start of
+                  // the next/previous turn instead of paging 65% of
+                  // a screen at a time through a long reply. A page
+                  // menu/modal or typing owns the screen first —
+                  // jumping must never scroll the chat behind either.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role]');
+                  var msgs = [];
+                  for (var i = 0; i < els.length; i++) {
+                    if (visible(els[i])) msgs.push(els[i]);
+                  }
+                  if (!msgs.length) return 'none';
+                  // The anchor sits just under the page's sticky
+                  // header. Next is the first message starting below
+                  // it; Previous is the last starting above it, so
+                  // mid-message Previous first returns to that
+                  // message's own start, and a message already
+                  // aligned at the anchor steps to its neighbour.
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < msgs.length; n++) {
+                      if (msgs[n].getBoundingClientRect().top >
+                          anchor + 8) { target = msgs[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    for (var p = msgs.length - 1; p >= 0; p--) {
+                      if (msgs[p].getBoundingClientRect().top <
+                          anchor - 8) { target = msgs[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  clearStrayFocus();
+                  try {
+                    target.scrollIntoView(
+                      {block: 'start', inline: 'nearest',
+                       behavior: 'instant'});
+                  } catch (e) {
+                    try {
+                      target.scrollIntoView(
+                        {block: 'start', inline: 'nearest'});
+                    } catch (e2) {}
+                  }
+                  // scrollIntoView aligns to the very top, under the
+                  // sticky header; nudge the chat's own scroller back
+                  // so the message start clears it. The scroller is
+                  // the smallest scrollable box containing the
+                  // message that actually moved.
+                  var cands = scrollCandidates(null);
+                  var scroller = null;
+                  for (var c = 0; c < cands.length; c++) {
+                    var box = cands[c];
+                    if (box.scrollTop > 0 && box.contains &&
+                        box.contains(target) &&
+                        (!scroller ||
+                         box.clientWidth * box.clientHeight <
+                           scroller.clientWidth * scroller.clientHeight)) {
+                      scroller = box;
+                    }
+                  }
+                  if (scroller) {
+                    scroller.scrollTop =
+                      Math.max(0, scroller.scrollTop - 64);
+                  }
+                  // Orange owns the whole message; Center/Right step
+                  // into it from here (see activate/stepFocus).
+                  clearRealFocus();
+                  mark(target, true);
+                  return (idx + 1) + '/' + msgs.length;
+                },
                 primeFocus: function () {
                   // Popup may have autofocused a field (blue ring) before
                   // priming; orange starts as the only indicator.
@@ -1592,6 +1728,18 @@ internal class KeypadLayer(
                   if (isEditable(cur)) {
                     handOff(cur);
                     return 'editable';
+                  }
+                  if (cur.getAttribute &&
+                      cur.getAttribute('data-message-author-role')) {
+                    // Center on a whole message (highlighted by a
+                    // Next/Previous message jump) steps into it —
+                    // its first button/link — never a click on the
+                    // message body itself.
+                    var insideMsg = focusables(cur);
+                    if (!insideMsg.length) return 'none';
+                    clearRealFocus();
+                    mark(insideMsg[0]);
+                    return 'message';
                   }
                   if ((cur.tagName || '').toLowerCase() === 'img') {
                     var src = imageSrc(cur);
