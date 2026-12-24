@@ -30,6 +30,16 @@ import org.json.JSONTokener
  * caret movement with no way to step away. Center is what turns the
  * highlight into a real focus (composer) or a click (everything else).
  *
+ * Single-indicator ownership (Joe, Dec 24, 2026 on-device: orange
+ * highlighter and the page's blue focus surround showed together,
+ * jamming selection/movement): exactly one indicator is ever visible.
+ * The orange virtual cursor owns the screen while stepping; handing
+ * off to real DOM focus (typing) removes the orange class so only the
+ * page's own focus ring shows, and blurring restores orange on that
+ * element. Stepping/scrolling first blurs any stray real focus a click
+ * or the page left behind, so a leftover blue ring can never sit on a
+ * different element from the orange cursor.
+ *
  * While the user is actually editing text (composer/input really focused),
  * D-pad and Center keys are handed back to the WebView untouched, so caret
  * movement and Enter keep their normal meaning. The editing check is a JS
@@ -535,7 +545,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 8) return;
+              if (window.__flipgpt && window.__flipgpt.version === 9) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -601,18 +611,99 @@ internal class KeypadLayer(
               function imageSrc(img) {
                 return img ? (img.currentSrc || img.src || null) : null;
               }
-              function mark(el) {
-                ensureStyle();
+              // Single-indicator ownership: the orange class and real DOM
+              // focus (the page's blue ring) must never show together.
+              function realFocus() {
+                var a = document.activeElement;
+                if (!a || a === document.body ||
+                    a === document.documentElement || !a.blur) return null;
+                return a;
+              }
+              function clearRealFocus() {
+                var a = realFocus();
+                if (a) { try { a.blur(); } catch (e) {} }
+              }
+              function unmark() {
                 var old = document.querySelectorAll('.flipgpt-key-focus');
                 for (var i = 0; i < old.length; i++) {
-                  if (old[i] !== el) old[i].classList.remove('flipgpt-key-focus');
-                }
-                cursor = el;
-                if (el) {
-                  el.classList.add('flipgpt-key-focus');
-                  try { el.scrollIntoView({block: 'center', inline: 'nearest'}); } catch (e) {}
+                  old[i].classList.remove('flipgpt-key-focus');
                 }
               }
+              function mark(el, keepScroll) {
+                ensureStyle();
+                unmark();
+                cursor = el;
+                if (el) {
+                  // Real focus owns the indicator while it exists; the
+                  // cursor position is still remembered for resuming.
+                  if (!realFocus()) el.classList.add('flipgpt-key-focus');
+                  if (!keepScroll) {
+                    try { el.scrollIntoView({block: 'center', inline: 'nearest'}); } catch (e) {}
+                  }
+                }
+              }
+              // Typing hand-off: orange steps aside, the page's own focus
+              // ring is the one indicator. If focus does not take (the
+              // page or focus guard refused it), orange comes back so
+              // the user is never left with no indicator at all.
+              function handOff(el) {
+                cursor = el;
+                unmark();
+                window.__flipgptKeyFocusUntil = Date.now() + 5000;
+                try { el.scrollIntoView({block: 'center', inline: 'nearest'}); } catch (e) {}
+                el.focus();
+                if (document.activeElement !== el) mark(el);
+              }
+              // A synthetic click can steal real focus onto the button
+              // (blue ring beside the orange cursor), or the page may
+              // move focus into a text field it opened. Settle to one
+              // indicator: a field the page opened keeps focus; typing
+              // focus the click stole is handed back to the field; any
+              // other leftover focus is blurred and orange marks the
+              // clicked element.
+              function clickTarget(el) {
+                var before = realFocus();
+                var typing = (before && isEditable(before)) ? before : null;
+                el.click();
+                var a = realFocus();
+                if (a && isEditable(a) && a !== typing) {
+                  cursor = el;
+                  unmark();
+                } else if (typing && typing.isConnected && visible(typing)) {
+                  handOff(typing);
+                } else {
+                  clearRealFocus();
+                  mark(el);
+                }
+              }
+              // Scrolling is not typing: a blue ring left on a button must
+              // not ride along beside the orange cursor. An editable
+              // focus (menu jump while typing) is left alone.
+              function clearStrayFocus() {
+                var a = realFocus();
+                if (a && !isEditable(a)) {
+                  clearRealFocus();
+                  if (cursor && cursor.isConnected) mark(cursor, true);
+                }
+              }
+              // Page-initiated focus (autofocus, share settle, dialogs):
+              // an editable taking real focus retires the orange class;
+              // when real focus later leaves entirely, orange resumes on
+              // the remembered cursor instead of vanishing.
+              document.addEventListener('focusin', function (e) {
+                if (isEditable(e.target)) {
+                  cursor = e.target;
+                  unmark();
+                }
+              }, true);
+              document.addEventListener('focusout', function () {
+                setTimeout(function () {
+                  if (!realFocus() && cursor && cursor.isConnected &&
+                      visible(cursor)) {
+                    mark(cursor, true);
+                  }
+                }, 0);
+              }, true);
               function liveCursor() {
                 if (cursor && cursor.isConnected && visible(cursor)) return cursor;
                 cursor = null;
@@ -687,12 +778,23 @@ internal class KeypadLayer(
                   document.execCommand('delete', false, null));
               }
               window.__flipgpt = {
-                version: 8,
-                isEditing: function () { return isEditable(document.activeElement); },
+                version: 9,
+                isEditing: function () {
+                  var a = document.activeElement;
+                  if (!isEditable(a)) return false;
+                  // Sync ownership even if the page focused the field
+                  // itself: real focus showing means orange must not.
+                  cursor = a;
+                  unmark();
+                  return true;
+                },
                 blurEditing: function () {
                   var el = document.activeElement;
                   if (!isEditable(el)) return false;
                   el.blur();
+                  // Typing paused: orange resumes on the same field, so
+                  // Left/Right stepping continues from where typing was.
+                  mark(el, true);
                   return true;
                 },
                 focusFirstEditable: function () {
@@ -704,9 +806,7 @@ internal class KeypadLayer(
                     }
                   }
                   if (!el) return false;
-                  mark(el);
-                  window.__flipgptKeyFocusUntil = Date.now() + 5000;
-                  el.focus();
+                  handOff(el);
                   return true;
                 },
                 insertText: insertText,
@@ -716,6 +816,7 @@ internal class KeypadLayer(
                   return insertText(s);
                 },
                 scrollPage: function (dir) {
+                  clearStrayFocus();
                   var cands = [];
                   var root = document.scrollingElement || document.documentElement;
                   if (root) cands.push(root);
@@ -742,6 +843,7 @@ internal class KeypadLayer(
                   return false;
                 },
                 scrollEdge: function (dir) {
+                  clearStrayFocus();
                   var cands = [];
                   var root = document.scrollingElement || document.documentElement;
                   if (root) cands.push(root);
@@ -765,7 +867,10 @@ internal class KeypadLayer(
                   return false;
                 },
                 primeFocus: function () {
-                  if (liveCursor()) return true;
+                  // Popup may have autofocused a field (blue ring) before
+                  // priming; orange starts as the only indicator.
+                  clearRealFocus();
+                  if (liveCursor()) { mark(cursor, true); return true; }
                   var list = focusables();
                   if (!list.length) return false;
                   for (var i = 0; i < list.length; i++) {
@@ -775,6 +880,10 @@ internal class KeypadLayer(
                   return true;
                 },
                 stepFocus: function (dir) {
+                  // Stepping means the virtual cursor is in charge: blur
+                  // any real focus a click/page left behind first, or its
+                  // blue ring stays parked while orange moves.
+                  clearRealFocus();
                   var list = focusables();
                   if (!list.length) return false;
                   var cur = liveCursor();
@@ -792,24 +901,23 @@ internal class KeypadLayer(
                     return this.focusComposer() ? 'editable' : 'none';
                   }
                   if (isEditable(cur)) {
-                    window.__flipgptKeyFocusUntil = Date.now() + 5000;
-                    cur.focus();
+                    handOff(cur);
                     return 'editable';
                   }
                   if ((cur.tagName || '').toLowerCase() === 'img') {
                     var src = imageSrc(cur);
                     return src ? 'image:' + src : 'none';
                   }
-                  try { cur.focus({preventScroll: true}); } catch (e) {}
-                  cur.click();
+                  // No cur.focus() here: focusing before the click is
+                  // what parked the blue ring on the button beside the
+                  // orange cursor. Click only, then settle ownership.
+                  clickTarget(cur);
                   return 'clicked';
                 },
                 focusComposer: function () {
                   var el = composer();
                   if (!el) return false;
-                  mark(el);
-                  window.__flipgptKeyFocusUntil = Date.now() + 5000;
-                  el.focus();
+                  handOff(el);
                   return true;
                 },
                 newChat: function () {
@@ -818,7 +926,7 @@ internal class KeypadLayer(
                     var label = (els[i].getAttribute('aria-label') || '') + ' ' +
                       (els[i].textContent || '');
                     if (/new chat/i.test(label) && visible(els[i])) {
-                      els[i].click();
+                      clickTarget(els[i]);
                       return true;
                     }
                   }
@@ -849,8 +957,7 @@ internal class KeypadLayer(
                   }
                   var target = stop || start || dictate;
                   if (!target) return 'none';
-                  mark(target);
-                  target.click();
+                  clickTarget(target);
                   return stop ? 'stopped' : 'started';
                 },
                 sendOrStop: function () {
@@ -874,8 +981,7 @@ internal class KeypadLayer(
                   }
                   var target = stop || send;
                   if (!target) return 'none';
-                  mark(target);
-                  target.click();
+                  clickTarget(target);
                   return stop ? 'stopped' : 'sent';
                 },
                 attachFile: function () {
@@ -903,8 +1009,7 @@ internal class KeypadLayer(
                   }
                   var target = strong || weak;
                   if (!target) return 'none';
-                  mark(target);
-                  target.click();
+                  clickTarget(target);
                   return 'opening';
                 },
                 lastReplyText: function () {
