@@ -506,7 +506,9 @@ class MainActivity : Activity() {
             KeyRouting.BackAction.CLOSE_POPUP -> popups.closeTop()
             KeyRouting.BackAction.GO_BACK -> webView.goBack()
             KeyRouting.BackAction.EXIT -> finish()
-            // Typing pause is decided in KeypadLayer before this is called.
+            // Menu close and typing pause are decided in KeypadLayer
+            // (which reads the page state) before this is called.
+            KeyRouting.BackAction.CLOSE_MENU -> Unit
             KeyRouting.BackAction.PAUSE_TYPING -> Unit
         }
     }
