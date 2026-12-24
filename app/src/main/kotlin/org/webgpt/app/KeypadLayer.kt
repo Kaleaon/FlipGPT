@@ -483,6 +483,100 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Paste the clipboard into the composer (or the sign-in box) from
+     * the menu. There is no long-press paste menu on a keypad phone,
+     * yet shared text is copied to the clipboard for pasting and Copy
+     * last reply puts a reply there — without this neither could ever
+     * get back into the page. Long clipboard text asks first (see
+     * [PasteText]); the insert itself is the multi-tap bridge's JS
+     * insert, so the page sees ordinary input events.
+     */
+    private fun pasteFromClipboard() {
+        commitPending()
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+            as? ClipboardManager
+        val text = clipboard?.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(activity)
+            ?.toString()
+        when (PasteText.action(text)) {
+            PasteText.Action.EMPTY ->
+                toast(activity.getString(R.string.keypad_paste_empty))
+            PasteText.Action.TOO_LARGE -> toast(
+                activity.getString(
+                    R.string.keypad_paste_too_large,
+                    text?.length ?: 0,
+                )
+            )
+            PasteText.Action.CONFIRM -> {
+                val dialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.keypad_paste_confirm_title)
+                    .setMessage(
+                        activity.getString(
+                            R.string.keypad_paste_confirm_body,
+                            text?.length ?: 0,
+                        )
+                    )
+                    .setPositiveButton(R.string.keypad_paste_confirm) { _, _ ->
+                        if (text != null) insertPastedText(text)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .create()
+                dialog.rightSoftkeyIsBack()
+                dialog.show()
+            }
+            PasteText.Action.PASTE -> if (text != null) insertPastedText(text)
+        }
+    }
+
+    /**
+     * Land pasted text where typing would go: the field already being
+     * edited, else the composer, else the first field (a sign-in
+     * popup, or a modal's field — the helper traps typing there, so
+     * paste can never land in the composer behind a modal).
+     */
+    private fun insertPastedText(text: String) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                finishPaste(webView, text)
+            } else {
+                webView.evaluateJavascript(
+                    HELPER_JS + "\nwindow.__flipgpt.focusComposer();"
+                ) { focused ->
+                    if (focused == "true") {
+                        finishPaste(webView, text)
+                    } else {
+                        webView.evaluateJavascript(
+                            HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                        ) { first ->
+                            if (first == "true") finishPaste(webView, text)
+                            else toast(
+                                activity.getString(R.string.keypad_no_text_field)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun finishPaste(webView: WebView, text: String) {
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.insertText(" +
+                JSONObject.quote(text) + ");"
+        ) { value ->
+            if (value == "true") {
+                showKeyboard()
+                toast(activity.getString(R.string.keypad_pasted, text.length))
+            } else {
+                toast(activity.getString(R.string.keypad_no_text_field))
+            }
+        }
+    }
+
     private fun showKeyboard() {
         val webView = targetView() ?: return
         webView.requestFocus()
@@ -499,6 +593,7 @@ internal class KeypadLayer(
     private fun showMenu() {
         val items = arrayOf(
             activity.getString(R.string.keypad_menu_composer),
+            activity.getString(R.string.keypad_menu_paste),
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_voice),
@@ -534,26 +629,27 @@ internal class KeypadLayer(
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> focusComposer()
-                    1 -> sendOrStop()
-                    2 -> attachFile()
-                    3 -> toggleVoice()
-                    4 -> evalMain("newChat()")
-                    5 -> toggleChatList()
+                    1 -> pasteFromClipboard()
+                    2 -> sendOrStop()
+                    3 -> attachFile()
+                    4 -> toggleVoice()
+                    5 -> evalMain("newChat()")
+                    6 -> toggleChatList()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    6 -> eval("scrollEdge(1)")
-                    7 -> eval("scrollEdge(-1)")
-                    8 -> targetView()?.reload()
-                    9 -> goForward()
-                    10 -> cycleTextSize()
-                    11 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    12 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    13 -> copyLastReply()
-                    14 -> readLastReply()
-                    15 -> showFindDialog()
-                    16 -> imageActionsFromMenu()
-                    17 -> showSignInHelp()
-                    18 -> showHelp()
+                    7 -> eval("scrollEdge(1)")
+                    8 -> eval("scrollEdge(-1)")
+                    9 -> targetView()?.reload()
+                    10 -> goForward()
+                    11 -> cycleTextSize()
+                    12 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    13 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    14 -> copyLastReply()
+                    15 -> readLastReply()
+                    16 -> showFindDialog()
+                    17 -> imageActionsFromMenu()
+                    18 -> showSignInHelp()
+                    19 -> showHelp()
                 }
             }
             .create()
