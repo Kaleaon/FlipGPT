@@ -83,11 +83,21 @@ internal class KeypadLayer(
         activity.webViewOrNull?.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt." + call + ";", null)
     }
 
-    /** Center: click the highlighted element, or focus the composer if none. */
+    /**
+     * Center: click the highlighted element, open share/save for a
+     * highlighted picture, or focus the composer if nothing is highlighted.
+     */
     private fun activate() {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.activate();") { value ->
-            if (parseJsString(value) == "editable") showKeyboard()
+            val result = parseJsString(value)
+            when {
+                result == "editable" -> showKeyboard()
+                result != null && result.startsWith("image:") -> {
+                    val src = result.removePrefix("image:")
+                    if (src.isNotEmpty()) imageActions.showDialog(src)
+                }
+            }
         }
     }
 
@@ -132,7 +142,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_help),
         )
-        MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.keypad_menu_title)
             .setItems(items) { _, which ->
                 when (which) {
@@ -146,7 +156,21 @@ internal class KeypadLayer(
                     7 -> showHelp()
                 }
             }
-            .show()
+            .create()
+        dismissOnRightSoftkey(dialog)
+        dialog.show()
+    }
+
+    /** RIGHT softkey = Back; dialog windows do not dismiss on it by default. */
+    private fun dismissOnRightSoftkey(dialog: androidx.appcompat.app.AlertDialog) {
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+                if (event.action == KeyEvent.ACTION_DOWN) dialog.dismiss()
+                true
+            } else {
+                false
+            }
+        }
     }
 
     /** Image share/save without long-press: focused/largest visible image. */
@@ -163,11 +187,13 @@ internal class KeypadLayer(
     }
 
     private fun showHelp() {
-        MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.keypad_help_title)
             .setMessage(R.string.keypad_help_body)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .create()
+        dismissOnRightSoftkey(dialog)
+        dialog.show()
     }
 
     private fun toast(message: String) {
@@ -207,7 +233,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.toggleVoice) return;
+              if (window.__flipgpt && window.__flipgpt.version === 2) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -246,7 +272,7 @@ internal class KeypadLayer(
                 return null;
               }
               function focusables() {
-                var sel = 'a[href],button,input,textarea,select,' +
+                var sel = 'a[href],button,input,textarea,select,img,' +
                   '[contenteditable="true"],[role="button"],[tabindex]';
                 var all = document.querySelectorAll(sel);
                 var out = [];
@@ -256,9 +282,22 @@ internal class KeypadLayer(
                   if (el.getAttribute && el.getAttribute('tabindex') === '-1' &&
                       !isEditable(el)) continue;
                   if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') continue;
-                  if (visible(el)) out.push(el);
+                  if (!visible(el)) continue;
+                  if ((el.tagName || '').toLowerCase() === 'img') {
+                    // Pictures join the stepping so a specific one can be
+                    // chosen for share/save — but not icons/avatars, and
+                    // not one already covered by its link/button wrapper.
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 48 || r.height < 48) continue;
+                    if (!(el.currentSrc || el.src)) continue;
+                    if (el.closest && el.closest('a,button,[role="button"]')) continue;
+                  }
+                  out.push(el);
                 }
                 return out;
+              }
+              function imageSrc(img) {
+                return img ? (img.currentSrc || img.src || null) : null;
               }
               function mark(el) {
                 ensureStyle();
@@ -278,6 +317,7 @@ internal class KeypadLayer(
                 return null;
               }
               window.__flipgpt = {
+                version: 2,
                 isEditing: function () { return isEditable(document.activeElement); },
                 scrollPage: function (dir) {
                   var cands = [];
@@ -326,6 +366,10 @@ internal class KeypadLayer(
                     window.__flipgptKeyFocusUntil = Date.now() + 5000;
                     cur.focus();
                     return 'editable';
+                  }
+                  if ((cur.tagName || '').toLowerCase() === 'img') {
+                    var src = imageSrc(cur);
+                    return src ? 'image:' + src : 'none';
                   }
                   try { cur.focus({preventScroll: true}); } catch (e) {}
                   cur.click();
@@ -382,20 +426,32 @@ internal class KeypadLayer(
                 },
                 currentImageSrc: function () {
                   var cur = liveCursor();
-                  if (cur && (cur.tagName || '').toLowerCase() === 'img' && cur.src) {
-                    return cur.src;
+                  if (cur) {
+                    if ((cur.tagName || '').toLowerCase() === 'img') {
+                      var own = imageSrc(cur);
+                      if (own) return own;
+                    }
+                    // Highlighted link/button wrapping a picture: that one.
+                    if (cur.querySelector) {
+                      var inner = cur.querySelector('img');
+                      var innerSrc = imageSrc(inner);
+                      if (innerSrc) return innerSrc;
+                    }
                   }
                   var imgs = document.querySelectorAll('img');
                   var best = null, bestArea = 0;
+                  var fallback = null, fallbackArea = 0;
                   for (var i = 0; i < imgs.length; i++) {
                     var img = imgs[i];
-                    if (!img.src || !visible(img)) continue;
+                    if (!imageSrc(img) || !visible(img)) continue;
                     var r = img.getBoundingClientRect();
-                    if (r.bottom < 0 || r.top > window.innerHeight) continue;
+                    if (r.width < 48 || r.height < 48) continue;
                     var area = r.width * r.height;
+                    if (area > fallbackArea) { fallbackArea = area; fallback = img; }
+                    if (r.bottom < 0 || r.top > window.innerHeight) continue;
                     if (area > bestArea) { bestArea = area; best = img; }
                   }
-                  return best ? best.src : null;
+                  return imageSrc(best || fallback);
                 }
               };
             })();

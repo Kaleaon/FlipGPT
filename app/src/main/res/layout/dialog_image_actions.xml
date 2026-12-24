@@ -11,6 +11,13 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
+    <TextView
+        android:textSize="12sp"
+        android:text="@string/image_actions_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp" />
+
     <!-- Share image row -->
     <LinearLayout
         android:gravity="center_vertical"
@@ -51,6 +58,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Share"
+            android:focusable="true"
+            android:foreground="@drawable/keypad_focus_foreground"
+            android:nextFocusUp="@id/action_cancel"
+            android:nextFocusDown="@id/action_download"
+            android:nextFocusForward="@id/action_download"
             style="@style/Widget.Material3.Button.OutlinedButton" />
     </LinearLayout>
 
@@ -94,6 +106,43 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/download"
+            android:focusable="true"
+            android:foreground="@drawable/keypad_focus_foreground"
+            android:nextFocusUp="@id/action_share"
+            android:nextFocusDown="@id/action_cancel"
+            android:nextFocusForward="@id/action_cancel"
+            style="@style/Widget.Material3.Button.OutlinedButton" />
+    </LinearLayout>
+
+    <!-- Cancel row: reachable by D-pad, so leaving never needs Back alone -->
+    <LinearLayout
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:focusable="false"
+        android:clickable="false"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:textSize="14sp"
+            android:text="@android:string/cancel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="16dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/action_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@android:string/cancel"
+            android:focusable="true"
+            android:foreground="@drawable/keypad_focus_foreground"
+            android:nextFocusUp="@id/action_download"
+            android:nextFocusDown="@id/action_share"
+            android:nextFocusForward="@id/action_share"
             style="@style/Widget.Material3.Button.OutlinedButton" />
     </LinearLayout>
 

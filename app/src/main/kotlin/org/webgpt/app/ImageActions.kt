@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -21,9 +22,11 @@ import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
- * Long-press menu for images in the WebView.
+ * Share/save dialog for images in the WebView.
  *
- * Holding down on an image opens a dialog with two actions: share the image
+ * On keypad phones it opens from the D-pad highlight (Center on a picture,
+ * or LEFT softkey → Image actions); long-press still works where touch
+ * exists. It offers two actions: share the image
  * through the system chooser, or save it into the public Download folder. http(s)
  * images are fetched natively with the WebView's cookies, because the URL usually
  * needs the logged-in session. data: images are decoded in place, and blob: images
@@ -67,9 +70,25 @@ internal class ImageActions(private val activity: MainActivity) {
             toast("Downloading image...")
             downloadImage(imageUrl)
         }
+        view.findViewById<View>(R.id.action_cancel)?.setOnClickListener {
+            dialog.dismiss()
+        }
+        // RIGHT softkey = Back everywhere else; in a dialog window it does
+        // not dismiss on its own, so map it here (Back already dismisses).
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+                if (event.action == KeyEvent.ACTION_DOWN) dialog.dismiss()
+                true
+            } else {
+                false
+            }
+        }
         dialog.show()
         // Keypad: land focus on the first action so Center works at once.
-        view.findViewById<View>(R.id.action_share)?.requestFocus()
+        // Posted: requesting before the window settles can lose the focus.
+        view.findViewById<View>(R.id.action_share)?.post {
+            view.findViewById<View>(R.id.action_share)?.requestFocus()
+        }
     }
 
     // ---- share ----------------------------------------------------------------------------
