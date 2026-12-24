@@ -452,6 +452,12 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_reload),
+            activity.getString(
+                R.string.keypad_menu_text_size,
+                TextZoom.sanitize(
+                    activity.appPrefs.getInt(App.PREF_TEXT_ZOOM, TextZoom.DEFAULT)
+                ),
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_reply),
@@ -474,12 +480,13 @@ internal class KeypadLayer(
                     6 -> eval("scrollEdge(1)")
                     7 -> eval("scrollEdge(-1)")
                     8 -> targetView()?.reload()
-                    9 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    10 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    11 -> copyLastReply()
-                    12 -> imageActionsFromMenu()
-                    13 -> showSignInHelp()
-                    14 -> showHelp()
+                    9 -> cycleTextSize()
+                    10 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    11 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    12 -> copyLastReply()
+                    13 -> imageActionsFromMenu()
+                    14 -> showSignInHelp()
+                    15 -> showHelp()
                 }
             }
             .create()
@@ -518,6 +525,22 @@ internal class KeypadLayer(
                 imageActions.showDialog(src)
             }
         }
+    }
+
+    /**
+     * Cycle page text size. Pinch zoom is touch-only, so on the Schok
+     * this menu step is the only way to make the page text bigger or
+     * smaller. Applies to the main page and any open popup at once and
+     * persists across restarts.
+     */
+    private fun cycleTextSize() {
+        val next = TextZoom.next(
+            activity.appPrefs.getInt(App.PREF_TEXT_ZOOM, TextZoom.DEFAULT)
+        )
+        activity.appPrefs.edit().putInt(App.PREF_TEXT_ZOOM, next).apply()
+        activity.webViewOrNull?.settings?.textZoom = next
+        activity.popups.topPopup()?.settings?.textZoom = next
+        toast(activity.getString(R.string.keypad_text_size_set, next))
     }
 
     private fun showSignInHelp() {

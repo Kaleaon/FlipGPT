@@ -354,6 +354,11 @@ class MainActivity : Activity() {
             builtInZoomControls = true
             setSupportZoom(true)
             displayZoomControls = false
+            // Pinch zoom needs touch; the menu cycles this instead
+            // (see TextZoom), and the choice survives restarts.
+            textZoom = TextZoom.sanitize(
+                appPrefs.getInt(App.PREF_TEXT_ZOOM, TextZoom.DEFAULT)
+            )
         }
 
         webView.isFocusable = true

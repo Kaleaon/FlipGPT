@@ -51,5 +51,6 @@ class App : Application() {
         const val PREF_WEBVIEW_OPTIMIZE = "webview_optimize"
         const val PREF_LOADING_PROGRESS = "loading_progress"
         const val PREF_MULTITAP = "multitap_typing"
+        const val PREF_TEXT_ZOOM = "text_zoom"
     }
 }

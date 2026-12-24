@@ -66,6 +66,7 @@ internal class PopupManager(private val activity: MainActivity) {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
             userAgentString = mainView.settings.userAgentString
+            textZoom = mainView.settings.textZoom
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
