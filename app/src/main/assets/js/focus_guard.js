@@ -43,7 +43,11 @@
   }
   function shareActive() {
     try {
-      return Date.now() < (window.__webgptShareActiveUntil || 0);
+      // FlipGPT: a deliberate D-pad "focus composer" also counts as user intent.
+      return (
+        Date.now() < (window.__webgptShareActiveUntil || 0) ||
+        Date.now() < (window.__flipgptKeyFocusUntil || 0)
+      );
     } catch (e) {
       return false;
     }

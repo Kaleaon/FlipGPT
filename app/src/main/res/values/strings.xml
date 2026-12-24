@@ -28,7 +28,7 @@
 
     <!-- First-launch welcome dialog -->
     <string name="welcome_title">Welcome to FlipGPT</string>
-    <string name="welcome_body">FlipGPT is a D-pad and feature-phone fork of WebGPT, built for keypad phones like the Schok SC3218.\n\nSettings (WebView choice, performance, updates) live under Android Settings, Apps, FlipGPT, tap the gear icon. Moving settings into the in-app D-pad menu is on the roadmap.\n\nNote: image share/save is being reworked for the D-pad menu; the upstream long-press gesture does not work on a keypad phone.</string>
+    <string name="welcome_body">FlipGPT is a D-pad and feature-phone fork of WebGPT, built for keypad phones like the Schok SC3218.\n\nLeft softkey opens the menu (new chat, reload, settings, share, image actions, keypad help). Right softkey goes back. D-pad Up/Down scrolls, Left/Right steps the orange highlight through links and buttons, Center opens the highlighted item or starts typing.\n\nSign-in tip: if Google sign-in is blocked in the WebView, use email sign-in instead.</string>
 
     <!-- Image actions bottom sheet -->
     <string name="image_actions_title">Image</string>
@@ -41,4 +41,18 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_up_to_date">You\'re on the latest version</string>
     <string name="update_available">Update available: v%1$s</string>
+
+    <!-- D-pad / softkey menu -->
+    <string name="keypad_menu_title">FlipGPT Menu</string>
+    <string name="keypad_menu_composer">Type a message</string>
+    <string name="keypad_menu_new_chat">New chat</string>
+    <string name="keypad_menu_reload">Reload page</string>
+    <string name="keypad_menu_settings">Settings</string>
+    <string name="keypad_menu_share">Share page</string>
+    <string name="keypad_menu_image">Image actions</string>
+    <string name="keypad_menu_help">Keypad help</string>
+    <string name="keypad_no_composer">No message box on this page yet</string>
+    <string name="keypad_no_image">No image on screen</string>
+    <string name="keypad_help_title">Keypad help</string>
+    <string name="keypad_help_body">Left softkey: menu (new chat, reload, settings, share, image actions).\n\nRight softkey: back (closes popups, then page history, then exits).\n\nD-pad Up/Down: scroll the page.\n\nD-pad Left/Right: move the orange highlight through links, buttons and the message box.\n\nCenter: open the highlighted item; with nothing highlighted, jump to the message box to type.\n\nWhile typing, the D-pad moves the text cursor instead. Press the left softkey for the menu at any time.</string>
 </resources>

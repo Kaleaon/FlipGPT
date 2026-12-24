@@ -11,6 +11,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -70,6 +71,9 @@ class MainActivity : Activity() {
     private val webClients = WebClients(this)
     internal val downloads = Downloads(this)
     private val imageActions = ImageActions(this)
+
+    /** D-pad / softkey layer: keypad phones have no touch or long-press. */
+    private val keypad = KeypadLayer(this, imageActions)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -347,7 +351,9 @@ class MainActivity : Activity() {
             displayZoomControls = false
         }
 
-        webView.requestFocusFromTouch()
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
+        webView.requestFocus()
         applyWebViewBackground(webView)
 
         // Privacy: no third-party cookies on the main page (cross-site trackers
@@ -472,14 +478,23 @@ class MainActivity : Activity() {
         applySystemBarColors()
     }
 
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onBackPressed() {
+    /** D-pad/softkeys first; everything else (typing) falls through. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::webView.isInitialized && keypad.handle(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** RIGHT softkey / Back: close popup, else WebView history, else exit. */
+    internal fun handleBackKey() {
         when {
             popups.closeTop() -> Unit
             webViewOrNull?.canGoBack() == true -> webView.goBack()
-            else -> super.onBackPressed()
+            else -> finish()
         }
     }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() = handleBackKey()
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

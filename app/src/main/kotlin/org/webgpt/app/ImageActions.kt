@@ -49,7 +49,8 @@ internal class ImageActions(private val activity: MainActivity) {
         }
     }
 
-    private fun showDialog(imageUrl: String) {
+    /** Also opened from the D-pad menu (no long-press on a keypad phone). */
+    internal fun showDialog(imageUrl: String) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_image_actions, null)
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.image_actions_title)
@@ -67,6 +68,8 @@ internal class ImageActions(private val activity: MainActivity) {
             downloadImage(imageUrl)
         }
         dialog.show()
+        // Keypad: land focus on the first action so Center works at once.
+        view.findViewById<View>(R.id.action_share)?.requestFocus()
     }
 
     // ---- share ----------------------------------------------------------------------------
