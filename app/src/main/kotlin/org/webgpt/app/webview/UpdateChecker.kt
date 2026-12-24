@@ -14,29 +14,35 @@ import kotlin.concurrent.thread
 /**
  * Checks GitHub releases for a newer version of the app.
  *
- * When an update is available, the caller opens the release page in the user's
- * browser. There is no in-app APK download or install: the browser downloads
- * and the system package installer installs, which is more reliable than doing
- * it in-app (PackageInstaller and FileProvider installs crash on some Huawei
- * and Xiaomi devices).
- *
- * Releases page: https://github.com/MrHuaweiFan/WebGPT/releases
+ * When an update is available, the caller (SettingsActivity) shows it,
+ * downloads the release APK in-app via SelfUpdater, verifies package +
+ * newer versionCode + same signing certificate, and asks before handing
+ * it to the system installer. If a release has no APK asset, the caller
+ * falls back to opening the release page in the browser.
  */
 object UpdateChecker {
 
     private const val TAG = "UpdateChecker"
     private const val REPO_API = "https://api.github.com/repos/${SiteConfig.RELEASES_REPO}/releases"
     private const val USER_AGENT = SiteConfig.UPDATER_USER_AGENT
-    private const val APK_ASSET = "app-release.apk"
 
     fun interface Callback {
         /**
          * @param updateAvailable true if a newer release exists on GitHub
-         * @param latestVersion normalized version string (e.g. "6.18")
-         * @param releaseUrl URL to open in the browser (direct APK or release page)
+         * @param latestVersion normalized version string (e.g. "1.1.0")
+         * @param releaseUrl release page URL (browser fallback)
+         * @param apkUrl direct APK asset URL, or null if the release has none
+         * @param apkSize APK asset size in bytes, or -1 if unknown
          * @param errorMessage non-null if the check failed
          */
-        fun onResult(updateAvailable: Boolean, latestVersion: String, releaseUrl: String?, errorMessage: String?)
+        fun onResult(
+            updateAvailable: Boolean,
+            latestVersion: String,
+            releaseUrl: String?,
+            apkUrl: String?,
+            apkSize: Long,
+            errorMessage: String?,
+        )
     }
 
     /**
@@ -50,23 +56,31 @@ object UpdateChecker {
                 JSONArray(download())
             } catch (e: Exception) {
                 Log.e(TAG, "checkForUpdates failed", e)
-                cb.onResult(false, currentVersion, null, e.message)
+                cb.onResult(false, currentVersion, null, null, -1, e.message)
                 return@thread
             }
             if (releases.length() == 0) {
-                cb.onResult(false, currentVersion, null, "No releases found")
+                cb.onResult(false, currentVersion, null, null, -1, "No releases found")
                 return@thread
             }
             val latest = (0 until releases.length())
                 .mapNotNull { releases.optJSONObject(it) }
-                .firstOrNull { !it.optBoolean("prerelease", false) }
+                .firstOrNull { !it.optBoolean("prerelease", false) && !it.optBoolean("draft", false) }
             if (latest == null) {
                 // Only pre-releases exist: report "no update" rather than nudging users onto them.
-                cb.onResult(false, currentVersion, null, null)
+                cb.onResult(false, currentVersion, null, null, -1, null)
                 return@thread
             }
             val latestVersion = normalizeVersion(latest.optString("tag_name", ""))
-            cb.onResult(compareVersions(latestVersion, currentVersion) > 0, latestVersion, downloadUrl(latest), null)
+            val apk = apkAsset(latest)
+            cb.onResult(
+                compareVersions(latestVersion, currentVersion) > 0,
+                latestVersion,
+                latest.optString("html_url", "").ifEmpty { null },
+                apk?.first,
+                apk?.second ?: -1,
+                null,
+            )
         }
     }
 
@@ -83,17 +97,31 @@ object UpdateChecker {
         }
     }
 
-    /** The direct `app-release.apk` link if the release has one, otherwise the release page. */
-    private fun downloadUrl(release: JSONObject): String {
-        val page = release.optString("html_url", "")
-        val assets = release.optJSONArray("assets") ?: return page
+    /** The chosen APK asset as (download URL, size bytes), or null. */
+    private fun apkAsset(release: JSONObject): Pair<String, Long>? {
+        val assets = release.optJSONArray("assets") ?: return null
+        val byName = mutableMapOf<String, JSONObject>()
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
-            if (asset.optString("name", "") != APK_ASSET) continue
-            val url = asset.optString("browser_download_url", "")
-            if (url.isNotEmpty()) return url
+            byName[asset.optString("name", "")] = asset
         }
-        return page
+        val chosen = chooseApkAssetName(byName.keys) ?: return null
+        val asset = byName.getValue(chosen)
+        val url = asset.optString("browser_download_url", "")
+        if (url.isEmpty()) return null
+        return url to asset.optLong("size", -1)
+    }
+
+    /**
+     * Which release asset is the update APK: `app-release.apk` first,
+     * then any FlipGPT-named APK, then any APK. Pure for JVM tests.
+     */
+    @JvmStatic
+    fun chooseApkAssetName(names: Collection<String>): String? {
+        val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
+        return apks.firstOrNull { it.equals("app-release.apk", ignoreCase = true) }
+            ?: apks.firstOrNull { it.contains("flipgpt", ignoreCase = true) }
+            ?: apks.firstOrNull()
     }
 
     /**

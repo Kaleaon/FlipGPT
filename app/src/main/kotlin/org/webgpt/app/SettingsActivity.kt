@@ -20,6 +20,9 @@ class SettingsActivity : Activity() {
     private lateinit var checkUpdateButton: Button
     private lateinit var updateStatus: TextView
 
+    /** Verified update waiting on the unknown-sources permission. */
+    private var pendingInstall: SelfUpdater.Verified? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
@@ -89,11 +92,22 @@ class SettingsActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from the unknown-sources settings screen with a verified
+        // update waiting: ask again instead of making the user re-check.
+        val pending = pendingInstall ?: return
+        if (SelfUpdater.canInstall(this) && pending.file.exists()) {
+            pendingInstall = null
+            askInstall(pending)
+        }
+    }
+
     private fun checkForUpdates() {
         updateStatus.setText(R.string.update_checking)
         checkUpdateButton.isEnabled = false
-        UpdateChecker.checkForUpdates(appVersion) { updateAvailable, latestVersion, releaseUrl, errorMessage ->
-            runOnUiThread { showUpdateResult(updateAvailable, latestVersion, releaseUrl, errorMessage) }
+        UpdateChecker.checkForUpdates(appVersion) { available, latest, page, apkUrl, apkSize, error ->
+            runOnUiThread { showUpdateResult(available, latest, page, apkUrl, apkSize, error) }
         }
     }
 
@@ -101,24 +115,124 @@ class SettingsActivity : Activity() {
         updateAvailable: Boolean,
         latestVersion: String,
         releaseUrl: String?,
+        apkUrl: String?,
+        apkSize: Long,
         errorMessage: String?
     ) {
         checkUpdateButton.isEnabled = true
         when {
             errorMessage != null -> updateStatus.text = "Check failed: $errorMessage"
-            !updateAvailable || releaseUrl == null ->
+            !updateAvailable ->
                 updateStatus.text = getString(R.string.update_up_to_date) + " (v$appVersion)"
-            else -> {
+            apkUrl != null -> {
+                updateStatus.text = getString(R.string.update_available, latestVersion)
+                val size = if (apkSize > 0) " (${apkSize / 1024 / 1024} MB)" else ""
+                val dialog = MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.update_available_title)
+                    .setMessage(
+                        "Version $latestVersion is available$size. Download it now? " +
+                            "Nothing installs until you say so, and the download is " +
+                            "checked against this app's signature first."
+                    )
+                    .setPositiveButton(R.string.update_download) { _, _ ->
+                        downloadUpdate(apkUrl, apkSize)
+                    }
+                    .setNegativeButton(R.string.update_later, null)
+                    .show()
+                dialog.rightSoftkeyIsBack()
+                dialog.focusPositiveButton()
+            }
+            releaseUrl != null -> {
+                // Release exists but carries no APK: browser fallback.
                 updateStatus.text = getString(R.string.update_available, latestVersion)
                 val dialog = MaterialAlertDialogBuilder(this)
-                    .setTitle("Update available")
+                    .setTitle(R.string.update_available_title)
                     .setMessage("Version $latestVersion is available. Open the download page in your browser?")
                     .setPositiveButton("Open") { _, _ -> openInBrowser(releaseUrl) }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(R.string.update_later, null)
                     .show()
-                // RIGHT softkey = Back, as in every dialog (see Ui.kt).
                 dialog.rightSoftkeyIsBack()
+                dialog.focusPositiveButton()
             }
+            else ->
+                updateStatus.text = getString(R.string.update_up_to_date) + " (v$appVersion)"
+        }
+    }
+
+    private fun downloadUpdate(apkUrl: String, apkSize: Long) {
+        checkUpdateButton.isEnabled = false
+        updateStatus.setText(R.string.update_downloading)
+        SelfUpdater.downloadAndVerify(
+            this, apkUrl, apkSize,
+            onProgress = { percent ->
+                runOnUiThread {
+                    updateStatus.text = if (percent in 0..100) {
+                        getString(R.string.update_downloading_percent, percent)
+                    } else {
+                        getString(R.string.update_downloading)
+                    }
+                }
+            },
+            onDone = { result ->
+                runOnUiThread {
+                    checkUpdateButton.isEnabled = true
+                    when (result) {
+                        is SelfUpdater.Result.Ok -> askInstall(result.verified)
+                        is SelfUpdater.Result.Failed -> {
+                            updateStatus.text = getString(R.string.update_failed, result.reason)
+                            Toast.makeText(this, result.reason, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /** The ask-before-installing gate; the system installer asks again. */
+    private fun askInstall(verified: SelfUpdater.Verified) {
+        updateStatus.text = getString(R.string.update_ready, verified.versionName)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.update_ready_title)
+            .setMessage(
+                "FlipGPT ${verified.versionName} downloaded and its signature " +
+                    "matches this app. Install it now?"
+            )
+            .setPositiveButton(R.string.update_install) { _, _ -> startInstall(verified) }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
+        dialog.rightSoftkeyIsBack()
+        dialog.focusPositiveButton()
+    }
+
+    private fun startInstall(verified: SelfUpdater.Verified) {
+        if (!SelfUpdater.canInstall(this)) {
+            pendingInstall = verified
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.update_allow_title)
+                .setMessage(
+                    "Android needs your OK before FlipGPT can install its own " +
+                        "update. Allow installs from FlipGPT on the next screen, " +
+                        "then come back here."
+                )
+                .setPositiveButton(R.string.update_allow_open) { _, _ ->
+                    try {
+                        startActivity(SelfUpdater.unknownSourcesSettingsIntent(this))
+                    } catch (e: Exception) {
+                        Log.e(TAG, "unknown-sources settings failed", e)
+                        Toast.makeText(this, R.string.update_allow_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton(R.string.update_later, null)
+                .show()
+            dialog.rightSoftkeyIsBack()
+            dialog.focusPositiveButton()
+            return
+        }
+        try {
+            startActivity(SelfUpdater.installIntent(this, verified.file))
+        } catch (e: Exception) {
+            Log.e(TAG, "installer launch failed", e)
+            updateStatus.text = getString(R.string.update_failed, e.message ?: "installer")
         }
     }
 

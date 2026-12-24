@@ -9,6 +9,10 @@
          Android 9 and below (Android 10+ saves via MediaStore). The unused
          location/wifi/vibrate/wake-lock/download permissions were removed. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Self-update: hand a verified downloaded APK to the system
+         installer (which still asks the user). Android 8+ also needs
+         the per-app unknown-sources OK, requested in Settings. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
