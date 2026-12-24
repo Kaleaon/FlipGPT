@@ -682,6 +682,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
+            activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
@@ -721,12 +722,13 @@ internal class KeypadLayer(
                     16 -> shareChatText()
                     17 -> copyMessage()
                     18 -> copyCodeBlock()
-                    19 -> readMessage()
-                    20 -> regenerateReply()
-                    21 -> showFindDialog()
-                    22 -> imageActionsFromMenu()
-                    23 -> showSignInHelp()
-                    24 -> showHelp()
+                    19 -> copyHighlightedLink()
+                    20 -> readMessage()
+                    21 -> regenerateReply()
+                    22 -> showFindDialog()
+                    23 -> imageActionsFromMenu()
+                    24 -> showSignInHelp()
+                    25 -> showHelp()
                 }
             }
             .create()
@@ -870,6 +872,32 @@ internal class KeypadLayer(
                     as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT code", text))
                 toast(activity.getString(R.string.keypad_code_copied, text.length))
+            }
+        }
+    }
+
+    /**
+     * Copy the highlighted link's address. Links in a reply are
+     * Left/Right stops, but Center opens one and a keypad has no
+     * long-press copy, so a cited source could not be taken out of
+     * the page at all. Acts on the popup while one is open, like
+     * the rest of the key layer; the helper only answers for the
+     * link the orange cursor is actually on (or inside), never a
+     * guess at some other link on the page.
+     */
+    private fun copyHighlightedLink() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.highlightedLink();"
+        ) { value ->
+            val href = parseJsString(value)?.trim()
+            if (href.isNullOrEmpty()) {
+                toast(activity.getString(R.string.keypad_no_link))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT link", href))
+                toast(activity.getString(R.string.keypad_link_copied))
             }
         }
     }
@@ -1219,7 +1247,7 @@ internal class KeypadLayer(
          */
         val HELPER_JS = """
             (function () {
-              if (window.__flipgpt && window.__flipgpt.version === 19) return;
+              if (window.__flipgpt && window.__flipgpt.version === 20) return;
               var cursor = null;
               function ensureStyle() {
                 if (document.getElementById('flipgpt-key-style')) return;
@@ -1655,7 +1683,7 @@ internal class KeypadLayer(
                 return false;
               }
               window.__flipgpt = {
-                version: 19,
+                version: 20,
                 backState: function () {
                   var parts = [];
                   if (openMenu()) parts.push('menu');
@@ -2221,6 +2249,26 @@ internal class KeypadLayer(
                     if (anyText) return anyText;
                   }
                   return null;
+                },
+                highlightedLink: function () {
+                  // Only the link under the orange cursor (stepped
+                  // onto it, or onto something inside it): copying
+                  // some other link the user never chose would be a
+                  // silent wrong answer. Script/data addresses are
+                  // page machinery, not links to take away.
+                  var cur = liveCursor();
+                  if (!cur) return null;
+                  var link = null;
+                  if ((cur.tagName || '').toLowerCase() === 'a' &&
+                      cur.href) {
+                    link = cur;
+                  } else if (cur.closest) {
+                    link = cur.closest('a[href]');
+                  }
+                  if (!link || !link.href) return null;
+                  var href = String(link.href);
+                  if (!/^(https?|mailto|tel):/i.test(href)) return null;
+                  return href.length > 100000 ? null : href;
                 },
                 currentImageSrc: function () {
                   var cur = liveCursor();
