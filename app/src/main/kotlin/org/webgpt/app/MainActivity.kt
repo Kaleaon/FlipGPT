@@ -323,7 +323,12 @@ class MainActivity : Activity() {
     private fun configureWebView(settings: WebSettings) {
         settings.apply {
             javaScriptEnabled = true
+            // Stay signed in across restarts (Joe, Dec 24, 2026): DOM storage
+            // and the WebView database hold the provider session alongside
+            // cookies. Nothing clears them on launch or update; CacheCleaner
+            // only sweeps share/camera files in cacheDir.
             domStorageEnabled = true
+            databaseEnabled = true
             blockNetworkImage = false
 
             // Explicit security posture instead of platform defaults, which shift
@@ -356,10 +361,17 @@ class MainActivity : Activity() {
         webView.requestFocus()
         applyWebViewBackground(webView)
 
-        // Privacy: no third-party cookies on the main page (cross-site trackers
-        // embedded in the site). Sign-in popups keep them enabled, because the
-        // Google redirect chain needs them to complete.
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        // Stay signed in (Joe, Dec 24, 2026): accept cookies explicitly
+        // instead of relying on the platform default, and allow third-party
+        // cookies on the main view too - the auth chain (auth.openai.com,
+        // accounts.google.com) does not always run in a popup, and rejecting
+        // its cookies there dropped the session between launches. This is a
+        // single-purpose client; session persistence wins over tracker
+        // blocking. Cookies flush on page finish, pause, stop and destroy.
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
 
         // chrome://inspect only in experimental builds, never in release.
         if (BuildConfig.EXPERIMENTAL) WebView.setWebContentsDebuggingEnabled(true)

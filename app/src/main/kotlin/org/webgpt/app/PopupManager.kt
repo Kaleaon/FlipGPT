@@ -69,7 +69,10 @@ internal class PopupManager(private val activity: MainActivity) {
 
         // Third-party cookies stay enabled here: the accounts.google.com / auth.openai.com
         // redirect chain needs them.
-        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(popup, true)
+        }
 
         // Kept so the bridge's trust can be revoked when the popup lands on a foreign origin.
         val bridge = WebAppBridge(activity, popup)
