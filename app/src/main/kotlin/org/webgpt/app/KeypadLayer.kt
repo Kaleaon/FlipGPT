@@ -942,6 +942,58 @@ internal class KeypadLayer(
     }
 
     /**
+     * Open the options (rename, archive, delete, share) for the chat
+     * the orange highlight is sitting on in the drawer or search
+     * results. This chat options only ever opens the open chat's
+     * menu — deliberately, so it can never guess a neighbour — which
+     * left every other chat's hover-only options button unreachable
+     * on a keypad: cleaning up old chats meant opening each one
+     * first. Here the highlighted row names the chat, and the helper
+     * only presses an options button inside that one row. Refuses
+     * while typing, while a reply is generating, and behind an open
+     * page menu, same as This chat options.
+     */
+    private fun highlightedChatOptions() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            HELPER_JS + "\nwindow.__flipgpt.highlightedChatOptions();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(
+                    activity.getString(
+                        R.string.keypad_highlighted_chat_options_opened
+                    )
+                )
+                "generating" -> toast(
+                    activity.getString(
+                        R.string.keypad_chat_options_generating
+                    )
+                )
+                "menu" -> toast(
+                    activity.getString(
+                        R.string.keypad_highlighted_chat_options_menu_open
+                    )
+                )
+                "editing" -> toast(
+                    activity.getString(
+                        R.string.keypad_highlighted_chat_options_typing
+                    )
+                )
+                "nohighlight" -> toast(
+                    activity.getString(
+                        R.string.keypad_highlighted_chat_options_nohighlight
+                    )
+                )
+                else -> toast(
+                    activity.getString(
+                        R.string.keypad_highlighted_chat_options_none
+                    )
+                )
+            }
+        }
+    }
+
+    /**
      * Open the page's own account/profile menu (its settings,
      * personalization, log out) from the menu — not FlipGPT's
      * Settings entry below. That button lives at the bottom of the
@@ -1230,6 +1282,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_search_chats),
             activity.getString(R.string.keypad_menu_choose_model),
             activity.getString(R.string.keypad_menu_chat_options),
+            activity.getString(R.string.keypad_menu_highlighted_chat_options),
             activity.getString(R.string.keypad_menu_account),
             activity.getString(R.string.keypad_menu_latest),
             activity.getString(R.string.keypad_menu_top),
@@ -1301,37 +1354,38 @@ internal class KeypadLayer(
                     10 -> searchChats()
                     11 -> chooseModel()
                     12 -> chatOptions()
-                    13 -> accountMenu()
+                    13 -> highlightedChatOptions()
+                    14 -> accountMenu()
                     // Long threads: Up/Down pages 65% at a time, so the
                     // ends of a chat need a one-step jump from the menu.
-                    14 -> eval("scrollEdge(1)")
-                    15 -> eval("scrollEdge(-1)")
-                    16 -> jumpMessage(1)
-                    17 -> jumpMessage(-1)
-                    18 -> targetView()?.reload()
-                    19 -> goForward()
-                    20 -> cycleTextSize()
-                    21 -> toggleKeepScreenOn()
-                    22 -> toggleBuzzOnReply()
-                    23 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    24 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    25 -> shareChatText()
-                    26 -> saveChatText()
-                    27 -> copyMessage()
-                    28 -> copyCodeBlock()
-                    29 -> copyTable()
-                    30 -> copyHighlightedLink()
-                    31 -> readMessage()
-                    32 -> regenerateReply()
-                    33 -> continueReply()
-                    34 -> replyVersion()
-                    35 -> rateReply()
-                    36 -> editMessage()
-                    37 -> clearTypedText()
-                    38 -> showFindDialog()
-                    39 -> imageActionsFromMenu()
-                    40 -> showSignInHelp()
-                    41 -> showHelp()
+                    15 -> eval("scrollEdge(1)")
+                    16 -> eval("scrollEdge(-1)")
+                    17 -> jumpMessage(1)
+                    18 -> jumpMessage(-1)
+                    19 -> targetView()?.reload()
+                    20 -> goForward()
+                    21 -> cycleTextSize()
+                    22 -> toggleKeepScreenOn()
+                    23 -> toggleBuzzOnReply()
+                    24 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    25 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    26 -> shareChatText()
+                    27 -> saveChatText()
+                    28 -> copyMessage()
+                    29 -> copyCodeBlock()
+                    30 -> copyTable()
+                    31 -> copyHighlightedLink()
+                    32 -> readMessage()
+                    33 -> regenerateReply()
+                    34 -> continueReply()
+                    35 -> replyVersion()
+                    36 -> rateReply()
+                    37 -> editMessage()
+                    38 -> clearTypedText()
+                    39 -> showFindDialog()
+                    40 -> imageActionsFromMenu()
+                    41 -> showSignInHelp()
+                    42 -> showHelp()
                 }
             }
             .create()
@@ -2106,7 +2160,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 36;
+              var VERSION = 37;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               function ensureStyle() {
@@ -3401,6 +3455,139 @@ internal class KeypadLayer(
                   // opened and the button is hover-invisible, put the
                   // cursor back where it was instead of leaving it
                   // on an element nobody can see.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var menu = openMenu();
+                    if (menu) {
+                      var inside = focusables(menu);
+                      if (inside.length) {
+                        clearRealFocus();
+                        mark(inside[0]);
+                        return;
+                      }
+                    }
+                    if (!visible(target)) {
+                      if (prev && prev !== target && prev.isConnected &&
+                          visible(prev)) {
+                        clearRealFocus();
+                        mark(prev, true);
+                      } else {
+                        cursor = null;
+                        unmark();
+                      }
+                    }
+                  }, 350);
+                  return 'opened';
+                },
+                highlightedChatOptions: function () {
+                  // Same refusals as chatOptions: never behind an
+                  // open page menu/modal, never yank a draft, never
+                  // fight a generating reply.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  // Hover-only like the open chat's button, so
+                  // opacity is not checked; display:none /
+                  // visibility:hidden, zero-size, off-canvas and
+                  // disabled still never count.
+                  function usable(el) {
+                    if (el.disabled) return false;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      return false;
+                    }
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 4 || r.height < 4) return false;
+                    if (r.right <= 0 || r.left >= window.innerWidth) {
+                      return false;
+                    }
+                    var st = window.getComputedStyle(el);
+                    return st.display !== 'none' &&
+                      st.visibility !== 'hidden';
+                  }
+                  function labelOf(el) {
+                    return ((el.getAttribute('aria-label') || '') + ' ' +
+                      (el.getAttribute('title') || '')).toLowerCase()
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  function testidOf(el) {
+                    return (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                  }
+                  function isOptions(el) {
+                    var label = labelOf(el);
+                    return /(conversation|chat)[-_ ]?(options|menu)/.test(
+                        testidOf(el)) ||
+                      /^(open )?(conversation|chat) options\b/.test(label) ||
+                      /^options for (this )?(conversation|chat)\b/.test(label);
+                  }
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (testidOf(el) === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(labelOf(el))) {
+                      if (visible(el)) return 'generating';
+                    }
+                  }
+                  // The highlight names the chat: the cursor on (or
+                  // inside) its drawer/search link, or on something
+                  // else in its drawer row — widening from there
+                  // only while the container holds that one chat.
+                  // A cursor out in the conversation never counts,
+                  // however few chats the drawer holds.
+                  var cur = liveCursor();
+                  if (!cur) return 'nohighlight';
+                  var link = null;
+                  if (cur.closest) {
+                    link = cur.closest('a[href*="/c/"]');
+                  }
+                  if (!link && cur.closest &&
+                      cur.closest('nav,aside')) {
+                    var row = cur.parentElement;
+                    for (var depth = 0; row && depth < 6 && !link;
+                         depth++) {
+                      var rowLinks = row.querySelectorAll ?
+                        row.querySelectorAll('a[href*="/c/"]') : [];
+                      if (rowLinks.length > 1) break;
+                      if (rowLinks.length === 1) link = rowLinks[0];
+                      row = row.parentElement;
+                    }
+                  }
+                  if (!link) return 'nohighlight';
+                  // The options button lives in that chat's own
+                  // row; widen only while the container still holds
+                  // that one chat, so a neighbour's button (deleting
+                  // the wrong chat) can never match.
+                  var target = null;
+                  var box = link.parentElement;
+                  for (var d = 0; box && d < 6 && !target; d++) {
+                    var chatLinks = box.querySelectorAll ?
+                      box.querySelectorAll('a[href*="/c/"]') : [];
+                    if (chatLinks.length > 1) break;
+                    var buttons = box.querySelectorAll ?
+                      box.querySelectorAll('button,[role="button"]') : [];
+                    for (var k = 0; k < buttons.length; k++) {
+                      var b = buttons[k];
+                      if (!usable(b)) continue;
+                      if (b.closest && b.closest(
+                          '[data-message-author-role],form')) continue;
+                      if (isOptions(b) ||
+                          /^(more options|more|options)[.!]?$/.test(
+                            labelOf(b))) {
+                        target = b;
+                        break;
+                      }
+                    }
+                    box = box.parentElement;
+                  }
+                  if (!target) return 'none';
+                  var prev = cur;
+                  clickTarget(target);
+                  // Land on the first option once the menu opens;
+                  // if none opened and the button is hover-invisible,
+                  // put the cursor back on the chat instead of
+                  // stranding it where nobody can see it.
                   setTimeout(function () {
                     if (realFocus() && isEditable(realFocus())) return;
                     if (cursor && cursor !== target) return;
