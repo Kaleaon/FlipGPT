@@ -62,7 +62,10 @@ import org.json.JSONTokener
  * If the phone's keypad IME sends raw digits into the page instead of
  * letters, Settings can turn on a built-in multi-tap bridge (2=abc, ...,
  * * punctuation, # cycles abc/Abc/ABC/123) that inserts via JS. It is off
- * by default so a working IME is never double-fed.
+ * by default so a working IME is never double-fed. The same bridge feeds
+ * the native Find in page box (see MultiTap): that IME would send raw
+ * digits there too, so without it Find would be untypeable on exactly
+ * the phones the bridge exists for.
  *
  * Popup focus trap (Joe, Dec 24, 2026: D-pad focus stayed on the page
  * behind the sign-in popup): while a popup is on screen every key action
@@ -78,10 +81,10 @@ internal class KeypadLayer(
     // Multi-tap state (only used when the Settings toggle is on). The
     // pending character is already inserted in the page; pressing the same
     // key again inside the window replaces it with the next in its cycle.
+    // The state machine itself is MultiTap, shared with native text
+    // boxes (Find in page) so both surfaces type the same way.
     private val handler = Handler(Looper.getMainLooper())
-    private var pendingKey = -1
-    private var pendingIndex = 0
-    private var typingMode = MODE_ABC
+    private val multiTap = MultiTap.State()
     private val commitPendingRunnable = Runnable { commitPending() }
 
     // Find-in-page state: the word whose matches are highlighted, and
@@ -377,9 +380,9 @@ internal class KeypadLayer(
         val webView = targetView() ?: return
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_POUND && multiTapEnabled()) {
-            commitPending()
-            typingMode = (typingMode + 1) % MODE_LABELS.size
-            toast(activity.getString(R.string.keypad_typing_mode, MODE_LABELS[typingMode]))
+            handler.removeCallbacks(commitPendingRunnable)
+            val mode = MultiTap.cycleMode(multiTap)
+            toast(activity.getString(R.string.keypad_typing_mode, MODE_LABELS[mode]))
             return
         }
         webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
@@ -409,36 +412,24 @@ internal class KeypadLayer(
         }
     }
 
-    /** One multi-tap press: cycle, insert, delete, or punctuation. */
+    /** One multi-tap press in the page: cycle, insert, delete, or punctuation. */
     private fun feedMultiTap(code: Int) {
-        if (code == KeyEvent.KEYCODE_DEL) {
-            handler.removeCallbacks(commitPendingRunnable)
-            pendingKey = -1
-            eval("deleteBackward()")
-            return
+        when (val action = MultiTap.press(
+            multiTap, code, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_STAR,
+            MULTI_TAP_CYCLES,
+        )) {
+            is MultiTap.Action.Insert -> insertText(action.text)
+            is MultiTap.Action.ReplaceLast ->
+                eval("replaceLast(" + JSONObject.quote(action.text) + ")")
+            MultiTap.Action.DeleteBackward -> eval("deleteBackward()")
+            MultiTap.Action.None -> return
         }
-        val cycle = MULTI_TAP_CYCLES[code] ?: return
-        if (typingMode == MODE_123 && code != KeyEvent.KEYCODE_STAR) {
-            commitPending()
-            insertText(cycle.last().toString())
-            return
-        }
-        if (code == pendingKey) {
-            pendingIndex = (pendingIndex + 1) % cycle.length
-            eval("replaceLast(" + JSONObject.quote(applyCase(cycle[pendingIndex])) + ")")
-        } else {
-            commitPending()
-            pendingKey = code
-            pendingIndex = 0
-            insertText(applyCase(cycle[0]))
-        }
+        // Only a pending cycle character needs the commit window; a
+        // 123-mode digit or a delete leaves nothing pending.
         handler.removeCallbacks(commitPendingRunnable)
-        handler.postDelayed(commitPendingRunnable, MULTI_TAP_WINDOW_MS)
-    }
-
-    private fun applyCase(ch: Char): String = when (typingMode) {
-        MODE_ABC_UPPER, MODE_ABC_NEXT -> ch.uppercaseChar().toString()
-        else -> ch.toString()
+        if (multiTap.pendingKey != -1) {
+            handler.postDelayed(commitPendingRunnable, MULTI_TAP_WINDOW_MS)
+        }
     }
 
     private fun insertText(text: String) {
@@ -451,9 +442,7 @@ internal class KeypadLayer(
      */
     private fun commitPending() {
         handler.removeCallbacks(commitPendingRunnable)
-        if (pendingKey != -1 && typingMode == MODE_ABC_NEXT) typingMode = MODE_ABC
-        pendingKey = -1
-        pendingIndex = 0
+        MultiTap.commit(multiTap)
     }
 
     private fun eval(call: String) {
@@ -1384,9 +1373,106 @@ internal class KeypadLayer(
         dialog.rightSoftkeyIsBack()
         dialog.show()
         input.requestFocus()
-        val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE)
-            as? InputMethodManager
-        imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        if (multiTapEnabled()) {
+            // Multi-tap is on because this phone's IME sends raw digits
+            // instead of letters; that IME would do the same in this
+            // native box, leaving Find untypeable on exactly the phones
+            // that need the bridge. Feed the box from the same MultiTap
+            // machine as the page, and keep the soft keyboard (touch
+            // keys a keypad phone cannot reach) out of the way.
+            wireFindMultiTap(input, dialog)
+        } else {
+            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? InputMethodManager
+            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    /**
+     * Multi-tap typing for the Find box, mirroring the page bridge:
+     * same cycles, same # mode key (starting from the page's current
+     * mode, and handing the mode back on dismiss), same commit window.
+     * Its pending state is its own, so a half-cycled character in the
+     * page is never replaced inside this box or the other way round.
+     */
+    private fun wireFindMultiTap(
+        input: EditText,
+        dialog: androidx.appcompat.app.AlertDialog,
+    ) {
+        val state = MultiTap.State(multiTap.mode)
+        val commit = Runnable { MultiTap.commit(state) }
+        dialog.setOnDismissListener {
+            handler.removeCallbacks(commit)
+            MultiTap.commit(state)
+            multiTap.mode = state.mode
+        }
+        input.setOnKeyListener { _, code, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) {
+                return@setOnKeyListener code in TEXT_KEYS
+            }
+            if (code !in TEXT_KEYS) {
+                // Cursor moves and button-hunting end the cycle window,
+                // so a later same-key press cannot replace a character
+                // somewhere else in the word.
+                handler.removeCallbacks(commit)
+                MultiTap.commit(state)
+                return@setOnKeyListener false
+            }
+            // Holding a digit must not spray repeats; holding Delete may.
+            if (event.repeatCount > 0 && code != KeyEvent.KEYCODE_DEL) {
+                return@setOnKeyListener true
+            }
+            if (code == KeyEvent.KEYCODE_POUND) {
+                handler.removeCallbacks(commit)
+                val mode = MultiTap.cycleMode(state)
+                toast(
+                    activity.getString(
+                        R.string.keypad_typing_mode, MODE_LABELS[mode]
+                    )
+                )
+                return@setOnKeyListener true
+            }
+            when (val action = MultiTap.press(
+                state, code, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_STAR,
+                MULTI_TAP_CYCLES,
+            )) {
+                is MultiTap.Action.Insert -> {
+                    val start = minOf(input.selectionStart, input.selectionEnd)
+                        .coerceAtLeast(0)
+                    val end = maxOf(input.selectionStart, input.selectionEnd)
+                        .coerceAtLeast(start)
+                    input.text?.replace(start, end, action.text)
+                    input.setSelection(start + action.text.length)
+                }
+                is MultiTap.Action.ReplaceLast -> {
+                    val cursor = input.selectionStart
+                    if (cursor > 0 && cursor == input.selectionEnd) {
+                        input.text?.replace(cursor - 1, cursor, action.text)
+                        input.setSelection(cursor)
+                    }
+                }
+                MultiTap.Action.DeleteBackward -> {
+                    val start = minOf(input.selectionStart, input.selectionEnd)
+                    val end = maxOf(input.selectionStart, input.selectionEnd)
+                    when {
+                        start >= 0 && end > start -> {
+                            input.text?.delete(start, end)
+                            input.setSelection(start)
+                        }
+                        start > 0 -> {
+                            input.text?.delete(start - 1, start)
+                            input.setSelection(start - 1)
+                        }
+                    }
+                }
+                MultiTap.Action.None -> Unit
+            }
+            handler.removeCallbacks(commit)
+            if (state.pendingKey != -1) {
+                handler.postDelayed(commit, MULTI_TAP_WINDOW_MS)
+            }
+            true
+        }
     }
 
     private fun runFind(rawQuery: String?, forward: Boolean) {
@@ -1609,10 +1695,6 @@ internal class KeypadLayer(
     }
 
     private companion object {
-        const val MODE_ABC = 0
-        const val MODE_ABC_NEXT = 1
-        const val MODE_ABC_UPPER = 2
-        const val MODE_123 = 3
         val MODE_LABELS = arrayOf("abc", "Abc", "ABC", "123")
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
