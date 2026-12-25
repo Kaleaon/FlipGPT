@@ -2505,6 +2505,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_print_chat),
             activity.getString(R.string.keypad_menu_open_saved),
+            activity.getString(R.string.keypad_menu_share_saved),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_table),
@@ -2655,39 +2656,40 @@ internal class KeypadLayer(
             52 -> saveChatText()
             53 -> printChat()
             54 -> openLastSavedFile()
-            55 -> copyMessage()
-            56 -> copyCodeBlock()
-            57 -> copyTable()
-            58 -> copyList()
-            59 -> copyQuote()
-            60 -> copySection()
-            61 -> copyHighlightedLink()
-            62 -> shareHighlightedLink()
-            63 -> readMessage()
-            64 -> readSection()
-            65 -> readList()
-            66 -> readTable()
-            67 -> readQuote()
-            68 -> readCodeBlock()
-            69 -> regenerateReply()
-            70 -> continueReply()
-            71 -> replyVersion()
-            72 -> rateReply()
-            73 -> editMessage()
-            74 -> clearTypedText()
-            75 -> deleteLastWord()
-            76 -> copyTypedText()
-            77 -> cutTypedText()
-            78 -> showKeptDraftChoices()
-            79 -> undoTyping()
-            80 -> redoTyping()
-            81 -> caretEdge()
-            82 -> showFindDialog()
-            83 -> imageActionsFromMenu()
-            84 -> showSignInHelp()
-            85 -> showMenuRecent()
-            86 -> showMenuAlphabetical()
-            87 -> showHelp()
+            55 -> shareLastSavedFile()
+            56 -> copyMessage()
+            57 -> copyCodeBlock()
+            58 -> copyTable()
+            59 -> copyList()
+            60 -> copyQuote()
+            61 -> copySection()
+            62 -> copyHighlightedLink()
+            63 -> shareHighlightedLink()
+            64 -> readMessage()
+            65 -> readSection()
+            66 -> readList()
+            67 -> readTable()
+            68 -> readQuote()
+            69 -> readCodeBlock()
+            70 -> regenerateReply()
+            71 -> continueReply()
+            72 -> replyVersion()
+            73 -> rateReply()
+            74 -> editMessage()
+            75 -> clearTypedText()
+            76 -> deleteLastWord()
+            77 -> copyTypedText()
+            78 -> cutTypedText()
+            79 -> showKeptDraftChoices()
+            80 -> undoTyping()
+            81 -> redoTyping()
+            82 -> caretEdge()
+            83 -> showFindDialog()
+            84 -> imageActionsFromMenu()
+            85 -> showSignInHelp()
+            86 -> showMenuRecent()
+            87 -> showMenuAlphabetical()
+            88 -> showHelp()
         }
     }
 
@@ -2856,45 +2858,7 @@ internal class KeypadLayer(
      * is forgotten instead of opening an empty viewer.
      */
     private fun openLastSavedFile() {
-        val entry = LastSavedFile.unpack(
-            activity.appPrefs.getString(App.PREF_LAST_SAVED_FILE, null)
-        )
-        if (entry == null) {
-            toast(activity.getString(R.string.keypad_no_saved_file))
-            return
-        }
-        val uri: Uri = if (entry.isContentUri) {
-            val parsed = Uri.parse(entry.location)
-            val exists = runCatching {
-                activity.contentResolver.query(parsed, null, null, null, null)
-                    ?.use { it.moveToFirst() } == true
-            }.getOrDefault(false)
-            if (!exists) {
-                forgetSavedFile(entry)
-                return
-            }
-            parsed
-        } else {
-            val file = File(entry.location)
-            if (!file.isFile) {
-                forgetSavedFile(entry)
-                return
-            }
-            try {
-                FileProvider.getUriForFile(
-                    activity, "${activity.packageName}.fileprovider", file
-                )
-            } catch (t: Throwable) {
-                forgetSavedFile(entry)
-                return
-            }
-        }
-        val mime = entry.mime.ifEmpty {
-            val extension = entry.name.substringAfterLast('.', "")
-                .lowercase(Locale.ROOT)
-            MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
-                ?: "*/*"
-        }
+        val (entry, uri, mime) = resolveLastSavedFile() ?: return
         val view = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -2906,6 +2870,87 @@ internal class KeypadLayer(
         } catch (t: Throwable) {
             toast(activity.getString(R.string.keypad_saved_file_no_app, entry.name))
         }
+    }
+
+    /**
+     * Send the newest saved file to someone (or another app)
+     * through the share sheet. Opening it first just to share it
+     * from the viewer is a detour a keypad does not need; the same
+     * existence check as opening runs first, so a deleted file is
+     * forgotten instead of shared as an empty attachment. The read
+     * grant rides on the intent and its clip data, so whichever
+     * app is picked can actually read the one file.
+     */
+    private fun shareLastSavedFile() {
+        val (entry, uri, mime) = resolveLastSavedFile() ?: return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, entry.name)
+            clipData = ClipData.newUri(activity.contentResolver, entry.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            activity.startActivity(
+                Intent.createChooser(
+                    send,
+                    activity.getString(R.string.keypad_share_saved_title, entry.name),
+                )
+            )
+        } catch (e: ActivityNotFoundException) {
+            toast(activity.getString(R.string.keypad_saved_file_no_share, entry.name))
+        } catch (t: Throwable) {
+            toast(activity.getString(R.string.keypad_saved_file_no_share, entry.name))
+        }
+    }
+
+    /**
+     * The remembered saved file as (entry, uri, mime), or null
+     * after toasting why not: nothing saved yet, or the file was
+     * deleted since (forgotten, so the next save starts clean).
+     * Shared by opening and sharing so both refuse identically.
+     */
+    private fun resolveLastSavedFile(): Triple<LastSavedFile.Entry, Uri, String>? {
+        val entry = LastSavedFile.unpack(
+            activity.appPrefs.getString(App.PREF_LAST_SAVED_FILE, null)
+        )
+        if (entry == null) {
+            toast(activity.getString(R.string.keypad_no_saved_file))
+            return null
+        }
+        val uri: Uri = if (entry.isContentUri) {
+            val parsed = Uri.parse(entry.location)
+            val exists = runCatching {
+                activity.contentResolver.query(parsed, null, null, null, null)
+                    ?.use { it.moveToFirst() } == true
+            }.getOrDefault(false)
+            if (!exists) {
+                forgetSavedFile(entry)
+                return null
+            }
+            parsed
+        } else {
+            val file = File(entry.location)
+            if (!file.isFile) {
+                forgetSavedFile(entry)
+                return null
+            }
+            try {
+                FileProvider.getUriForFile(
+                    activity, "${activity.packageName}.fileprovider", file
+                )
+            } catch (t: Throwable) {
+                forgetSavedFile(entry)
+                return null
+            }
+        }
+        val mime = entry.mime.ifEmpty {
+            val extension = entry.name.substringAfterLast('.', "")
+                .lowercase(Locale.ROOT)
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                ?: "*/*"
+        }
+        return Triple(entry, uri, mime)
     }
 
     private fun forgetSavedFile(entry: LastSavedFile.Entry) {
@@ -4161,10 +4206,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 85
+        const val MENU_RECENT_INDEX = 86
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 86
+        const val MENU_AZ_INDEX = 87
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4188,7 +4233,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "copy_reply",
+            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
