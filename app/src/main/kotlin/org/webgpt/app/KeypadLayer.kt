@@ -289,16 +289,33 @@ internal class KeypadLayer(
     private fun bigHighlightEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_BIG_HIGHLIGHT, false)
 
+    private fun highlightColor(): HighlightColor.Choice =
+        HighlightColor.sanitize(
+            activity.appPrefs.getInt(
+                App.PREF_HIGHLIGHT_COLOR, HighlightColor.DEFAULT
+            )
+        )
+
+    private fun highlightColorName(choice: HighlightColor.Choice): String =
+        activity.getString(
+            when (choice.key) {
+                "pink" -> R.string.keypad_highlight_color_pink
+                "green" -> R.string.keypad_highlight_color_green
+                "purple" -> R.string.keypad_highlight_color_purple
+                else -> R.string.keypad_highlight_color_orange
+            }
+        )
+
     /**
-     * Helper script plus the remembered highlight size. Appending the
-     * size to every evaluation is what makes it survive page reloads,
+     * Helper script plus the remembered highlight size and color.
+     * Appending them to every evaluation is what makes them survive page reloads,
      * SPA navigations and fresh popups: a newly installed helper
      * starts normal, then this line immediately sets it right, and
      * on an already-installed helper it is a cheap style rewrite.
      */
     private fun helperJs(): String =
-        HELPER_JS + "\nwindow.__flipgpt.setHighlightSize(" +
-            bigHighlightEnabled() + ");"
+        HELPER_JS + "\nwindow.__flipgpt.setHighlightStyle(" +
+            bigHighlightEnabled() + ", '" + highlightColor().hex + "');"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -2778,6 +2795,10 @@ internal class KeypadLayer(
                     R.string.keypad_menu_highlight_normal
                 }
             ),
+            activity.getString(
+                R.string.keypad_menu_highlight_color,
+                highlightColorName(highlightColor()),
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
@@ -2943,52 +2964,53 @@ internal class KeypadLayer(
             46 -> toggleBuzzOnReply()
             47 -> toggleAutoReadReply()
             48 -> toggleBigHighlight()
-            49 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            50 -> sharePage()
-            51 -> copyPageAddress()
-            52 -> openCopiedAddress()
-            53 -> showBookmarkedChats()
-            54 -> shareChatText()
-            55 -> saveChatText()
-            56 -> printChat()
-            57 -> openLastSavedFile()
-            58 -> shareLastSavedFile()
-            59 -> copyMessage()
-            60 -> copyCodeBlock()
-            61 -> copyTable()
-            62 -> copyList()
-            63 -> copyQuote()
-            64 -> copySection()
-            65 -> copyHighlightedLink()
-            66 -> shareHighlightedLink()
-            67 -> readMessage()
-            68 -> readSection()
-            69 -> readList()
-            70 -> readTable()
-            71 -> readQuote()
-            72 -> readCodeBlock()
-            73 -> pauseOrResumeReading()
-            74 -> skipReading()
-            75 -> regenerateReply()
-            76 -> continueReply()
-            77 -> replyVersion()
-            78 -> rateReply()
-            79 -> editMessage()
-            80 -> clearTypedText()
-            81 -> deleteLastWord()
-            82 -> copyTypedText()
-            83 -> cutTypedText()
-            84 -> showKeptDraftChoices()
-            85 -> undoTyping()
-            86 -> redoTyping()
-            87 -> caretEdge()
-            88 -> showFindDialog()
-            89 -> imageActionsFromMenu()
-            90 -> showSignInHelp()
-            91 -> showMenuSearch()
-            92 -> showMenuRecent()
-            93 -> showMenuAlphabetical()
-            94 -> showHelp()
+            49 -> cycleHighlightColor()
+            50 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            51 -> sharePage()
+            52 -> copyPageAddress()
+            53 -> openCopiedAddress()
+            54 -> showBookmarkedChats()
+            55 -> shareChatText()
+            56 -> saveChatText()
+            57 -> printChat()
+            58 -> openLastSavedFile()
+            59 -> shareLastSavedFile()
+            60 -> copyMessage()
+            61 -> copyCodeBlock()
+            62 -> copyTable()
+            63 -> copyList()
+            64 -> copyQuote()
+            65 -> copySection()
+            66 -> copyHighlightedLink()
+            67 -> shareHighlightedLink()
+            68 -> readMessage()
+            69 -> readSection()
+            70 -> readList()
+            71 -> readTable()
+            72 -> readQuote()
+            73 -> readCodeBlock()
+            74 -> pauseOrResumeReading()
+            75 -> skipReading()
+            76 -> regenerateReply()
+            77 -> continueReply()
+            78 -> replyVersion()
+            79 -> rateReply()
+            80 -> editMessage()
+            81 -> clearTypedText()
+            82 -> deleteLastWord()
+            83 -> copyTypedText()
+            84 -> cutTypedText()
+            85 -> showKeptDraftChoices()
+            86 -> undoTyping()
+            87 -> redoTyping()
+            88 -> caretEdge()
+            89 -> showFindDialog()
+            90 -> imageActionsFromMenu()
+            91 -> showSignInHelp()
+            92 -> showMenuSearch()
+            93 -> showMenuRecent()
+            94 -> showMenuAlphabetical()
+            95 -> showHelp()
         }
     }
 
@@ -4622,7 +4644,7 @@ internal class KeypadLayer(
     private fun toggleBigHighlight() {
         val next = !bigHighlightEnabled()
         activity.appPrefs.edit().putBoolean(App.PREF_BIG_HIGHLIGHT, next).apply()
-        // helperJs() alone ends in setHighlightSize, which restyles a
+        // helperJs() alone ends in setHighlightStyle, which restyles a
         // cursor already on screen without moving it or touching
         // typing focus.
         val call = helperJs()
@@ -4635,6 +4657,30 @@ internal class KeypadLayer(
                 } else {
                     R.string.keypad_highlight_normal_set
                 }
+            )
+        )
+    }
+
+    /**
+     * Highlight color: orange vanishes over orange-tinted pictures
+     * and some eyes pick it out poorly, so the menu cycles orange,
+     * pink, green and purple. Persisted; applied to the main page
+     * and any open popup right away, and helperJs() reapplies it
+     * on every key action so reloads and popups keep it. The
+     * one-highlight rule is unchanged: this is still the stepping
+     * cursor, never the page's own typing ring.
+     */
+    private fun cycleHighlightColor() {
+        val next = HighlightColor.next(highlightColor().index)
+        activity.appPrefs.edit()
+            .putInt(App.PREF_HIGHLIGHT_COLOR, next.index).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                R.string.keypad_highlight_color_set,
+                highlightColorName(next),
             )
         )
     }
@@ -4769,13 +4815,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 91
+        const val MENU_SEARCH_INDEX = 92
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 92
+        const val MENU_RECENT_INDEX = 93
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 93
+        const val MENU_AZ_INDEX = 94
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4799,7 +4845,8 @@ internal class KeypadLayer(
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "scroll_amount", "reading_speed",
-            "keep_screen", "buzz", "auto_read", "highlight_size", "settings",
+            "keep_screen", "buzz", "auto_read", "highlight_size",
+            "highlight_color", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -4874,10 +4921,11 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 58;
+              var VERSION = 59;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
+              var highlightColor = '#F09609';
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -4886,13 +4934,15 @@ internal class KeypadLayer(
                   s.id = 'flipgpt-key-style';
                   (document.head || document.documentElement).appendChild(s);
                 }
-                // Rewritten on every call so setHighlightSize restyles
+                // Rewritten on every call so setHighlightStyle restyles
                 // a cursor already on screen; same text when unchanged.
                 s.textContent = highlightBig ?
-                  '.flipgpt-key-focus{outline:6px solid #F09609 !important;' +
-                  'outline-offset:3px !important;border-radius:4px !important;}' :
-                  '.flipgpt-key-focus{outline:3px solid #F09609 !important;' +
-                  'outline-offset:2px !important;border-radius:4px !important;}';
+                  '.flipgpt-key-focus{outline:6px solid ' + highlightColor +
+                  ' !important;outline-offset:3px !important;' +
+                  'border-radius:4px !important;}' :
+                  '.flipgpt-key-focus{outline:3px solid ' + highlightColor +
+                  ' !important;outline-offset:2px !important;' +
+                  'border-radius:4px !important;}';
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -6610,10 +6660,17 @@ internal class KeypadLayer(
                   }
                   return (idx + 1) + '/' + msgs.length;
                 },
-                setHighlightSize: function (big) {
+                setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
+                  // Whitelist only: the color comes from a fixed
+                  // in-app list, never from the page or a pref
+                  // string, so nothing else can reach the style.
+                  if (['#F09609', '#FF2E88', '#00C853', '#B388FF']
+                      .indexOf(color) >= 0) {
+                    highlightColor = color;
+                  }
                   ensureStyle();
-                  return highlightBig ? 'big' : 'normal';
+                  return highlightColor;
                 },
                 primeFocus: function () {
                   // Popup may have autofocused a field (blue ring) before
