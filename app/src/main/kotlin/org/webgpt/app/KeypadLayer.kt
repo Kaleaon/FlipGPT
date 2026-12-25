@@ -1608,6 +1608,26 @@ internal class KeypadLayer(
     }
 
     /**
+     * Stop a page that is still loading, from the menu. Reload was
+     * the only loading control, so a slow chat on a weak connection
+     * could only be waited out or reloaded into the same wait — a
+     * touchscreen browser puts an x beside the address bar for
+     * exactly this. Acts on the popup while one is open, like
+     * Reload and Forward. Progress 100 means the page load itself
+     * is done (a reply still generating is Send message / Stop
+     * reply, not this), so then it says so instead of pretending.
+     */
+    private fun stopLoadingPage() {
+        val webView = targetView() ?: return
+        if (webView.progress in 1..99) {
+            webView.stopLoading()
+            toast(activity.getString(R.string.keypad_stop_loading_done))
+        } else {
+            toast(activity.getString(R.string.keypad_stop_loading_none))
+        }
+    }
+
+    /**
      * Jump to the start of the next/previous message in the chat.
      * Up/Down pages 65% of the screen at a time and the menu could
      * jump to the two ends, but reading a long thread message by
@@ -2433,6 +2453,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_where),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
+            activity.getString(R.string.keypad_menu_stop_loading),
             activity.getString(
                 R.string.keypad_menu_text_size,
                 TextZoom.sanitize(
@@ -2608,48 +2629,49 @@ internal class KeypadLayer(
             37 -> whereAmI()
             38 -> targetView()?.reload()
             39 -> goForward()
-            40 -> cycleTextSize()
-            41 -> cycleReadingSpeed()
-            42 -> toggleKeepScreenOn()
-            43 -> toggleBuzzOnReply()
-            44 -> toggleBigHighlight()
-            45 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            46 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-            47 -> shareChatText()
-            48 -> saveChatText()
-            49 -> copyMessage()
-            50 -> copyCodeBlock()
-            51 -> copyTable()
-            52 -> copyList()
-            53 -> copyQuote()
-            54 -> copySection()
-            55 -> copyHighlightedLink()
-            56 -> shareHighlightedLink()
-            57 -> readMessage()
-            58 -> readSection()
-            59 -> readList()
-            60 -> readTable()
-            61 -> readQuote()
-            62 -> readCodeBlock()
-            63 -> regenerateReply()
-            64 -> continueReply()
-            65 -> replyVersion()
-            66 -> rateReply()
-            67 -> editMessage()
-            68 -> clearTypedText()
-            69 -> deleteLastWord()
-            70 -> copyTypedText()
-            71 -> cutTypedText()
-            72 -> showKeptDraftChoices()
-            73 -> undoTyping()
-            74 -> redoTyping()
-            75 -> caretEdge()
-            76 -> showFindDialog()
-            77 -> imageActionsFromMenu()
-            78 -> showSignInHelp()
-            79 -> showMenuRecent()
-            80 -> showMenuAlphabetical()
-            81 -> showHelp()
+            40 -> stopLoadingPage()
+            41 -> cycleTextSize()
+            42 -> cycleReadingSpeed()
+            43 -> toggleKeepScreenOn()
+            44 -> toggleBuzzOnReply()
+            45 -> toggleBigHighlight()
+            46 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            47 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+            48 -> shareChatText()
+            49 -> saveChatText()
+            50 -> copyMessage()
+            51 -> copyCodeBlock()
+            52 -> copyTable()
+            53 -> copyList()
+            54 -> copyQuote()
+            55 -> copySection()
+            56 -> copyHighlightedLink()
+            57 -> shareHighlightedLink()
+            58 -> readMessage()
+            59 -> readSection()
+            60 -> readList()
+            61 -> readTable()
+            62 -> readQuote()
+            63 -> readCodeBlock()
+            64 -> regenerateReply()
+            65 -> continueReply()
+            66 -> replyVersion()
+            67 -> rateReply()
+            68 -> editMessage()
+            69 -> clearTypedText()
+            70 -> deleteLastWord()
+            71 -> copyTypedText()
+            72 -> cutTypedText()
+            73 -> showKeptDraftChoices()
+            74 -> undoTyping()
+            75 -> redoTyping()
+            76 -> caretEdge()
+            77 -> showFindDialog()
+            78 -> imageActionsFromMenu()
+            79 -> showSignInHelp()
+            80 -> showMenuRecent()
+            81 -> showMenuAlphabetical()
+            82 -> showHelp()
         }
     }
 
@@ -3782,10 +3804,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 79
+        const val MENU_RECENT_INDEX = 80
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 80
+        const val MENU_AZ_INDEX = 81
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3807,7 +3829,7 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
-            "reload", "forward", "text_size", "reading_speed",
+            "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
             "share", "share_chat", "save_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
