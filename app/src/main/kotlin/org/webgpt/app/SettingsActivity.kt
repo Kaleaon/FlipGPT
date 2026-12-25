@@ -57,6 +57,17 @@ class SettingsActivity : Activity() {
         // into the page instead of letters. KeypadLayer re-reads it on every
         // key press, so it applies immediately, no restart needed.
         bindPrefSwitch(R.id.multitap_switch, App.PREF_MULTITAP, "Multi-tap keypad typing")
+        // On by default: a fresh launch reopens the chat that was
+        // left (see LastChat). Turning it off also forgets the
+        // stored address, so nothing is kept after opting out.
+        bindPrefSwitch(
+            R.id.reopen_last_chat_switch, App.PREF_REOPEN_LAST_CHAT,
+            "Reopen last chat", default = true,
+        ) { checked ->
+            if (!checked) {
+                appPrefs.edit().remove(App.PREF_LAST_CHAT).apply()
+            }
+        }
 
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
@@ -117,12 +128,19 @@ class SettingsActivity : Activity() {
         dialog.show()
     }
 
-    private fun bindPrefSwitch(@IdRes id: Int, key: String, label: String) {
+    private fun bindPrefSwitch(
+        @IdRes id: Int,
+        key: String,
+        label: String,
+        default: Boolean = false,
+        onChanged: ((Boolean) -> Unit)? = null,
+    ) {
         findViewById<MaterialSwitch>(id).apply {
             contentDescription = label
-            isChecked = appPrefs.getBoolean(key, false)
+            isChecked = appPrefs.getBoolean(key, default)
             setOnCheckedChangeListener { _, checked ->
                 appPrefs.edit().putBoolean(key, checked).apply()
+                onChanged?.invoke(checked)
                 Log.i(TAG, "$label -> $checked")
             }
         }

@@ -41,6 +41,24 @@ internal class WebClients(private val activity: MainActivity) {
 
     private fun rememberSiteUrl(url: String?) {
         if (url != null && NavigationPolicy.isLoginFinishedUrl(url)) lastSiteUrl = url
+        // Persist the chat on screen so a fresh launch reopens it
+        // (see LastChat). Only written when it actually changes:
+        // history updates fire for every SPA navigation. The
+        // Settings switch off means nothing is stored at all.
+        val prefs = activity.appPrefs
+        if (!prefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true)) return
+        if (activity.preserveLastChatOnHome && LastChat.isHome(url)) {
+            activity.preserveLastChatOnHome = false
+            return
+        }
+        val stored = prefs.getString(App.PREF_LAST_CHAT, null)
+        val updated = LastChat.update(stored, url)
+        if (updated != stored) {
+            prefs.edit().apply {
+                if (updated == null) remove(App.PREF_LAST_CHAT)
+                else putString(App.PREF_LAST_CHAT, updated)
+            }.apply()
+        }
     }
 
     /** Dismisses the offline dialog if it is up (the activity is being destroyed). */

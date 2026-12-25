@@ -59,5 +59,7 @@ class App : Application() {
         const val PREF_RECENT_ACTIONS = "recent_menu_actions"
         const val PREF_KEPT_DRAFT = "kept_draft"
         const val PREF_CHAT_BOOKMARKS = "chat_bookmarks"
+        const val PREF_LAST_CHAT = "last_chat_url"
+        const val PREF_REOPEN_LAST_CHAT = "reopen_last_chat"
     }
 }

@@ -56,6 +56,13 @@ class MainActivity : Activity() {
      */
     internal var initialLoadComplete = false
 
+    /**
+     * True for the first home load of a share launch: sharing into
+     * FlipGPT starts fresh (see LastChat) but must not forget the
+     * chat that was left, so WebClients skips that one clearing.
+     */
+    internal var preserveLastChatOnHome = false
+
     internal val share = ShareHandler(this)
 
     /** Popup windows (sign-in chain, share menus, external links). */
@@ -115,7 +122,19 @@ class MainActivity : Activity() {
 
         val restored = savedInstanceState != null && restoreWebViewState(savedInstanceState)
         if (!restored) {
-            webView.loadSiteUrl(SiteConfig.HOME_URL)
+            // Reopen the chat that was left (see LastChat); a share
+            // into the app always starts fresh so it can never land
+            // in an old conversation by accident.
+            val shareIntent = intent?.action == Intent.ACTION_SEND ||
+                intent?.action == Intent.ACTION_PROCESS_TEXT
+            preserveLastChatOnHome = shareIntent
+            webView.loadSiteUrl(
+                LastChat.launchTarget(
+                    appPrefs.getString(App.PREF_LAST_CHAT, null),
+                    appPrefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true),
+                    shareIntent,
+                )
+            )
             // Handled after the initial load starts, so shared text does not trigger a second
             // navigation. Skipped when restored: the launch intent is stale, and re-processing it
             // after a rotation or process restart would re-copy an old share to the clipboard.

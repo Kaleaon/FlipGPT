@@ -342,9 +342,68 @@
                     android:id="@+id/multitap_switch"
                     android:foreground="@drawable/keypad_focus_foreground"
                     android:nextFocusUp="@id/loading_progress_switch"
+                    android:nextFocusDown="@id/reopen_last_chat_switch"
+                    android:nextFocusForward="@id/reopen_last_chat_switch"
+                    android:nextFocusLeft="@id/loading_progress_switch"
+                    android:nextFocusRight="@id/reopen_last_chat_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/reopen_last_chat_title"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/reopen_last_chat_summary"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/reopen_last_chat_switch"
+                    android:foreground="@drawable/keypad_focus_foreground"
+                    android:nextFocusUp="@id/multitap_switch"
                     android:nextFocusDown="@id/check_update_button"
                     android:nextFocusForward="@id/check_update_button"
-                    android:nextFocusLeft="@id/loading_progress_switch"
+                    android:nextFocusLeft="@id/multitap_switch"
                     android:nextFocusRight="@id/check_update_button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -421,10 +480,10 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/check_update_button"
                     android:foreground="@drawable/keypad_focus_foreground"
-                    android:nextFocusUp="@id/multitap_switch"
+                    android:nextFocusUp="@id/reopen_last_chat_switch"
                     android:nextFocusDown="@id/apply_button"
                     android:nextFocusForward="@id/apply_button"
-                    android:nextFocusLeft="@id/multitap_switch"
+                    android:nextFocusLeft="@id/reopen_last_chat_switch"
                     android:nextFocusRight="@id/apply_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
