@@ -1581,6 +1581,56 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous picture in the conversation. Image
+     * actions takes the highlighted picture or the largest one on
+     * screen, so reaching a specific older picture to share or save
+     * meant paging through the thread to it. Landing on the picture
+     * itself makes Center (and Image actions) act on exactly that
+     * one; the toast names it when the page labels it.
+     */
+    private fun jumpImage(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpImage(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_image_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_image_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_image_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_image_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_image_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_image_typing))
+                else -> toast(activity.getString(R.string.keypad_image_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1788,6 +1838,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_table),
             activity.getString(R.string.keypad_menu_next_link),
             activity.getString(R.string.keypad_menu_previous_link),
+            activity.getString(R.string.keypad_menu_next_image),
+            activity.getString(R.string.keypad_menu_previous_image),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1883,37 +1935,39 @@ internal class KeypadLayer(
                     24 -> jumpTable(-1)
                     25 -> jumpLink(1)
                     26 -> jumpLink(-1)
-                    27 -> targetView()?.reload()
-                    28 -> goForward()
-                    29 -> cycleTextSize()
-                    30 -> toggleKeepScreenOn()
-                    31 -> toggleBuzzOnReply()
-                    32 -> toggleBigHighlight()
-                    33 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    34 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    35 -> shareChatText()
-                    36 -> saveChatText()
-                    37 -> copyMessage()
-                    38 -> copyCodeBlock()
-                    39 -> copyTable()
-                    40 -> copyHighlightedLink()
-                    41 -> readMessage()
-                    42 -> regenerateReply()
-                    43 -> continueReply()
-                    44 -> replyVersion()
-                    45 -> rateReply()
-                    46 -> editMessage()
-                    47 -> clearTypedText()
-                    48 -> deleteLastWord()
-                    49 -> copyTypedText()
-                    50 -> cutTypedText()
-                    51 -> undoTyping()
-                    52 -> redoTyping()
-                    53 -> caretEdge()
-                    54 -> showFindDialog()
-                    55 -> imageActionsFromMenu()
-                    56 -> showSignInHelp()
-                    57 -> showHelp()
+                    27 -> jumpImage(1)
+                    28 -> jumpImage(-1)
+                    29 -> targetView()?.reload()
+                    30 -> goForward()
+                    31 -> cycleTextSize()
+                    32 -> toggleKeepScreenOn()
+                    33 -> toggleBuzzOnReply()
+                    34 -> toggleBigHighlight()
+                    35 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    36 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    37 -> shareChatText()
+                    38 -> saveChatText()
+                    39 -> copyMessage()
+                    40 -> copyCodeBlock()
+                    41 -> copyTable()
+                    42 -> copyHighlightedLink()
+                    43 -> readMessage()
+                    44 -> regenerateReply()
+                    45 -> continueReply()
+                    46 -> replyVersion()
+                    47 -> rateReply()
+                    48 -> editMessage()
+                    49 -> clearTypedText()
+                    50 -> deleteLastWord()
+                    51 -> copyTypedText()
+                    52 -> cutTypedText()
+                    53 -> undoTyping()
+                    54 -> redoTyping()
+                    55 -> caretEdge()
+                    56 -> showFindDialog()
+                    57 -> imageActionsFromMenu()
+                    58 -> showSignInHelp()
+                    59 -> showHelp()
                 }
             }
             .create()
@@ -2716,7 +2770,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 47;
+              var VERSION = 48;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -4070,6 +4124,64 @@ internal class KeypadLayer(
                     title = title.slice(0, 60) + '...';
                   }
                   return (idx + 1) + '/' + links.length + '\n' + title;
+                },
+                jumpImage: function (dir) {
+                  // Picture-to-picture reading: Image actions takes
+                  // the highlighted picture or the largest on screen,
+                  // so a specific older picture meant paging to it.
+                  // Only pictures inside a message count (avatars and
+                  // chrome are not content), tiny icons/spacers are
+                  // skipped, and the anchor rule matches jumpLink.
+                  // Center on the landed picture opens share/save for
+                  // exactly that one.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] img');
+                  var imgs = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el) || !imageSrc(el)) continue;
+                    var r = el.getBoundingClientRect();
+                    if (Math.max(r.width, r.height) < 64 ||
+                        Math.min(r.width, r.height) < 24) continue;
+                    imgs.push(el);
+                  }
+                  if (!imgs.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < imgs.length; n++) {
+                      if (imgs[n].getBoundingClientRect().top >
+                          anchor + 8) { target = imgs[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < imgs.length; s2++) {
+                      var stop = imgs[s2].getBoundingClientRect().top;
+                      if (imgs[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = imgs.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (imgs[p].getBoundingClientRect().top <
+                          anchor - 8) { target = imgs[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var title = '';
+                  if (target.getAttribute) {
+                    title = (target.getAttribute('alt') ||
+                      target.getAttribute('aria-label') ||
+                      target.getAttribute('title') || '')
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  if (title.length > 60) {
+                    title = title.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + imgs.length + '\n' + title;
                 },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
