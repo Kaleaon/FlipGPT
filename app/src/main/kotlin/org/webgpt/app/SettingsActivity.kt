@@ -69,6 +69,16 @@ class SettingsActivity : Activity() {
             }
         }
 
+        // Off by default: the volume rocker stays a volume control
+        // unless the user opts into reader-style scrolling.
+        // KeypadLayer re-reads it on every press, so it applies
+        // immediately; while Read aloud speaks the keys are volume
+        // again either way (see VolumeScroll).
+        bindPrefSwitch(
+            R.id.volume_scroll_switch, App.PREF_VOLUME_SCROLL,
+            "Volume keys scroll page",
+        )
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)

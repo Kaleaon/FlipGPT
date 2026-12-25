@@ -144,6 +144,41 @@ internal class KeypadLayer(
             handleTextKey(event)
             return true
         }
+        // Volume keys scroll only when Settings opted in, and never
+        // while Read aloud is speaking — then they must stay volume
+        // keys, so the voice can be turned up or down. Otherwise
+        // they fall through untouched and Android adjusts volume.
+        // Unlike D-pad Up/Down they also scroll while typing: they
+        // have no caret job, and scrollPage never blurs the field
+        // being edited, so a draft can be read back around.
+        if (code == KeyEvent.KEYCODE_VOLUME_UP ||
+            code == KeyEvent.KEYCODE_VOLUME_DOWN
+        ) {
+            val readingAloud = speaking || pendingRead != null
+            if (!VolumeScroll.shouldScroll(
+                    activity.appPrefs.getBoolean(
+                        App.PREF_VOLUME_SCROLL, false
+                    ),
+                    readingAloud,
+                )
+            ) {
+                return false
+            }
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                DpadRepeat.shouldRun(
+                    event.repeatCount, event.eventTime, lastScrollRunMs,
+                    DpadRepeat.SCROLL_INTERVAL_MS,
+                )
+            ) {
+                lastScrollRunMs = event.eventTime
+                commitPending()
+                val dir = VolumeScroll.direction(
+                    code == KeyEvent.KEYCODE_VOLUME_UP
+                )
+                eval("scrollPage($dir, ${scrollAmountPercent()})")
+            }
+            return true
+        }
         if (code !in HANDLED_KEYS) return false
         // Consume the matching key-up so the WebView never sees half a press
         // (and Back does not also fire onBackPressed on release).
