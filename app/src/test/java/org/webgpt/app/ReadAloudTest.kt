@@ -136,6 +136,35 @@ class ReadAloudTest {
     }
 
     @Test
+    fun codeBlockIsReadLineByLineWithIndentation() {
+        val spoken = ReadAloud.codeForSpeech(
+            "def greet(name):\n    return `hi` + name\n\n# done"
+        )
+        assertEquals(
+            "Code block, 4 lines:\n" +
+                "Line 1: def greet(name):.\n" +
+                "Line 2, indent 4: return backtick hi backtick + name.\n" +
+                "Line 3: blank line.\n" +
+                "Line 4: # done.\n" +
+                "End of code.",
+            spoken,
+        )
+        assertEquals("", ReadAloud.codeForSpeech(null))
+        assertEquals("", ReadAloud.codeForSpeech("  \n\n"))
+        // A tab counts as four spaces of indent; one line is singular.
+        assertEquals(
+            "Code block, 1 line:\nLine 1, indent 4: x = 1.\nEnd of code.",
+            ReadAloud.codeForSpeech("\tx = 1\n"),
+        )
+        // The line-number prefix keeps a comment line from being
+        // stripped as a markdown heading by chunks().
+        assertTrue(
+            ReadAloud.chunks(spoken).joinToString(" ")
+                .contains("Line 4: # done.")
+        )
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)

@@ -166,6 +166,50 @@ internal object ReadAloud {
         return "Quote: " + lines.joinToString("\n") + "\nEnd of quote."
     }
 
+    /**
+     * A copied code block (raw lines, indentation kept — the shape
+     * Copy code block hands over) rewritten for the voice. Read as
+     * prose, code runs line into line with nothing saying where
+     * one statement ends or how deep it nests, so here it is
+     * framed ("Code block, N lines:" ... "End of code.") and each
+     * line is announced with its number and, when indented, its
+     * indent width; a blank line is spoken as one, so the shape
+     * of the block can be followed by ear. The "Line N:" prefix
+     * also keeps a line starting with "#", "-" or ">" from being
+     * read as markup by [clean]; backticks are named, since
+     * [clean] would otherwise drop them silently. The result
+     * still goes through [chunks] for length.
+     */
+    fun codeForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val lines = raw.trimEnd('\n', '\r').lines()
+        if (lines.all { it.isBlank() }) return ""
+        val spoken = lines.mapIndexed { index, line ->
+            val text = line.trim()
+            if (text.isEmpty()) {
+                "Line ${index + 1}: blank line."
+            } else {
+                val indent = line.takeWhile { it == ' ' || it == '\t' }
+                    .sumOf { if (it == '\t') 4 else 1 }
+                val prefix = if (indent > 0) {
+                    "Line ${index + 1}, indent $indent: "
+                } else {
+                    "Line ${index + 1}: "
+                }
+                val body = text.replace("`", " backtick ")
+                    .replace(WHITESPACE, " ").trim()
+                prefix + if (body.last() in ".!?") body else "$body."
+            }
+        }
+        val count = if (lines.size == 1) {
+            "1 line"
+        } else {
+            "${lines.size} lines"
+        }
+        return "Code block, $count:\n" + spoken.joinToString("\n") +
+            "\nEnd of code."
+    }
+
     /** Markdown stripped, paragraph breaks kept as blank lines. */
     fun clean(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
