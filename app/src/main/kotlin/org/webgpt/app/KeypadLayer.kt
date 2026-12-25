@@ -1631,6 +1631,56 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous list in the conversation. Lists are
+     * how replies lay out steps and options, but reaching a specific
+     * older one meant paging through the thread. Landing on the list
+     * itself makes Copy list take exactly that one (nested items
+     * included, indented); the toast names its first item. Nested
+     * lists are part of their parent list, not separate stops.
+     */
+    private fun jumpList(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpList(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_list_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_list_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_list_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_list_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_list_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_list_typing))
+                else -> toast(activity.getString(R.string.keypad_list_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1840,6 +1890,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_link),
             activity.getString(R.string.keypad_menu_next_image),
             activity.getString(R.string.keypad_menu_previous_image),
+            activity.getString(R.string.keypad_menu_next_list),
+            activity.getString(R.string.keypad_menu_previous_list),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1876,6 +1928,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_table),
+            activity.getString(R.string.keypad_menu_copy_list),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
@@ -1937,37 +1990,40 @@ internal class KeypadLayer(
                     26 -> jumpLink(-1)
                     27 -> jumpImage(1)
                     28 -> jumpImage(-1)
-                    29 -> targetView()?.reload()
-                    30 -> goForward()
-                    31 -> cycleTextSize()
-                    32 -> toggleKeepScreenOn()
-                    33 -> toggleBuzzOnReply()
-                    34 -> toggleBigHighlight()
-                    35 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    36 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    37 -> shareChatText()
-                    38 -> saveChatText()
-                    39 -> copyMessage()
-                    40 -> copyCodeBlock()
-                    41 -> copyTable()
-                    42 -> copyHighlightedLink()
-                    43 -> readMessage()
-                    44 -> regenerateReply()
-                    45 -> continueReply()
-                    46 -> replyVersion()
-                    47 -> rateReply()
-                    48 -> editMessage()
-                    49 -> clearTypedText()
-                    50 -> deleteLastWord()
-                    51 -> copyTypedText()
-                    52 -> cutTypedText()
-                    53 -> undoTyping()
-                    54 -> redoTyping()
-                    55 -> caretEdge()
-                    56 -> showFindDialog()
-                    57 -> imageActionsFromMenu()
-                    58 -> showSignInHelp()
-                    59 -> showHelp()
+                    29 -> jumpList(1)
+                    30 -> jumpList(-1)
+                    31 -> targetView()?.reload()
+                    32 -> goForward()
+                    33 -> cycleTextSize()
+                    34 -> toggleKeepScreenOn()
+                    35 -> toggleBuzzOnReply()
+                    36 -> toggleBigHighlight()
+                    37 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    38 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    39 -> shareChatText()
+                    40 -> saveChatText()
+                    41 -> copyMessage()
+                    42 -> copyCodeBlock()
+                    43 -> copyTable()
+                    44 -> copyList()
+                    45 -> copyHighlightedLink()
+                    46 -> readMessage()
+                    47 -> regenerateReply()
+                    48 -> continueReply()
+                    49 -> replyVersion()
+                    50 -> rateReply()
+                    51 -> editMessage()
+                    52 -> clearTypedText()
+                    53 -> deleteLastWord()
+                    54 -> copyTypedText()
+                    55 -> cutTypedText()
+                    56 -> undoTyping()
+                    57 -> redoTyping()
+                    58 -> caretEdge()
+                    59 -> showFindDialog()
+                    60 -> imageActionsFromMenu()
+                    61 -> showSignInHelp()
+                    62 -> showHelp()
                 }
             }
             .create()
@@ -2157,6 +2213,36 @@ internal class KeypadLayer(
                 toast(
                     activity.getString(
                         R.string.keypad_table_copied,
+                        text.count { it == '\n' } + 1,
+                        text.length,
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Copy a list to the clipboard as plain lines (bullets or
+     * numbers, nested items indented), so steps from a reply paste
+     * into notes or another chat keeping their shape. Copy message
+     * flattens a list into run-on prose. The helper picks the
+     * highlighted list/message's first list, else the list on
+     * screen, else the newest reply's last list — message lists
+     * only, never page navigation.
+     */
+    private fun copyList() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.listText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_list))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT list", text))
+                toast(
+                    activity.getString(
+                        R.string.keypad_list_copied,
                         text.count { it == '\n' } + 1,
                         text.length,
                     )
@@ -2770,7 +2856,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 48;
+              var VERSION = 49;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -4183,6 +4269,68 @@ internal class KeypadLayer(
                   }
                   return (idx + 1) + '/' + imgs.length + '\n' + title;
                 },
+                jumpList: function (dir) {
+                  // List-to-list reading: steps and options in a reply
+                  // are lists, but a specific older one meant paging
+                  // through the thread, and Copy list needs the cursor
+                  // on the right one. Only lists inside a message
+                  // count (drawer/navigation lists are chrome), a
+                  // nested list is part of its parent list rather
+                  // than its own stop, blank lists are skipped, and
+                  // the anchor rule matches jumpImage.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] ul, ' +
+                    '[data-message-author-role] ol');
+                  var lists = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    if (!(el.textContent || '').trim()) continue;
+                    var nested = false;
+                    for (var j = 0; j < lists.length; j++) {
+                      if (lists[j].contains &&
+                          lists[j].contains(el)) {
+                        nested = true; break;
+                      }
+                    }
+                    if (!nested) lists.push(el);
+                  }
+                  if (!lists.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < lists.length; n++) {
+                      if (lists[n].getBoundingClientRect().top >
+                          anchor + 8) { target = lists[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < lists.length; s2++) {
+                      var stop = lists[s2].getBoundingClientRect().top;
+                      if (lists[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = lists.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (lists[p].getBoundingClientRect().top <
+                          anchor - 8) { target = lists[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var firstItem = target.querySelector ?
+                    target.querySelector('li') : null;
+                  var title = ((firstItem || target).innerText ||
+                    (firstItem || target).textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                  if (title.length > 60) {
+                    title = title.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + lists.length + '\n' + title;
+                },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
                   ensureStyle();
@@ -4226,7 +4374,9 @@ internal class KeypadLayer(
                   if ((cur.getAttribute &&
                       cur.getAttribute('data-message-author-role')) ||
                       (cur.tagName || '').toLowerCase() === 'pre' ||
-                      (cur.tagName || '').toLowerCase() === 'table') {
+                      (cur.tagName || '').toLowerCase() === 'table' ||
+                      (cur.tagName || '').toLowerCase() === 'ul' ||
+                      (cur.tagName || '').toLowerCase() === 'ol') {
                     // Center on a whole message (highlighted by a
                     // Next/Previous message jump) steps into it —
                     // its first button/link — never a click on the
@@ -5897,6 +6047,152 @@ internal class KeypadLayer(
                   }
                   for (var m = tables.length - 1; m >= 0; m--) {
                     var anyText = tableText(tables[m]);
+                    if (anyText) return anyText;
+                  }
+                  return null;
+                },
+                listText: function () {
+                  function isList(node) {
+                    var t = (node && node.tagName || '').toLowerCase();
+                    return t === 'ul' || t === 'ol';
+                  }
+                  function ownText(node) {
+                    // An item's own words only: a nested list is
+                    // written as its own indented lines below, not
+                    // run into the parent item's line.
+                    if (!node) return '';
+                    if (node.nodeType === 3) return node.nodeValue || '';
+                    if (isList(node)) return '';
+                    var out = '';
+                    var kids = node.childNodes || [];
+                    for (var i = 0; i < kids.length; i++) {
+                      out += ownText(kids[i]);
+                    }
+                    return kids.length ? out : (node.textContent || '');
+                  }
+                  function lines(list, depth, out) {
+                    var ordered =
+                      (list.tagName || '').toLowerCase() === 'ol';
+                    var num = 1;
+                    if (ordered && list.getAttribute) {
+                      var start = parseInt(
+                        list.getAttribute('start'), 10);
+                      if (!isNaN(start)) num = start;
+                    }
+                    var kids = list.childNodes || [];
+                    for (var i = 0; i < kids.length; i++) {
+                      var item = kids[i];
+                      if ((item.tagName || '').toLowerCase() !== 'li') {
+                        continue;
+                      }
+                      var text = ownText(item)
+                        .replace(/\s+/g, ' ').trim();
+                      var box = item.querySelector ?
+                        item.querySelector(
+                          'input[type="checkbox"]') : null;
+                      if (box) {
+                        text = (box.checked ? '[x] ' : '[ ] ') + text;
+                      }
+                      var indent = '';
+                      for (var d = 0; d < depth; d++) indent += '  ';
+                      if (text) {
+                        out.push(indent +
+                          (ordered ? (num + '. ') : '- ') + text);
+                      }
+                      if (ordered) num++;
+                      var sub = item.childNodes || [];
+                      for (var j = 0; j < sub.length; j++) {
+                        if (isList(sub[j])) {
+                          lines(sub[j], depth + 1, out);
+                        } else if (sub[j].querySelectorAll) {
+                          var deep = sub[j].querySelectorAll('ul,ol');
+                          for (var q = 0; q < deep.length; q++) {
+                            if (deep[q].closest &&
+                                deep[q].closest('li') === item &&
+                                (!deep[q].parentElement ||
+                                 !isList(deep[q].parentElement))) {
+                              lines(deep[q], depth + 1, out);
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                  function listText(list) {
+                    if (!list) return null;
+                    var out = [];
+                    lines(list, 0, out);
+                    if (!out.length) return null;
+                    var text = out.join('\n');
+                    return text.length > 100000 ?
+                      text.slice(0, 100000) : text;
+                  }
+                  function messageLists(root) {
+                    var els = (root || document).querySelectorAll(
+                      '[data-message-author-role] ul, ' +
+                      '[data-message-author-role] ol');
+                    var top = [];
+                    for (var i = 0; i < els.length; i++) {
+                      var nested = false;
+                      for (var j = 0; j < top.length; j++) {
+                        if (top[j].contains &&
+                            top[j].contains(els[i])) {
+                          nested = true; break;
+                        }
+                      }
+                      if (!nested) top.push(els[i]);
+                    }
+                    return top;
+                  }
+                  // Highlighted list (or cursor inside one): the
+                  // outermost list around it. Highlighted message:
+                  // its first list.
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur, outermost = null;
+                    while (node && node !== document.body) {
+                      if (isList(node)) outermost = node;
+                      node = node.parentElement || node.parentNode;
+                    }
+                    if (outermost) {
+                      var own = listText(outermost);
+                      if (own) return own;
+                    }
+                    if (cur.querySelectorAll) {
+                      var inCur = cur.querySelectorAll('ul,ol');
+                      for (var i = 0; i < inCur.length; i++) {
+                        var inText = listText(inCur[i]);
+                        if (inText) return inText;
+                      }
+                    }
+                  }
+                  // Else the message list most on screen right now.
+                  var lists = messageLists(document);
+                  var best = null, bestScore = 0;
+                  for (var j = 0; j < lists.length; j++) {
+                    if (!visible(lists[j])) continue;
+                    var r = lists[j].getBoundingClientRect();
+                    var score = Math.min(r.bottom, window.innerHeight) -
+                      Math.max(r.top, 0);
+                    if (score > bestScore && listText(lists[j])) {
+                      bestScore = score; best = lists[j];
+                    }
+                  }
+                  if (best) return listText(best);
+                  // Else the newest reply's last list, then the
+                  // newest message list. Never a navigation list.
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var inTurn = messageLists(
+                      turns[turns.length - 1]);
+                    for (var k = inTurn.length - 1; k >= 0; k--) {
+                      var turnText = listText(inTurn[k]);
+                      if (turnText) return turnText;
+                    }
+                  }
+                  for (var m = lists.length - 1; m >= 0; m--) {
+                    var anyText = listText(lists[m]);
                     if (anyText) return anyText;
                   }
                   return null;
