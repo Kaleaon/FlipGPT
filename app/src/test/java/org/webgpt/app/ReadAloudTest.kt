@@ -183,4 +183,24 @@ class ReadAloudTest {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)
     }
+
+    @Test
+    fun utteranceIdsRoundTripAndForeignIdsAreRefused() {
+        assertEquals(3 to 7, ReadAloud.parseUtteranceId(ReadAloud.utteranceId(3, 7)))
+        assertEquals(0 to 0, ReadAloud.parseUtteranceId(ReadAloud.utteranceId(0, 0)))
+        assertEquals(null, ReadAloud.parseUtteranceId(null))
+        assertEquals(null, ReadAloud.parseUtteranceId(""))
+        assertEquals(null, ReadAloud.parseUtteranceId("flipgpt-read-1"))
+        assertEquals(null, ReadAloud.parseUtteranceId("other-read-1-2"))
+        assertEquals(null, ReadAloud.parseUtteranceId("flipgpt-read-x-2"))
+        assertEquals(null, ReadAloud.parseUtteranceId("flipgpt-read-1--2"))
+    }
+
+    @Test
+    fun resumeRestartsThePausedChunkClampedIntoRange() {
+        assertEquals(0, ReadAloud.resumeIndex(0, 3))
+        assertEquals(0, ReadAloud.resumeIndex(5, -2))
+        assertEquals(2, ReadAloud.resumeIndex(5, 2))
+        assertEquals(4, ReadAloud.resumeIndex(5, 99))
+    }
 }

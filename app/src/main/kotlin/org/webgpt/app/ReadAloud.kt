@@ -33,6 +33,35 @@ internal object ReadAloud {
     fun rateMultiplier(percent: Int): Float =
         sanitizeRatePercent(percent) / 100f
 
+    /**
+     * Utterance id for one queued chunk. The generation changes every
+     * time speech is (re)queued, so callbacks from utterances flushed
+     * by a pause or stop can be told apart from the live reading and
+     * ignored instead of clearing its place.
+     */
+    fun utteranceId(generation: Int, index: Int): String =
+        "flipgpt-read-$generation-$index"
+
+    /** Generation + chunk index from [utteranceId]; null if foreign. */
+    fun parseUtteranceId(id: String?): Pair<Int, Int>? {
+        val parts = id?.split("-") ?: return null
+        if (parts.size != 4 || parts[0] != "flipgpt" || parts[1] != "read") {
+            return null
+        }
+        val generation = parts[2].toIntOrNull() ?: return null
+        val index = parts[3].toIntOrNull() ?: return null
+        if (generation < 0 || index < 0) return null
+        return generation to index
+    }
+
+    /**
+     * Chunk a resumed reading restarts from: the chunk that was being
+     * spoken when it paused (the engine cannot resume mid-chunk, so
+     * that part is heard again from its start), clamped into range.
+     */
+    fun resumeIndex(chunkCount: Int, currentIndex: Int): Int =
+        if (chunkCount <= 0) 0 else currentIndex.coerceIn(0, chunkCount - 1)
+
     private val IMAGE = Regex("""!\[([^\]]*)\]\([^)]*\)""")
     private val LINK = Regex("""\[([^\]]+)\]\([^)]*\)""")
     private val HEADING = Regex("""^#{1,6}\s+""")

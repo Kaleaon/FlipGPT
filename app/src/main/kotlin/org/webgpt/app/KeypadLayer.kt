@@ -134,6 +134,18 @@ internal class KeypadLayer(
     private var pendingRead: String? = null
     private var lastUtteranceId: String? = null
 
+    // Pause/resume: the engine cannot pause mid-utterance, so a pause
+    // stops it and keeps the chunk list plus the chunk being spoken;
+    // resume requeues from that chunk. A reading paused before the
+    // engine was ready keeps its raw text instead. The generation
+    // tags every queued utterance (see ReadAloud.utteranceId) so
+    // callbacks flushed by a pause/stop cannot clear a live reading.
+    private var pausedReading = false
+    private var pausedText: String? = null
+    private var speechChunks: List<String> = emptyList()
+    private var speechIndex = 0
+    private var speechGeneration = 0
+
     /** @return true if the key was consumed. */
     fun handle(event: KeyEvent): Boolean {
         val code = event.keyCode
@@ -154,7 +166,7 @@ internal class KeypadLayer(
         if (code == KeyEvent.KEYCODE_VOLUME_UP ||
             code == KeyEvent.KEYCODE_VOLUME_DOWN
         ) {
-            val readingAloud = speaking || pendingRead != null
+            val readingAloud = speaking || pausedReading || pendingRead != null
             if (!VolumeScroll.shouldScroll(
                     activity.appPrefs.getBoolean(
                         App.PREF_VOLUME_SCROLL, false
@@ -2636,45 +2648,52 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(R.string.keypad_menu_share_link),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_reply
                 }
             ),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_section
                 }
             ),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_list
                 }
             ),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_table
                 }
             ),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_quote
                 }
             ),
             activity.getString(
-                if (speaking || pendingRead != null) {
+                if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
                     R.string.keypad_menu_read_code
+                }
+            ),
+            activity.getString(
+                if (pausedReading) {
+                    R.string.keypad_menu_resume_reading
+                } else {
+                    R.string.keypad_menu_pause_reading
                 }
             ),
             activity.getString(R.string.keypad_menu_regenerate),
@@ -2797,26 +2816,27 @@ internal class KeypadLayer(
             69 -> readTable()
             70 -> readQuote()
             71 -> readCodeBlock()
-            72 -> regenerateReply()
-            73 -> continueReply()
-            74 -> replyVersion()
-            75 -> rateReply()
-            76 -> editMessage()
-            77 -> clearTypedText()
-            78 -> deleteLastWord()
-            79 -> copyTypedText()
-            80 -> cutTypedText()
-            81 -> showKeptDraftChoices()
-            82 -> undoTyping()
-            83 -> redoTyping()
-            84 -> caretEdge()
-            85 -> showFindDialog()
-            86 -> imageActionsFromMenu()
-            87 -> showSignInHelp()
-            88 -> showMenuSearch()
-            89 -> showMenuRecent()
-            90 -> showMenuAlphabetical()
-            91 -> showHelp()
+            72 -> pauseOrResumeReading()
+            73 -> regenerateReply()
+            74 -> continueReply()
+            75 -> replyVersion()
+            76 -> rateReply()
+            77 -> editMessage()
+            78 -> clearTypedText()
+            79 -> deleteLastWord()
+            80 -> copyTypedText()
+            81 -> cutTypedText()
+            82 -> showKeptDraftChoices()
+            83 -> undoTyping()
+            84 -> redoTyping()
+            85 -> caretEdge()
+            86 -> showFindDialog()
+            87 -> imageActionsFromMenu()
+            88 -> showSignInHelp()
+            89 -> showMenuSearch()
+            90 -> showMenuRecent()
+            91 -> showMenuAlphabetical()
+            92 -> showHelp()
         }
     }
 
@@ -3572,7 +3592,7 @@ internal class KeypadLayer(
      * usable voice says so instead of failing silently.
      */
     private fun readMessage() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3598,7 +3618,7 @@ internal class KeypadLayer(
      * Read message aloud; Next/Previous heading picks the section.
      */
     private fun readSection() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3624,7 +3644,7 @@ internal class KeypadLayer(
      * already reading, this entry stops it, like the other reads.
      */
     private fun readList() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3650,7 +3670,7 @@ internal class KeypadLayer(
      * already reading, this entry stops it, like the other reads.
      */
     private fun readTable() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3678,7 +3698,7 @@ internal class KeypadLayer(
      * reads.
      */
     private fun readQuote() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3706,7 +3726,7 @@ internal class KeypadLayer(
      * it, like the other reads.
      */
     private fun readCodeBlock() {
-        if (speaking || pendingRead != null) {
+        if (speaking || pausedReading || pendingRead != null) {
             stopReading()
             toast(activity.getString(R.string.keypad_reading_stopped))
             return
@@ -3745,14 +3765,20 @@ internal class KeypadLayer(
             } else {
                 created.setOnUtteranceProgressListener(
                     object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) = Unit
+                        override fun onStart(utteranceId: String?) {
+                            val parsed = ReadAloud.parseUtteranceId(utteranceId)
+                                ?: return
+                            if (parsed.first == speechGeneration) {
+                                speechIndex = parsed.second
+                            }
+                        }
 
                         override fun onDone(utteranceId: String?) {
-                            if (utteranceId == lastUtteranceId) speaking = false
+                            finishUtterance(utteranceId)
                         }
 
                         override fun onError(utteranceId: String?) {
-                            if (utteranceId == lastUtteranceId) speaking = false
+                            finishUtterance(utteranceId)
                         }
 
                         override fun onError(utteranceId: String?, errorCode: Int) {
@@ -3771,6 +3797,22 @@ internal class KeypadLayer(
     private fun enqueueSpeech(engine: TextToSpeech, text: String) {
         val chunks = ReadAloud.chunks(text)
         if (chunks.isEmpty()) return
+        speechChunks = chunks
+        enqueueSpeechFrom(engine, 0, R.string.keypad_reading)
+    }
+
+    /**
+     * Queue [speechChunks] from [fromIndex] (0 for a fresh reading,
+     * the paused chunk for a resume) under a new generation, so any
+     * utterance still flushing from before is recognisably stale.
+     */
+    private fun enqueueSpeechFrom(
+        engine: TextToSpeech,
+        fromIndex: Int,
+        toastRes: Int,
+    ) {
+        if (speechChunks.isEmpty()) return
+        val start = ReadAloud.resumeIndex(speechChunks.size, fromIndex)
         engine.setSpeechRate(
             ReadAloud.rateMultiplier(
                 activity.appPrefs.getInt(
@@ -3779,30 +3821,107 @@ internal class KeypadLayer(
                 )
             )
         )
+        speechGeneration++
+        val generation = speechGeneration
+        pausedReading = false
+        pausedText = null
+        speechIndex = start
         speaking = true
         var queued = true
-        chunks.forEachIndexed { index, chunk ->
-            val id = "flipgpt-read-$index"
+        for (index in start until speechChunks.size) {
+            val id = ReadAloud.utteranceId(generation, index)
             lastUtteranceId = id
-            val mode = if (index == 0) {
+            val mode = if (index == start) {
                 TextToSpeech.QUEUE_FLUSH
             } else {
                 TextToSpeech.QUEUE_ADD
             }
-            if (engine.speak(chunk, mode, null, id) == TextToSpeech.ERROR) {
+            if (engine.speak(speechChunks[index], mode, null, id) ==
+                TextToSpeech.ERROR
+            ) {
                 queued = false
             }
         }
         if (queued) {
-            toast(activity.getString(R.string.keypad_reading))
+            toast(activity.getString(toastRes))
         } else {
             speaking = false
+            speechChunks = emptyList()
+            speechIndex = 0
             toast(activity.getString(R.string.keypad_read_unavailable))
         }
     }
 
+    /** Last chunk of the live reading finished (or failed): done. */
+    private fun finishUtterance(utteranceId: String?) {
+        val parsed = ReadAloud.parseUtteranceId(utteranceId) ?: return
+        if (parsed.first != speechGeneration) return
+        if (utteranceId != lastUtteranceId) return
+        speaking = false
+        speechChunks = emptyList()
+        speechIndex = 0
+    }
+
+    /**
+     * Pause the reading where it is, or resume a paused one. A long
+     * answer read aloud is exactly when someone walks in; stopping
+     * used to lose the place and the only way back was hearing the
+     * whole reply again. The engine has no mid-utterance pause, so
+     * resume restarts the chunk that was being spoken. Stop reading
+     * (any Read entry while speaking or paused) still ends it.
+     */
+    private fun pauseOrResumeReading() {
+        if (pausedReading) {
+            val text = pausedText
+            if (text != null) {
+                pausedReading = false
+                pausedText = null
+                speakReply(text)
+                return
+            }
+            val engine = tts
+            if (engine == null || !ttsReady || speechChunks.isEmpty()) {
+                pausedReading = false
+                speechChunks = emptyList()
+                speechIndex = 0
+                toast(activity.getString(R.string.keypad_no_reading_pause))
+                return
+            }
+            enqueueSpeechFrom(
+                engine, speechIndex, R.string.keypad_reading_resumed
+            )
+            return
+        }
+        val pending = pendingRead
+        if (pending != null) {
+            // Asked for before the engine was ready: hold the text
+            // itself; resume hands it back to speakReply.
+            pendingRead = null
+            pausedText = pending
+            pausedReading = true
+            toast(activity.getString(R.string.keypad_reading_paused))
+            return
+        }
+        if (!speaking || speechChunks.isEmpty()) {
+            toast(activity.getString(R.string.keypad_no_reading_pause))
+            return
+        }
+        // Invalidate the flushed utterances' callbacks first, so an
+        // onDone/onError for the chunk just cut cannot clear the
+        // place being kept.
+        speechGeneration++
+        speaking = false
+        pausedReading = true
+        tts?.stop()
+        toast(activity.getString(R.string.keypad_reading_paused))
+    }
+
     private fun speechUnavailable() {
         pendingRead = null
+        pausedReading = false
+        pausedText = null
+        speechChunks = emptyList()
+        speechIndex = 0
         speaking = false
         ttsReady = false
         tts?.shutdown()
@@ -3810,9 +3929,14 @@ internal class KeypadLayer(
         toast(activity.getString(R.string.keypad_read_unavailable))
     }
 
-    /** Cut any reading (or queued reading) off; silent when idle. */
+    /** Cut any reading (or queued/paused reading) off; silent when idle. */
     private fun stopReading() {
         pendingRead = null
+        pausedReading = false
+        pausedText = null
+        speechChunks = emptyList()
+        speechIndex = 0
+        speechGeneration++
         if (speaking) {
             speaking = false
             tts?.stop()
@@ -4355,7 +4479,7 @@ internal class KeypadLayer(
      * the menu.
      */
     private fun readFinishedReply() {
-        if (speaking || pendingRead != null) return
+        if (speaking || pausedReading || pendingRead != null) return
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
             helperJs() + "\nwindow.__flipgpt.messageText(true);"
@@ -4363,7 +4487,7 @@ internal class KeypadLayer(
             if (!replyWatchRunning || !autoReadReplyEnabled()) {
                 return@evaluateJavascript
             }
-            if (speaking || pendingRead != null) return@evaluateJavascript
+            if (speaking || pausedReading || pendingRead != null) return@evaluateJavascript
             val text = parsePickedMessage(value)?.second
             if (!text.isNullOrEmpty() &&
                 ReadAloud.chunks(text).isNotEmpty()
@@ -4415,13 +4539,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 88
+        const val MENU_SEARCH_INDEX = 89
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 89
+        const val MENU_RECENT_INDEX = 90
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 90
+        const val MENU_AZ_INDEX = 91
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4448,7 +4572,7 @@ internal class KeypadLayer(
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
-            "read_list", "read_table", "read_quote", "read_code",
+            "read_list", "read_table", "read_quote", "read_code", "pause_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
