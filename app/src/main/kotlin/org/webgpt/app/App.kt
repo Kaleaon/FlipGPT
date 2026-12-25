@@ -57,5 +57,6 @@ class App : Application() {
         const val PREF_BIG_HIGHLIGHT = "big_highlight"
         const val PREF_READING_SPEED = "reading_speed"
         const val PREF_RECENT_ACTIONS = "recent_menu_actions"
+        const val PREF_KEPT_DRAFT = "kept_draft"
     }
 }

@@ -1010,6 +1010,174 @@ internal class KeypadLayer(
     }
 
     /**
+     * Kept draft from the menu: Copy/Cut typed text put a draft on
+     * the clipboard, but the next thing copied anywhere replaces it
+     * and a reboot clears it — a long keypad draft parked that way
+     * is one stray copy from gone. Keep stores it in FlipGPT's own
+     * preferences instead, only on this explicit choice (never
+     * automatically, never a password box: the same draftText read
+     * Copy uses refuses those), Restore puts it back into the
+     * message box here or in another chat across relaunches, and
+     * Discard deletes it. Replacing a different kept draft and
+     * discarding both ask first, starting on Cancel.
+     */
+    private fun showKeptDraftChoices() {
+        val kept = activity.appPrefs.getString(App.PREF_KEPT_DRAFT, null)
+        val choices = KeptDraft.choices(kept)
+        val items = choices.map { choice ->
+            when (choice) {
+                KeptDraft.Choice.KEEP ->
+                    activity.getString(R.string.keypad_kept_keep)
+                KeptDraft.Choice.RESTORE -> activity.getString(
+                    R.string.keypad_kept_restore, kept?.length ?: 0
+                )
+                KeptDraft.Choice.DISCARD -> activity.getString(
+                    R.string.keypad_kept_discard, kept?.length ?: 0
+                )
+            }
+        }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_kept_title)
+            .setItems(items) { _, which ->
+                when (choices[which]) {
+                    KeptDraft.Choice.KEEP -> keepCurrentDraft()
+                    KeptDraft.Choice.RESTORE -> {
+                        val text = activity.appPrefs
+                            .getString(App.PREF_KEPT_DRAFT, null)
+                        if (text.isNullOrBlank()) {
+                            toast(
+                                activity.getString(
+                                    R.string.keypad_kept_none
+                                )
+                            )
+                        } else {
+                            insertPastedText(
+                                text, R.string.keypad_kept_restored
+                            )
+                        }
+                    }
+                    KeptDraft.Choice.DISCARD -> confirmDiscardKeptDraft()
+                }
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        // Same list manners as the main menu: Up/Down wrap at the
+        // ends instead of dead-ending on a short list.
+        applyMenuCursor(dialog, items, 0)
+    }
+
+    private fun keepCurrentDraft() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    val kept = activity.appPrefs
+                        .getString(App.PREF_KEPT_DRAFT, null)
+                    when (KeptDraft.keepAction(text, kept)) {
+                        KeptDraft.KeepAction.KEEP -> storeKeptDraft(text)
+                        KeptDraft.KeepAction.SAME -> toast(
+                            activity.getString(
+                                R.string.keypad_kept_same, text.length
+                            )
+                        )
+                        KeptDraft.KeepAction.CONFIRM_OVERWRITE -> {
+                            val dialog = MaterialAlertDialogBuilder(activity)
+                                .setTitle(R.string.keypad_kept_replace_title)
+                                .setMessage(
+                                    activity.getString(
+                                        R.string.keypad_kept_replace_body,
+                                        kept?.length ?: 0,
+                                        text.length,
+                                    )
+                                )
+                                .setPositiveButton(
+                                    R.string.keypad_kept_replace
+                                ) { _, _ -> storeKeptDraft(text) }
+                                .setNegativeButton(
+                                    android.R.string.cancel, null
+                                )
+                                .create()
+                            dialog.rightSoftkeyIsBack()
+                            dialog.show()
+                            // Cancel starts focused: Center by reflex
+                            // keeps the old kept draft.
+                            dialog.focusNegativeButton()
+                        }
+                        KeptDraft.KeepAction.TOO_LARGE -> toast(
+                            activity.getString(
+                                R.string.keypad_kept_long
+                            )
+                        )
+                        KeptDraft.KeepAction.EMPTY -> toast(
+                            activity.getString(R.string.keypad_kept_empty)
+                        )
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_kept_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_kept_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_kept_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_kept_empty)
+                )
+            }
+        }
+    }
+
+    private fun storeKeptDraft(text: String) {
+        activity.appPrefs.edit()
+            .putString(App.PREF_KEPT_DRAFT, text)
+            .apply()
+        toast(activity.getString(R.string.keypad_kept_saved, text.length))
+    }
+
+    private fun confirmDiscardKeptDraft() {
+        val kept = activity.appPrefs.getString(App.PREF_KEPT_DRAFT, null)
+        if (kept.isNullOrBlank()) {
+            toast(activity.getString(R.string.keypad_kept_none))
+            return
+        }
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_kept_discard_title)
+            .setMessage(
+                activity.getString(
+                    R.string.keypad_kept_discard_body, kept.length
+                )
+            )
+            .setPositiveButton(R.string.keypad_kept_discard_confirm) { _, _ ->
+                activity.appPrefs.edit()
+                    .remove(App.PREF_KEPT_DRAFT)
+                    .apply()
+                toast(
+                    activity.getString(R.string.keypad_kept_discarded)
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        // Cancel starts focused: Center by reflex keeps the draft.
+        dialog.focusNegativeButton()
+    }
+
+    /**
      * Undo typing from the menu: a keypad has no Ctrl+Z, so one
      * wrong Clear, Delete last word or paste had no way back. Asks
      * the page editor itself to undo its last edit in the field
@@ -2003,7 +2171,7 @@ internal class KeypadLayer(
                         )
                     )
                     .setPositiveButton(R.string.keypad_paste_confirm) { _, _ ->
-                        if (text != null) insertPastedText(text)
+                        if (text != null) insertPastedText(text, R.string.keypad_pasted)
                     }
                     .setNegativeButton(android.R.string.cancel, null)
                     .create()
@@ -2013,7 +2181,9 @@ internal class KeypadLayer(
                 // nothing; pasting takes a deliberate move.
                 dialog.focusNegativeButton()
             }
-            PasteText.Action.PASTE -> if (text != null) insertPastedText(text)
+            PasteText.Action.PASTE -> if (text != null) {
+                insertPastedText(text, R.string.keypad_pasted)
+            }
         }
     }
 
@@ -2023,22 +2193,22 @@ internal class KeypadLayer(
      * popup, or a modal's field — the helper traps typing there, so
      * paste can never land in the composer behind a modal).
      */
-    private fun insertPastedText(text: String) {
+    private fun insertPastedText(text: String, doneMessageRes: Int) {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
-                finishPaste(webView, text)
+                finishPaste(webView, text, doneMessageRes)
             } else {
                 webView.evaluateJavascript(
                     helperJs() + "\nwindow.__flipgpt.focusComposer();"
                 ) { focused ->
                     if (focused == "true") {
-                        finishPaste(webView, text)
+                        finishPaste(webView, text, doneMessageRes)
                     } else {
                         webView.evaluateJavascript(
                             helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                         ) { first ->
-                            if (first == "true") finishPaste(webView, text)
+                            if (first == "true") finishPaste(webView, text, doneMessageRes)
                             else toast(
                                 activity.getString(R.string.keypad_no_text_field)
                             )
@@ -2049,14 +2219,14 @@ internal class KeypadLayer(
         }
     }
 
-    private fun finishPaste(webView: WebView, text: String) {
+    private fun finishPaste(webView: WebView, text: String, doneMessageRes: Int) {
         webView.evaluateJavascript(
             helperJs() + "\nwindow.__flipgpt.insertText(" +
                 JSONObject.quote(text) + ");"
         ) { value ->
             if (value == "true") {
                 showKeyboard()
-                toast(activity.getString(R.string.keypad_pasted, text.length))
+                toast(activity.getString(doneMessageRes, text.length))
             } else {
                 toast(activity.getString(R.string.keypad_no_text_field))
             }
@@ -2361,6 +2531,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_cut_draft),
+            activity.getString(R.string.keypad_menu_kept_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
             activity.getString(R.string.keypad_menu_caret_edge),
@@ -2467,15 +2638,16 @@ internal class KeypadLayer(
             68 -> deleteLastWord()
             69 -> copyTypedText()
             70 -> cutTypedText()
-            71 -> undoTyping()
-            72 -> redoTyping()
-            73 -> caretEdge()
-            74 -> showFindDialog()
-            75 -> imageActionsFromMenu()
-            76 -> showSignInHelp()
-            77 -> showMenuRecent()
-            78 -> showMenuAlphabetical()
-            79 -> showHelp()
+            71 -> showKeptDraftChoices()
+            72 -> undoTyping()
+            73 -> redoTyping()
+            74 -> caretEdge()
+            75 -> showFindDialog()
+            76 -> imageActionsFromMenu()
+            77 -> showSignInHelp()
+            78 -> showMenuRecent()
+            79 -> showMenuAlphabetical()
+            80 -> showHelp()
         }
     }
 
@@ -3586,10 +3758,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 77
+        const val MENU_RECENT_INDEX = 78
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 78
+        const val MENU_AZ_INDEX = 79
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3619,7 +3791,7 @@ internal class KeypadLayer(
             "read_list", "read_table", "read_quote", "read_code",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
-            "cut_draft", "undo", "redo", "caret_edge", "find", "image",
+            "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
             "signin", "recent", "az", "help",
         )
         const val REPLY_POLL_MS = 2_500L
