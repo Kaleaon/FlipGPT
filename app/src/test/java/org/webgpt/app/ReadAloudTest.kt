@@ -179,6 +179,19 @@ class ReadAloudTest {
     }
 
     @Test
+    fun readingPitchCyclesAndSanitizes() {
+        assertEquals(115, ReadAloud.nextPitchPercent(100))
+        assertEquals(75, ReadAloud.nextPitchPercent(130))
+        assertEquals(90, ReadAloud.nextPitchPercent(75))
+        assertEquals(100, ReadAloud.sanitizePitchPercent(42))
+        assertEquals(115, ReadAloud.nextPitchPercent(42))
+        assertEquals(1.0f, ReadAloud.pitchMultiplier(100), 0.001f)
+        assertEquals(0.75f, ReadAloud.pitchMultiplier(75), 0.001f)
+        assertEquals(1.3f, ReadAloud.pitchMultiplier(130), 0.001f)
+        assertEquals(1.0f, ReadAloud.pitchMultiplier(999), 0.001f)
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)

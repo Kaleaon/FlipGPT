@@ -2774,6 +2774,15 @@ internal class KeypadLayer(
                 ),
             ),
             activity.getString(
+                R.string.keypad_menu_reading_pitch,
+                ReadAloud.sanitizePitchPercent(
+                    activity.appPrefs.getInt(
+                        App.PREF_READING_PITCH,
+                        ReadAloud.DEFAULT_PITCH_PERCENT,
+                    )
+                ),
+            ),
+            activity.getString(
                 if (activity.keepScreenOnEnabled()) {
                     R.string.keypad_menu_keep_screen_on
                 } else {
@@ -2967,57 +2976,58 @@ internal class KeypadLayer(
             43 -> cyclePageZoom()
             44 -> cycleScrollAmount()
             45 -> cycleReadingSpeed()
-            46 -> toggleKeepScreenOn()
-            47 -> toggleBuzzOnReply()
-            48 -> toggleAutoReadReply()
-            49 -> toggleBigHighlight()
-            50 -> cycleHighlightColor()
-            51 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            52 -> sharePage()
-            53 -> copyPageAddress()
-            54 -> openCopiedAddress()
-            55 -> showBookmarkedChats()
-            56 -> shareChatText()
-            57 -> saveChatText()
-            58 -> printChat()
-            59 -> openLastSavedFile()
-            60 -> shareLastSavedFile()
-            61 -> copyMessage()
-            62 -> copyCodeBlock()
-            63 -> copyTable()
-            64 -> copyList()
-            65 -> copyQuote()
-            66 -> copySection()
-            67 -> copyHighlightedLink()
-            68 -> shareHighlightedLink()
-            69 -> readMessage()
-            70 -> readSection()
-            71 -> readList()
-            72 -> readTable()
-            73 -> readQuote()
-            74 -> readCodeBlock()
-            75 -> pauseOrResumeReading()
-            76 -> skipReading()
-            77 -> regenerateReply()
-            78 -> continueReply()
-            79 -> replyVersion()
-            80 -> rateReply()
-            81 -> editMessage()
-            82 -> clearTypedText()
-            83 -> deleteLastWord()
-            84 -> copyTypedText()
-            85 -> cutTypedText()
-            86 -> showKeptDraftChoices()
-            87 -> undoTyping()
-            88 -> redoTyping()
-            89 -> caretEdge()
-            90 -> showFindDialog()
-            91 -> imageActionsFromMenu()
-            92 -> showSignInHelp()
-            93 -> showMenuSearch()
-            94 -> showMenuRecent()
-            95 -> showMenuAlphabetical()
-            96 -> showHelp()
+            46 -> cycleReadingPitch()
+            47 -> toggleKeepScreenOn()
+            48 -> toggleBuzzOnReply()
+            49 -> toggleAutoReadReply()
+            50 -> toggleBigHighlight()
+            51 -> cycleHighlightColor()
+            52 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            53 -> sharePage()
+            54 -> copyPageAddress()
+            55 -> openCopiedAddress()
+            56 -> showBookmarkedChats()
+            57 -> shareChatText()
+            58 -> saveChatText()
+            59 -> printChat()
+            60 -> openLastSavedFile()
+            61 -> shareLastSavedFile()
+            62 -> copyMessage()
+            63 -> copyCodeBlock()
+            64 -> copyTable()
+            65 -> copyList()
+            66 -> copyQuote()
+            67 -> copySection()
+            68 -> copyHighlightedLink()
+            69 -> shareHighlightedLink()
+            70 -> readMessage()
+            71 -> readSection()
+            72 -> readList()
+            73 -> readTable()
+            74 -> readQuote()
+            75 -> readCodeBlock()
+            76 -> pauseOrResumeReading()
+            77 -> skipReading()
+            78 -> regenerateReply()
+            79 -> continueReply()
+            80 -> replyVersion()
+            81 -> rateReply()
+            82 -> editMessage()
+            83 -> clearTypedText()
+            84 -> deleteLastWord()
+            85 -> copyTypedText()
+            86 -> cutTypedText()
+            87 -> showKeptDraftChoices()
+            88 -> undoTyping()
+            89 -> redoTyping()
+            90 -> caretEdge()
+            91 -> showFindDialog()
+            92 -> imageActionsFromMenu()
+            93 -> showSignInHelp()
+            94 -> showMenuSearch()
+            95 -> showMenuRecent()
+            96 -> showMenuAlphabetical()
+            97 -> showHelp()
         }
     }
 
@@ -4004,6 +4014,14 @@ internal class KeypadLayer(
                 )
             )
         )
+        engine.setPitch(
+            ReadAloud.pitchMultiplier(
+                activity.appPrefs.getInt(
+                    App.PREF_READING_PITCH,
+                    ReadAloud.DEFAULT_PITCH_PERCENT,
+                )
+            )
+        )
         speechGeneration++
         val generation = speechGeneration
         pausedReading = false
@@ -4589,6 +4607,24 @@ internal class KeypadLayer(
     }
 
     /**
+     * Reading pitch: the phone voice at its default pitch can be
+     * hard to follow on a small speaker, and there is no slider to
+     * drag on a keypad. Cycles 75-130 percent, persisted; applied
+     * when speech is queued, so a change made mid-read takes
+     * effect from the next read.
+     */
+    private fun cycleReadingPitch() {
+        val next = ReadAloud.nextPitchPercent(
+            activity.appPrefs.getInt(
+                App.PREF_READING_PITCH,
+                ReadAloud.DEFAULT_PITCH_PERCENT,
+            )
+        )
+        activity.appPrefs.edit().putInt(App.PREF_READING_PITCH, next).apply()
+        toast(activity.getString(R.string.keypad_reading_pitch_set, next))
+    }
+
+    /**
      * Keep screen on: reading a long answer (or listening to it) on
      * a keypad phone means no touch to stop the sleep timer dimming
      * the screen mid-reply. Persisted, applied to the window at
@@ -4848,13 +4884,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 93
+        const val MENU_SEARCH_INDEX = 94
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 94
+        const val MENU_RECENT_INDEX = 95
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 95
+        const val MENU_AZ_INDEX = 96
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4877,7 +4913,7 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
-            "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed",
+            "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed", "reading_pitch",
             "keep_screen", "buzz", "auto_read", "highlight_size",
             "highlight_color", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",

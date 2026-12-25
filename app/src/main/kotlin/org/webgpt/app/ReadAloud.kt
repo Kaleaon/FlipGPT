@@ -38,6 +38,24 @@ internal object ReadAloud {
     fun rateMultiplier(percent: Int): Float =
         sanitizeRatePercent(percent) / 100f
 
+    /** Reading pitches the menu cycles through, as percent of normal. */
+    val PITCH_PERCENTS = listOf(75, 90, 100, 115, 130)
+    const val DEFAULT_PITCH_PERCENT = 100
+
+    /** A stored pitch that is not a menu step falls back to normal. */
+    fun sanitizePitchPercent(percent: Int): Int =
+        if (percent in PITCH_PERCENTS) percent else DEFAULT_PITCH_PERCENT
+
+    /** Next menu pitch up, wrapping from highest back to lowest. */
+    fun nextPitchPercent(percent: Int): Int {
+        val index = PITCH_PERCENTS.indexOf(sanitizePitchPercent(percent))
+        return PITCH_PERCENTS[(index + 1) % PITCH_PERCENTS.size]
+    }
+
+    /** Engine multiplier for a stored pitch (100 percent = 1.0). */
+    fun pitchMultiplier(percent: Int): Float =
+        sanitizePitchPercent(percent) / 100f
+
     /**
      * Utterance id for one queued chunk. The generation changes every
      * time speech is (re)queued, so callbacks from utterances flushed
