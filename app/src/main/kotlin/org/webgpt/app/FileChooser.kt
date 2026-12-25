@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
-import android.webkit.FileChooserParams
+import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
