@@ -928,6 +928,38 @@ internal class KeypadLayer(
     }
 
     /**
+     * Redo typing from the menu: Undo typing with no way forward
+     * meant overshooting it (or undoing a clear that was meant)
+     * lost the edit for good; a keypad has no Ctrl+Shift+Z either.
+     * Same target rules and answer protocol as undoTyping.
+     */
+    private fun redoTyping() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.redoTyping();"
+        ) { value ->
+            val count = value?.trim()?.toIntOrNull() ?: -1
+            when {
+                count > 0 -> {
+                    showKeyboard()
+                    toast(
+                        activity.getString(
+                            R.string.keypad_redo_done, count - 1
+                        )
+                    )
+                }
+                count == -2 -> toast(
+                    activity.getString(R.string.keypad_redo_menu_open)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_redo_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -1480,6 +1512,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_undo),
+            activity.getString(R.string.keypad_menu_redo),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -1535,10 +1568,11 @@ internal class KeypadLayer(
                     40 -> deleteLastWord()
                     41 -> copyTypedText()
                     42 -> undoTyping()
-                    43 -> showFindDialog()
-                    44 -> imageActionsFromMenu()
-                    45 -> showSignInHelp()
-                    46 -> showHelp()
+                    43 -> redoTyping()
+                    44 -> showFindDialog()
+                    45 -> imageActionsFromMenu()
+                    46 -> showSignInHelp()
+                    47 -> showHelp()
                 }
             }
             .create()
@@ -2341,7 +2375,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 41;
+              var VERSION = 42;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -2886,14 +2920,15 @@ internal class KeypadLayer(
                 }
                 return removed > 0 ? removed : 0;
               }
-              // Undo typing: no Ctrl+Z on a keypad, so ask the
-              // editor to take back its last edit. Same target
-              // rules as clearDraft. Answers characters left + 1
-              // when the editor undid something (an emptied box is
-              // still a real undo), 0 when it had nothing, -2
-              // behind an open page menu/modal. The text itself is
-              // compared, not just the length: undoing a paste of
-              // the same length as what it replaced still counts.
+              // Undo/redo typing: no Ctrl+Z (or Ctrl+Shift+Z) on
+              // a keypad, so ask the editor to walk its own edit
+              // history. Same target rules as clearDraft. Answers
+              // characters left + 1 when the editor changed
+              // something (an emptied box is still a real undo),
+              // 0 when it had nothing, -2 behind an open page
+              // menu/modal. The text itself is compared, not just
+              // the length: undoing a paste of the same length as
+              // what it replaced still counts.
               function draftRawText(el) {
                 var tag = (el.tagName || '').toLowerCase();
                 if (tag === 'input' || tag === 'textarea') {
@@ -2905,7 +2940,7 @@ internal class KeypadLayer(
                 }
                 return text;
               }
-              function undoTyping() {
+              function editHistory(command) {
                 var el = draftTarget();
                 if (el === 'menu') return -2;
                 if (!el) return -1;
@@ -2933,13 +2968,15 @@ internal class KeypadLayer(
                 var done = false;
                 try {
                   done = !!(document.execCommand &&
-                    document.execCommand('undo', false, null));
+                    document.execCommand(command, false, null));
                 } catch (e) { done = false; }
                 var after = draftRawText(el);
                 if (!done && after === before) return 0;
                 if (after === before) return 0;
                 return draftTextLength(el) + 1;
               }
+              function undoTyping() { return editHistory('undo'); }
+              function redoTyping() { return editHistory('redo'); }
               // The topmost open page menu/popover/modal, if any. These
               // are what Back must close before it pauses typing,
               // navigates, or exits; a non-modal dialog (a banner) is
@@ -3240,6 +3277,7 @@ internal class KeypadLayer(
                 clearDraft: clearDraft,
                 deleteLastWord: deleteLastWord,
                 undoTyping: undoTyping,
+                redoTyping: redoTyping,
                 replaceLast: function (s) {
                   deleteBackward();
                   return insertText(s);
