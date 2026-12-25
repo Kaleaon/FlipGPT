@@ -2402,6 +2402,81 @@ internal class KeypadLayer(
     }
 
     /**
+     * Find a menu action by typing part of its name. The menu is
+     * past ninety entries; Recent covers the handful used daily and
+     * A-Z covers browsing, but an action used rarely ("copy table",
+     * "read code") still means scrolling most of a list. Here a
+     * word or two narrows it to the matches (see
+     * MenuCursor.searchActions), choosing one runs it exactly as
+     * from the main menu. The box is wired like Find in page —
+     * Center shows the matches, multi-tap types when it is on —
+     * and a search with no matches reopens with the words still in
+     * the box, so a mistyped letter is one Delete from fixed
+     * instead of starting over.
+     */
+    private fun showMenuSearch(prefill: String = "") {
+        val input = EditText(activity).apply {
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            hint = activity.getString(R.string.keypad_menu_search_hint)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            setText(prefill)
+            setSelection(text.length)
+        }
+        var submitted = false
+        lateinit var dialog: androidx.appcompat.app.AlertDialog
+        fun submit() {
+            if (submitted) return
+            submitted = true
+            val query = input.text?.toString().orEmpty()
+            dialog.dismiss()
+            showMenuSearchResults(query)
+        }
+        dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_menu_search_title)
+            .setView(input)
+            .setPositiveButton(R.string.keypad_menu_search_show) { _, _ ->
+                submit()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        input.requestFocus()
+        wireDialogTextBox(input, dialog) { submit() }
+    }
+
+    private fun showMenuSearchResults(query: String) {
+        val items = menuItems()
+        val order = MenuCursor.searchActions(
+            items.toList(), query, MENU_SEARCH_INDEX,
+        )
+        if (order.isEmpty()) {
+            toast(
+                activity.getString(
+                    if (query.isBlank()) {
+                        R.string.keypad_menu_search_empty
+                    } else {
+                        R.string.keypad_menu_search_none
+                    },
+                    query.trim(),
+                )
+            )
+            showMenuSearch(query)
+            return
+        }
+        val labels = order.map { items[it] }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_menu_search_results_title)
+            .setItems(labels) { _, which -> runMenuAction(order[which]) }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(dialog, labels, 0)
+    }
+
+    /**
      * The persisted recent-actions list, newest first, as menu
      * positions. Stored by stable action key (MENU_ACTION_KEYS), so
      * inserting a menu entry in a later build cannot remap the list
@@ -2413,7 +2488,7 @@ internal class KeypadLayer(
         val indices = MenuCursor.parseRecentStored(
             stored,
             MENU_ACTION_KEYS.toList(),
-            setOf(MENU_RECENT_INDEX, MENU_AZ_INDEX),
+            setOf(MENU_SEARCH_INDEX, MENU_RECENT_INDEX, MENU_AZ_INDEX),
         )
         if (MenuCursor.isLegacyRecent(stored)) {
             activity.appPrefs.edit()
@@ -2611,6 +2686,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
+            activity.getString(R.string.keypad_menu_search),
             activity.getString(R.string.keypad_menu_recent),
             activity.getString(R.string.keypad_menu_az),
             activity.getString(R.string.keypad_menu_help),
@@ -2624,7 +2700,9 @@ internal class KeypadLayer(
         // recent list itself. Every real action is remembered as
         // the menu position and moved to the front of Recent
         // actions, persisted so it survives a relaunch.
-        if (which != MENU_RECENT_INDEX && which != MENU_AZ_INDEX) {
+        if (which != MENU_SEARCH_INDEX &&
+            which != MENU_RECENT_INDEX && which != MENU_AZ_INDEX
+        ) {
             lastMenuIndex = which
             val chosenKey = MENU_ACTION_KEYS.getOrNull(which)
             if (chosenKey != null) {
@@ -2727,9 +2805,10 @@ internal class KeypadLayer(
             84 -> showFindDialog()
             85 -> imageActionsFromMenu()
             86 -> showSignInHelp()
-            87 -> showMenuRecent()
-            88 -> showMenuAlphabetical()
-            89 -> showHelp()
+            87 -> showMenuSearch()
+            88 -> showMenuRecent()
+            89 -> showMenuAlphabetical()
+            90 -> showHelp()
         }
     }
 
@@ -4263,11 +4342,14 @@ internal class KeypadLayer(
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
 
+        /** Position of "Find a menu action" in the main menu. */
+        const val MENU_SEARCH_INDEX = 87
+
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 87
+        const val MENU_RECENT_INDEX = 88
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 88
+        const val MENU_AZ_INDEX = 89
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4298,7 +4380,7 @@ internal class KeypadLayer(
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
-            "signin", "recent", "az", "help",
+            "signin", "find_action", "recent", "az", "help",
         )
         const val REPLY_POLL_MS = 2_500L
 

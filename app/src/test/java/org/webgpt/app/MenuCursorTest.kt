@@ -222,4 +222,47 @@ class MenuCursorTest {
         val order = MenuCursor.alphabeticalOrder(labels, -1)
         assertEquals(1, MenuCursor.positionFor(order, labels, 2))
     }
+
+    @Test
+    fun searchActionsNeedsEveryWordAndIgnoresCaseAndPunctuation() {
+        val labels = listOf(
+            "Copy table", "Copy list", "Read table aloud",
+            "All menu actions A-Z", "Find a menu action",
+        )
+        assertEquals(listOf(0), MenuCursor.searchActions(labels, "copy table", 4))
+        assertEquals(listOf(0, 2), MenuCursor.searchActions(labels, "TABLE", 4))
+        assertEquals(listOf(3), MenuCursor.searchActions(labels, "a-z", 4))
+        // The search entry itself never matches, even by its own name.
+        assertEquals(
+            emptyList<Int>(),
+            MenuCursor.searchActions(labels, "find a menu action", 4),
+        )
+    }
+
+    @Test
+    fun searchActionsRanksPhraseThenWordStartsThenSubstrings() {
+        val labels = listOf(
+            "Share highlighted link", "Copy link", "Link list",
+            "Blink twice",
+        )
+        // "Link list" starts with the search; "Share highlighted
+        // link" and "Copy link" have it at a word start and keep
+        // menu order; "Blink" only contains it.
+        assertEquals(
+            listOf(2, 0, 1, 3),
+            MenuCursor.searchActions(labels, "link", -1),
+        )
+    }
+
+    @Test
+    fun searchActionsCollapsesDuplicatesAndBlankMatchesNothing() {
+        val labels = listOf("Stop reading", "Read code", "Stop reading")
+        assertEquals(listOf(0), MenuCursor.searchActions(labels, "stop", -1))
+        assertEquals(
+            emptyList<Int>(), MenuCursor.searchActions(labels, "  ", -1)
+        )
+        assertEquals(
+            emptyList<Int>(), MenuCursor.searchActions(labels, "zzz", -1)
+        )
+    }
 }

@@ -156,6 +156,55 @@ internal object MenuCursor {
         return null
     }
 
+    /** Most matches the menu-action search lists at once. */
+    const val SEARCH_MAX = 30
+
+    /**
+     * Menu entries matching a typed search, as positions in
+     * [labels], for Find a menu action: the menu is past ninety
+     * entries, and even the A-Z list is a long scroll when only part
+     * of a name is remembered ("copy table", "read code"). Every
+     * word typed must appear in the label (case and punctuation
+     * ignored, so "a-z" finds the A-Z finder), the search entry
+     * itself ([excludeIndex]) is left out so it cannot open itself,
+     * and identical labels collapse to their first entry (the
+     * "Stop reading" duplicates). Best matches first: a label
+     * starting with the whole search, then labels where every word
+     * starts a word of the label, then the rest; ties keep menu
+     * order. A blank search matches nothing. Pure logic,
+     * JVM-tested.
+     */
+    fun searchActions(
+        labels: List<String>,
+        query: String,
+        excludeIndex: Int,
+    ): List<Int> {
+        fun words(text: String): List<String> =
+            text.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val tokens = words(query)
+        if (tokens.isEmpty()) return emptyList()
+        val phrase = tokens.joinToString(" ")
+        return labels.indices
+            .filter { it != excludeIndex }
+            .distinctBy { labels[it] }
+            .mapNotNull { index ->
+                val labelWords = words(labels[index])
+                val normalized = labelWords.joinToString(" ")
+                if (!tokens.all { it in normalized }) return@mapNotNull null
+                val rank = when {
+                    normalized.startsWith(phrase) -> 0
+                    tokens.all { token ->
+                        labelWords.any { it.startsWith(token) }
+                    } -> 1
+                    else -> 2
+                }
+                index to rank
+            }
+            .sortedWith(compareBy({ it.second }, { it.first }))
+            .take(SEARCH_MAX)
+            .map { it.first }
+    }
+
     /** A Left/Right page jump, clamped at either end (never wraps). */
     fun pageJump(current: Int, direction: Int, count: Int): Int {
         if (count <= 0) return 0
