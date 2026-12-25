@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
@@ -2496,6 +2498,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_open_address),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
+            activity.getString(R.string.keypad_menu_print_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_table),
@@ -2643,39 +2646,40 @@ internal class KeypadLayer(
             49 -> openCopiedAddress()
             50 -> shareChatText()
             51 -> saveChatText()
-            52 -> copyMessage()
-            53 -> copyCodeBlock()
-            54 -> copyTable()
-            55 -> copyList()
-            56 -> copyQuote()
-            57 -> copySection()
-            58 -> copyHighlightedLink()
-            59 -> shareHighlightedLink()
-            60 -> readMessage()
-            61 -> readSection()
-            62 -> readList()
-            63 -> readTable()
-            64 -> readQuote()
-            65 -> readCodeBlock()
-            66 -> regenerateReply()
-            67 -> continueReply()
-            68 -> replyVersion()
-            69 -> rateReply()
-            70 -> editMessage()
-            71 -> clearTypedText()
-            72 -> deleteLastWord()
-            73 -> copyTypedText()
-            74 -> cutTypedText()
-            75 -> showKeptDraftChoices()
-            76 -> undoTyping()
-            77 -> redoTyping()
-            78 -> caretEdge()
-            79 -> showFindDialog()
-            80 -> imageActionsFromMenu()
-            81 -> showSignInHelp()
-            82 -> showMenuRecent()
-            83 -> showMenuAlphabetical()
-            84 -> showHelp()
+            52 -> printChat()
+            53 -> copyMessage()
+            54 -> copyCodeBlock()
+            55 -> copyTable()
+            56 -> copyList()
+            57 -> copyQuote()
+            58 -> copySection()
+            59 -> copyHighlightedLink()
+            60 -> shareHighlightedLink()
+            61 -> readMessage()
+            62 -> readSection()
+            63 -> readList()
+            64 -> readTable()
+            65 -> readQuote()
+            66 -> readCodeBlock()
+            67 -> regenerateReply()
+            68 -> continueReply()
+            69 -> replyVersion()
+            70 -> rateReply()
+            71 -> editMessage()
+            72 -> clearTypedText()
+            73 -> deleteLastWord()
+            74 -> copyTypedText()
+            75 -> cutTypedText()
+            76 -> showKeptDraftChoices()
+            77 -> undoTyping()
+            78 -> redoTyping()
+            79 -> caretEdge()
+            80 -> showFindDialog()
+            81 -> imageActionsFromMenu()
+            82 -> showSignInHelp()
+            83 -> showMenuRecent()
+            84 -> showMenuAlphabetical()
+            85 -> showHelp()
         }
     }
 
@@ -2793,6 +2797,44 @@ internal class KeypadLayer(
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                 activity.downloads.saveTextFile(ChatSave.fileName(title, stamp), text + "\n")
             }
+        }
+    }
+
+    /**
+     * Print this chat, or save it as a PDF, through Android's print
+     * screen. Save chat as text keeps the words; this keeps the page
+     * layout (tables, code blocks, images as shown) for a printer or
+     * a PDF file. Main view only, and only on a usable chat address
+     * (OfflineRetry's rule): a sign-in page is never printed, and a
+     * sign-in popup must be finished first so what prints is the
+     * chat the user is looking at, not the page behind the popup.
+     * Only on this explicit menu choice.
+     */
+    private fun printChat() {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_print_popup))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        if (OfflineRetry.usableChatUrl(webView.url) == null) {
+            toast(activity.getString(R.string.keypad_no_chat_print))
+            return
+        }
+        val printManager = activity.getSystemService(Context.PRINT_SERVICE)
+            as? PrintManager
+        if (printManager == null) {
+            toast(activity.getString(R.string.keypad_print_unavailable))
+            return
+        }
+        try {
+            val jobName = PrintChat.jobName(webView.title)
+            printManager.print(
+                jobName,
+                webView.createPrintDocumentAdapter(jobName),
+                PrintAttributes.Builder().build(),
+            )
+        } catch (t: Throwable) {
+            toast(activity.getString(R.string.keypad_print_unavailable))
         }
     }
 
@@ -3907,10 +3949,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 82
+        const val MENU_RECENT_INDEX = 83
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 83
+        const val MENU_AZ_INDEX = 84
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3934,7 +3976,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "copy_address", "open_address", "share_chat", "save_chat", "copy_reply",
+            "share", "copy_address", "open_address", "share_chat", "save_chat", "print_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
