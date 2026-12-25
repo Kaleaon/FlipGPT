@@ -58,5 +58,6 @@ class App : Application() {
         const val PREF_READING_SPEED = "reading_speed"
         const val PREF_RECENT_ACTIONS = "recent_menu_actions"
         const val PREF_KEPT_DRAFT = "kept_draft"
+        const val PREF_CHAT_BOOKMARKS = "chat_bookmarks"
     }
 }

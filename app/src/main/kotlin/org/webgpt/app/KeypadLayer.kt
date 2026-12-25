@@ -2496,6 +2496,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_open_address),
+            activity.getString(R.string.keypad_menu_bookmarks),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_print_chat),
@@ -2644,42 +2645,43 @@ internal class KeypadLayer(
             47 -> sharePage()
             48 -> copyPageAddress()
             49 -> openCopiedAddress()
-            50 -> shareChatText()
-            51 -> saveChatText()
-            52 -> printChat()
-            53 -> copyMessage()
-            54 -> copyCodeBlock()
-            55 -> copyTable()
-            56 -> copyList()
-            57 -> copyQuote()
-            58 -> copySection()
-            59 -> copyHighlightedLink()
-            60 -> shareHighlightedLink()
-            61 -> readMessage()
-            62 -> readSection()
-            63 -> readList()
-            64 -> readTable()
-            65 -> readQuote()
-            66 -> readCodeBlock()
-            67 -> regenerateReply()
-            68 -> continueReply()
-            69 -> replyVersion()
-            70 -> rateReply()
-            71 -> editMessage()
-            72 -> clearTypedText()
-            73 -> deleteLastWord()
-            74 -> copyTypedText()
-            75 -> cutTypedText()
-            76 -> showKeptDraftChoices()
-            77 -> undoTyping()
-            78 -> redoTyping()
-            79 -> caretEdge()
-            80 -> showFindDialog()
-            81 -> imageActionsFromMenu()
-            82 -> showSignInHelp()
-            83 -> showMenuRecent()
-            84 -> showMenuAlphabetical()
-            85 -> showHelp()
+            50 -> showBookmarkedChats()
+            51 -> shareChatText()
+            52 -> saveChatText()
+            53 -> printChat()
+            54 -> copyMessage()
+            55 -> copyCodeBlock()
+            56 -> copyTable()
+            57 -> copyList()
+            58 -> copyQuote()
+            59 -> copySection()
+            60 -> copyHighlightedLink()
+            61 -> shareHighlightedLink()
+            62 -> readMessage()
+            63 -> readSection()
+            64 -> readList()
+            65 -> readTable()
+            66 -> readQuote()
+            67 -> readCodeBlock()
+            68 -> regenerateReply()
+            69 -> continueReply()
+            70 -> replyVersion()
+            71 -> rateReply()
+            72 -> editMessage()
+            73 -> clearTypedText()
+            74 -> deleteLastWord()
+            75 -> copyTypedText()
+            76 -> cutTypedText()
+            77 -> showKeptDraftChoices()
+            78 -> undoTyping()
+            79 -> redoTyping()
+            80 -> caretEdge()
+            81 -> showFindDialog()
+            82 -> imageActionsFromMenu()
+            83 -> showSignInHelp()
+            84 -> showMenuRecent()
+            85 -> showMenuAlphabetical()
+            86 -> showHelp()
         }
     }
 
@@ -3126,6 +3128,143 @@ internal class KeypadLayer(
                 dialog.focusNegativeButton()
             }
         }
+    }
+
+    /**
+     * Bookmarked chats from the menu: finding a chat again meant
+     * opening the drawer and stepping through the whole history,
+     * or searching by name every time. This pins the chats that
+     * matter to a short list kept in FlipGPT's own preferences
+     * (ChatBookmarks: only a usable chat address is ever stored,
+     * never a sign-in address). The list opens with bookmarking
+     * the chat on screen, then the bookmarks newest first, then
+     * removing one. Opening a bookmark refuses while typing and
+     * while a sign-in popup is up, like Open copied chat address,
+     * so a draft or a half-done sign-in is never stranded.
+     */
+    private fun bookmarkedChats(): List<ChatBookmarks.Entry> =
+        ChatBookmarks.parse(
+            activity.appPrefs.getString(App.PREF_CHAT_BOOKMARKS, null)
+        )
+
+    private fun saveBookmarkedChats(entries: List<ChatBookmarks.Entry>) {
+        activity.appPrefs.edit()
+            .putString(App.PREF_CHAT_BOOKMARKS, ChatBookmarks.serialize(entries))
+            .apply()
+    }
+
+    private fun showBookmarkedChats() {
+        val entries = bookmarkedChats()
+        val items = mutableListOf(
+            activity.getString(R.string.keypad_bookmark_this)
+        )
+        items += entries.map { it.title }
+        if (entries.isNotEmpty()) {
+            items += activity.getString(R.string.keypad_bookmark_remove)
+        }
+        val labels = items.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_bookmarks_title)
+            .setItems(labels) { _, which ->
+                when {
+                    which == 0 -> bookmarkThisChat()
+                    which <= entries.size -> openBookmarkedChat(entries[which - 1])
+                    else -> showRemoveBookmark(entries)
+                }
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(dialog, labels, 0)
+    }
+
+    private fun bookmarkThisChat() {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_bookmark_popup))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        val (result, entries) = ChatBookmarks.add(
+            bookmarkedChats(), webView.title, webView.url,
+        )
+        when (result) {
+            ChatBookmarks.AddResult.ADDED -> {
+                saveBookmarkedChats(entries)
+                toast(activity.getString(R.string.keypad_bookmarked))
+            }
+            ChatBookmarks.AddResult.ALREADY ->
+                toast(activity.getString(R.string.keypad_bookmark_already))
+            ChatBookmarks.AddResult.FULL -> toast(
+                activity.getString(
+                    R.string.keypad_bookmarks_full,
+                    ChatBookmarks.MAX_BOOKMARKS,
+                )
+            )
+            ChatBookmarks.AddResult.UNUSABLE ->
+                toast(activity.getString(R.string.keypad_no_chat_bookmark))
+        }
+    }
+
+    private fun openBookmarkedChat(entry: ChatBookmarks.Entry) {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_bookmark_popup))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        if (entry.url == OfflineRetry.usableChatUrl(webView.url)) {
+            toast(activity.getString(R.string.keypad_bookmark_already_here))
+            return
+        }
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.isEditing();"
+        ) { value ->
+            if (value == "true") {
+                toast(activity.getString(R.string.keypad_bookmark_typing))
+            } else {
+                commitPending()
+                webView.loadUrl(entry.url)
+                toast(
+                    activity.getString(
+                        R.string.keypad_bookmark_opening, entry.title,
+                    )
+                )
+            }
+        }
+    }
+
+    private fun showRemoveBookmark(entries: List<ChatBookmarks.Entry>) {
+        val labels = entries.map { it.title }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_bookmark_remove_title)
+            .setItems(labels) { _, which ->
+                confirmRemoveBookmark(entries[which])
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(dialog, labels, 0)
+    }
+
+    private fun confirmRemoveBookmark(entry: ChatBookmarks.Entry) {
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_bookmark_remove_title)
+            .setMessage(
+                activity.getString(
+                    R.string.keypad_bookmark_remove_body, entry.title,
+                )
+            )
+            .setPositiveButton(R.string.keypad_bookmark_remove_confirm) { _, _ ->
+                saveBookmarkedChats(
+                    ChatBookmarks.remove(bookmarkedChats(), entry.url)
+                )
+                toast(activity.getString(R.string.keypad_bookmark_removed))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        // Cancel starts focused: removing takes a deliberate move.
+        dialog.focusNegativeButton()
     }
 
     /**
@@ -3949,10 +4088,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 83
+        const val MENU_RECENT_INDEX = 84
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 84
+        const val MENU_AZ_INDEX = 85
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3976,7 +4115,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "copy_address", "open_address", "share_chat", "save_chat", "print_chat", "copy_reply",
+            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
