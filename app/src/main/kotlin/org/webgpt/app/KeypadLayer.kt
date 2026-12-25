@@ -1157,6 +1157,46 @@ internal class KeypadLayer(
     }
 
     /**
+     * Chat tools from the menu: the page's tools control by the
+     * message box (deep research, create image, canvas and the
+     * like, depending on the account) is a small icon a keypad
+     * user could only reach by stepping the highlight through
+     * every button on the page. The helper presses only a control
+     * that says it is the tools menu — never the attach, model or
+     * account controls, and never a mention inside a message or
+     * the chat list — lands the orange cursor on the first tool
+     * once the list opens, and refuses while typing (pausing
+     * first keeps the draft), while a reply is generating, and
+     * behind an open page menu. Some page layouts fold the tools
+     * into the attach menu instead; then this says so and points
+     * at Attach file or photo rather than guessing.
+     */
+    private fun chatTools() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.chatTools();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "opened" -> toast(
+                    activity.getString(R.string.keypad_tools_opened)
+                )
+                "generating" -> toast(
+                    activity.getString(R.string.keypad_tools_generating)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_tools_menu_open)
+                )
+                "editing" -> toast(
+                    activity.getString(R.string.keypad_tools_typing)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_tools_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Temporary chat on/off from the menu. The page's own toggle is a
      * small header icon, so turning a one-off private chat on (or back
      * off) meant stepping the highlight through the whole page to find
@@ -2189,6 +2229,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
             activity.getString(R.string.keypad_menu_remove_attachment),
+            activity.getString(R.string.keypad_menu_tools),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_dictate),
             activity.getString(R.string.keypad_menu_new_chat),
@@ -2359,81 +2400,82 @@ internal class KeypadLayer(
             3 -> sendOrStop()
             4 -> attachFile()
             5 -> removeAttachment()
-            6 -> toggleVoice()
-            7 -> dictateMessage()
-            8 -> evalMain("newChat()")
-            9 -> toggleTemporaryChat()
-            10 -> toggleChatList()
-            11 -> searchChats()
-            12 -> chooseModel()
-            13 -> chatOptions()
-            14 -> highlightedChatOptions()
-            15 -> accountMenu()
+            6 -> chatTools()
+            7 -> toggleVoice()
+            8 -> dictateMessage()
+            9 -> evalMain("newChat()")
+            10 -> toggleTemporaryChat()
+            11 -> toggleChatList()
+            12 -> searchChats()
+            13 -> chooseModel()
+            14 -> chatOptions()
+            15 -> highlightedChatOptions()
+            16 -> accountMenu()
             // Long threads: Up/Down pages 65% at a time, so the
             // ends of a chat need a one-step jump from the menu.
-            16 -> eval("scrollEdge(1)")
-            17 -> eval("scrollEdge(-1)")
-            18 -> jumpMessage(1)
-            19 -> jumpMessage(-1)
-            20 -> jumpHeading(1)
-            21 -> jumpHeading(-1)
-            22 -> jumpCodeBlock(1)
-            23 -> jumpCodeBlock(-1)
-            24 -> jumpTable(1)
-            25 -> jumpTable(-1)
-            26 -> jumpLink(1)
-            27 -> jumpLink(-1)
-            28 -> jumpImage(1)
-            29 -> jumpImage(-1)
-            30 -> jumpList(1)
-            31 -> jumpList(-1)
-            32 -> jumpQuote(1)
-            33 -> jumpQuote(-1)
-            34 -> markPlace()
-            35 -> returnToMarkedPlace()
-            36 -> whereAmI()
-            37 -> targetView()?.reload()
-            38 -> goForward()
-            39 -> cycleTextSize()
-            40 -> cycleReadingSpeed()
-            41 -> toggleKeepScreenOn()
-            42 -> toggleBuzzOnReply()
-            43 -> toggleBigHighlight()
-            44 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            45 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-            46 -> shareChatText()
-            47 -> saveChatText()
-            48 -> copyMessage()
-            49 -> copyCodeBlock()
-            50 -> copyTable()
-            51 -> copyList()
-            52 -> copyQuote()
-            53 -> copySection()
-            54 -> copyHighlightedLink()
-            55 -> readMessage()
-            56 -> readSection()
-            57 -> readList()
-            58 -> readTable()
-            59 -> readQuote()
-            60 -> readCodeBlock()
-            61 -> regenerateReply()
-            62 -> continueReply()
-            63 -> replyVersion()
-            64 -> rateReply()
-            65 -> editMessage()
-            66 -> clearTypedText()
-            67 -> deleteLastWord()
-            68 -> copyTypedText()
-            69 -> cutTypedText()
-            70 -> undoTyping()
-            71 -> redoTyping()
-            72 -> caretEdge()
-            73 -> showFindDialog()
-            74 -> imageActionsFromMenu()
-            75 -> showSignInHelp()
-            76 -> showMenuRecent()
-            77 -> showMenuAlphabetical()
-            78 -> showHelp()
+            17 -> eval("scrollEdge(1)")
+            18 -> eval("scrollEdge(-1)")
+            19 -> jumpMessage(1)
+            20 -> jumpMessage(-1)
+            21 -> jumpHeading(1)
+            22 -> jumpHeading(-1)
+            23 -> jumpCodeBlock(1)
+            24 -> jumpCodeBlock(-1)
+            25 -> jumpTable(1)
+            26 -> jumpTable(-1)
+            27 -> jumpLink(1)
+            28 -> jumpLink(-1)
+            29 -> jumpImage(1)
+            30 -> jumpImage(-1)
+            31 -> jumpList(1)
+            32 -> jumpList(-1)
+            33 -> jumpQuote(1)
+            34 -> jumpQuote(-1)
+            35 -> markPlace()
+            36 -> returnToMarkedPlace()
+            37 -> whereAmI()
+            38 -> targetView()?.reload()
+            39 -> goForward()
+            40 -> cycleTextSize()
+            41 -> cycleReadingSpeed()
+            42 -> toggleKeepScreenOn()
+            43 -> toggleBuzzOnReply()
+            44 -> toggleBigHighlight()
+            45 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            46 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+            47 -> shareChatText()
+            48 -> saveChatText()
+            49 -> copyMessage()
+            50 -> copyCodeBlock()
+            51 -> copyTable()
+            52 -> copyList()
+            53 -> copyQuote()
+            54 -> copySection()
+            55 -> copyHighlightedLink()
+            56 -> readMessage()
+            57 -> readSection()
+            58 -> readList()
+            59 -> readTable()
+            60 -> readQuote()
+            61 -> readCodeBlock()
+            62 -> regenerateReply()
+            63 -> continueReply()
+            64 -> replyVersion()
+            65 -> rateReply()
+            66 -> editMessage()
+            67 -> clearTypedText()
+            68 -> deleteLastWord()
+            69 -> copyTypedText()
+            70 -> cutTypedText()
+            71 -> undoTyping()
+            72 -> redoTyping()
+            73 -> caretEdge()
+            74 -> showFindDialog()
+            75 -> imageActionsFromMenu()
+            76 -> showSignInHelp()
+            77 -> showMenuRecent()
+            78 -> showMenuAlphabetical()
+            79 -> showHelp()
         }
     }
 
@@ -3544,10 +3586,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 76
+        const val MENU_RECENT_INDEX = 77
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 77
+        const val MENU_AZ_INDEX = 78
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3559,7 +3601,7 @@ internal class KeypadLayer(
          */
         val MENU_ACTION_KEYS = arrayOf(
             "composer", "paste", "line_break", "send_stop", "attach",
-            "remove_attachment",
+            "remove_attachment", "chat_tools",
             "voice", "dictate", "new_chat", "temporary", "chat_list",
             "search_chats", "choose_model", "chat_options",
             "highlighted_chat_options", "account", "latest", "top",
@@ -3645,7 +3687,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 54;
+              var VERSION = 55;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6903,6 +6945,87 @@ internal class KeypadLayer(
                     }
                   }
                   return 'removed';
+                },
+                chatTools: function () {
+                  // Never click behind an open page menu/modal, and
+                  // never yank typing focus out of a draft: pause
+                  // typing first (the draft stays), then choose.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) {
+                    return 'editing';
+                  }
+                  var box = composer();
+                  var form = box && box.closest ?
+                    box.closest('form') : null;
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var strong = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') {
+                      continue;
+                    }
+                    var testid = (el.getAttribute('data-testid') || '')
+                      .toLowerCase();
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || ''))
+                      .toLowerCase().replace(/\s+/g, ' ').trim();
+                    // A stop control on screen means a reply is
+                    // still generating; switching tools then would
+                    // fight the stream, so refuse and let the user
+                    // stop it first.
+                    if (testid === 'stop-button' ||
+                        /(stop|cancel)[^.]{0,24}(generating|streaming|response|reply|answer)/.test(label)) {
+                      return 'generating';
+                    }
+                    // The tools control lives by the message box,
+                    // never in a message, the chat list or the
+                    // header; a tools mention there is content.
+                    if (el.closest && el.closest(
+                        '[data-message-author-role],aside,nav,header')) {
+                      continue;
+                    }
+                    // Neighbouring composer controls are not tools:
+                    // attach, voice, dictate, send and model keep
+                    // their own menu entries.
+                    if (/(attach|upload|voice|dictate|microphone|send|model|search)/.test(label + ' ' + testid)) {
+                      continue;
+                    }
+                    var popup = (el.getAttribute('aria-haspopup') || '')
+                      .toLowerCase();
+                    var opensList = popup === 'menu' ||
+                      popup === 'listbox' || popup === 'true';
+                    var inForm = !!(form && form.contains(el));
+                    if (!strong && opensList &&
+                        (/(^|[-_ ])tools?($|[-_ ])/.test(testid) ||
+                         label === 'tools' || label === 'chat tools' ||
+                         label === 'more tools' ||
+                         /^(open|show|choose|select)[^.]{0,16}\btools\b/.test(label))) {
+                      strong = el;
+                    } else if (!weak && opensList && inForm &&
+                        /\btools\b/.test(label)) {
+                      weak = el;
+                    }
+                  }
+                  var target = strong || weak;
+                  if (!target) return 'none';
+                  clickTarget(target);
+                  // Land the orange cursor on the first tool once
+                  // the list opens, unless the user already moved
+                  // on or started typing in the meantime.
+                  setTimeout(function () {
+                    if (realFocus() && isEditable(realFocus())) return;
+                    if (cursor && cursor !== target) return;
+                    var menu = openMenu();
+                    if (!menu) return;
+                    var inside = focusables(menu);
+                    if (!inside.length) return;
+                    clearRealFocus();
+                    mark(inside[0]);
+                  }, 350);
+                  return 'opened';
                 },
                 conversationText: function () {
                   var turns = document.querySelectorAll(
