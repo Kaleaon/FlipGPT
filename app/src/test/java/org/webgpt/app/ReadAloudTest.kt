@@ -113,6 +113,29 @@ class ReadAloudTest {
     }
 
     @Test
+    fun quoteIsFramedForTheVoice() {
+        val spoken = ReadAloud.quoteForSpeech(
+            "> To be, or not to be\n> \u2014 Hamlet"
+        )
+        assertEquals(
+            "Quote: To be, or not to be.\n\u2014 Hamlet.\nEnd of quote.",
+            spoken,
+        )
+        assertEquals("", ReadAloud.quoteForSpeech(null))
+        assertEquals("", ReadAloud.quoteForSpeech("> \n>  "))
+        // Existing ending punctuation is kept, not doubled.
+        assertEquals(
+            "Quote: Really?\nEnd of quote.",
+            ReadAloud.quoteForSpeech("> Really?"),
+        )
+        // The frame survives the markup stripping in chunks().
+        assertTrue(
+            ReadAloud.chunks(spoken).joinToString(" ")
+                .startsWith("Quote: To be")
+        )
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)

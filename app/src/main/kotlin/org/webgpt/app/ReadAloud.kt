@@ -137,6 +137,35 @@ internal object ReadAloud {
         return spoken.joinToString("\n")
     }
 
+    /**
+     * A copied quote (each line marked "> " — the shape Copy quote
+     * hands over) rewritten for the voice. [clean] would strip the
+     * marks and run the passage into the reply around it, so here
+     * it is framed: "Quote: ..." up front and "End of quote."
+     * after, each quoted line its own sentence so the voice pauses
+     * where the passage breaks (an attribution line stays its own
+     * sentence). The result still goes through [chunks] for markup
+     * and length.
+     */
+    fun quoteForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val lines = raw.lines().mapNotNull { line ->
+            var text = line.trim()
+            while (text == ">" || text.startsWith("> ")) {
+                text = text.removePrefix(">").trim()
+            }
+            if (text.isEmpty()) {
+                null
+            } else if (text.last() in ".!?\u2026") {
+                text
+            } else {
+                "$text."
+            }
+        }
+        if (lines.isEmpty()) return ""
+        return "Quote: " + lines.joinToString("\n") + "\nEnd of quote."
+    }
+
     /** Markdown stripped, paragraph breaks kept as blank lines. */
     fun clean(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
