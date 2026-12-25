@@ -34,6 +34,11 @@ class WebViewDownloaderAdapter(
         holder.btnDownload.isFocusable = false
         holder.itemView.setOnClickListener(if (src.supported) src.onDownload else null)
         holder.itemView.isEnabled = src.supported
+        // An unsupported source stays readable but is not a D-pad
+        // stop: landing the cursor on a row Center cannot activate
+        // reads as a hang on a keypad. Stepping skips straight to
+        // the next downloadable source.
+        holder.itemView.isFocusable = src.supported
         holder.itemView.contentDescription = "${src.name}, ${src.source}"
         holder.btnDownload.isEnabled = src.supported
         holder.btnDownload.text = context.getString(if (src.supported) R.string.download else R.string.unsupported)

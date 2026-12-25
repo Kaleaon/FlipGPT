@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.webgpt.app.R
+import org.webgpt.app.focusPositiveButton
 import org.webgpt.app.openInBrowser
 import org.webgpt.app.rightSoftkeyIsBack
 
@@ -40,6 +41,9 @@ class WebViewManagerDialog @JvmOverloads constructor(
     private val installedAdapter: WebViewInstalledAdapter
     private val installedList: RecyclerView
     private val downloaderList: RecyclerView
+    private val installedTabButton: View
+    private val downloaderTabButton: View
+    private val refreshButton: View
 
     /** The shown manager dialog, so the info dialog can dismiss it on cancel. */
     private var managerDialog: AlertDialog? = null
@@ -60,6 +64,9 @@ class WebViewManagerDialog @JvmOverloads constructor(
         val downloaderTab = view.findViewById<LinearLayout>(R.id.lay_downloader)
         installedList = view.findViewById(R.id.lst_installed)
         downloaderList = view.findViewById(R.id.lst_downloader)
+        installedTabButton = view.findViewById(R.id.btn_installed)
+        downloaderTabButton = view.findViewById(R.id.btn_downloader)
+        refreshButton = view.findViewById(R.id.btn_refresh)
 
         view.findViewById<View>(R.id.txt_unsupported).visibility =
             if (WebViewUtil.isSupported()) View.GONE else View.VISIBLE
@@ -70,8 +77,13 @@ class WebViewManagerDialog @JvmOverloads constructor(
             installedTab.visibility = if (showInstalled) View.VISIBLE else View.GONE
             downloaderTab.visibility = if (showInstalled) View.GONE else View.VISIBLE
             // D-pad: land on the newly shown list's first row instead of
-            // leaving focus on a hidden view.
-            focusFirstRow(if (showInstalled) installedList else downloaderList)
+            // leaving focus on a hidden view. An empty Installed list
+            // has no row to land on, so Refresh takes the focus — the
+            // one control that can change that — instead of stranding
+            // the cursor on the tab that was just chosen.
+            if (!focusFirstRow(if (showInstalled) installedList else downloaderList)) {
+                refreshButton.post { refreshButton.requestFocus() }
+            }
         }
 
         installedAdapter = WebViewInstalledAdapter(activity, installedList, view.findViewById<TextView>(R.id.txt_empty))
@@ -116,6 +128,7 @@ class WebViewManagerDialog @JvmOverloads constructor(
         // consumes it, so the softkey cannot bypass that gate.
         dialog.rightSoftkeyIsBack(cancelable = managerCancelable)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { showInfoDialog() }
+        wireFocusWrap(dialog)
         // Keypad first: focus the first installed-provider row (or the
         // Refresh button when the list is empty) so Up/Down + Center work
         // without touch. Tabs/OK/Learn more stay reachable by D-pad.
@@ -125,6 +138,30 @@ class WebViewManagerDialog @JvmOverloads constructor(
             }
         }
         return dialog
+    }
+
+    /**
+     * D-pad focus wraps at this dialog's edges, like the menu and
+     * Settings: Up from a tab lands on the dialog buttons below,
+     * Down from those buttons returns to the tabs, and Left/Right
+     * wraps within each pair instead of dead-ending. The middle of
+     * the dialog (rows, Refresh) keeps ordinary geometric focus.
+     * Button ids are the framework's: button1 = OK (positive, right),
+     * button3 = Learn more (neutral, left).
+     */
+    private fun wireFocusWrap(dialog: AlertDialog) {
+        installedTabButton.nextFocusUpId = android.R.id.button3
+        downloaderTabButton.nextFocusUpId = android.R.id.button1
+        installedTabButton.nextFocusLeftId = R.id.btn_downloader
+        downloaderTabButton.nextFocusRightId = R.id.btn_installed
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+            nextFocusDownId = R.id.btn_installed
+            nextFocusLeftId = android.R.id.button1
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            nextFocusDownId = R.id.btn_downloader
+            nextFocusRightId = android.R.id.button3
+        }
     }
 
     /** Posts a focus request for [list]'s first row. False if it has none yet. */
@@ -156,10 +193,22 @@ class WebViewManagerDialog @JvmOverloads constructor(
             .setOnCancelListener {
                 if (managerCancelable) managerDialog?.takeIf { it.isShowing }?.dismiss()
             }
+            .setOnDismissListener {
+                // Back in the manager: land on Learn more again, the
+                // control that opened this, instead of wherever the
+                // stacked window left the cursor. Skipped when the
+                // cancel above took the manager down with it.
+                managerDialog?.takeIf { it.isShowing }
+                    ?.getButton(AlertDialog.BUTTON_NEUTRAL)
+                    ?.let { button -> button.post { button.requestFocus() } }
+            }
             .show()
         // RIGHT softkey = Back: cancels, so the handler above still
-        // decides whether the manager goes with it.
+        // decides whether the manager goes with it. Understood starts
+        // focused, like every other dialog, so Center closes it with
+        // no touch and no hunting for the cursor first.
         dialog.rightSoftkeyIsBack()
+        dialog.focusPositiveButton()
     }
 
     private fun buildSources(): List<WebViewSource> = listOf(
