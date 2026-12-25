@@ -2047,6 +2047,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_read_reply
                 }
             ),
+            activity.getString(
+                if (speaking || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
+                    R.string.keypad_menu_read_section
+                }
+            ),
             activity.getString(R.string.keypad_menu_regenerate),
             activity.getString(R.string.keypad_menu_continue),
             activity.getString(R.string.keypad_menu_version),
@@ -2124,22 +2131,23 @@ internal class KeypadLayer(
                     50 -> copySection()
                     51 -> copyHighlightedLink()
                     52 -> readMessage()
-                    53 -> regenerateReply()
-                    54 -> continueReply()
-                    55 -> replyVersion()
-                    56 -> rateReply()
-                    57 -> editMessage()
-                    58 -> clearTypedText()
-                    59 -> deleteLastWord()
-                    60 -> copyTypedText()
-                    61 -> cutTypedText()
-                    62 -> undoTyping()
-                    63 -> redoTyping()
-                    64 -> caretEdge()
-                    65 -> showFindDialog()
-                    66 -> imageActionsFromMenu()
-                    67 -> showSignInHelp()
-                    68 -> showHelp()
+                    53 -> readSection()
+                    54 -> regenerateReply()
+                    55 -> continueReply()
+                    56 -> replyVersion()
+                    57 -> rateReply()
+                    58 -> editMessage()
+                    59 -> clearTypedText()
+                    60 -> deleteLastWord()
+                    61 -> copyTypedText()
+                    62 -> cutTypedText()
+                    63 -> undoTyping()
+                    64 -> redoTyping()
+                    65 -> caretEdge()
+                    66 -> showFindDialog()
+                    67 -> imageActionsFromMenu()
+                    68 -> showSignInHelp()
+                    69 -> showHelp()
                 }
             }
             .create()
@@ -2477,6 +2485,32 @@ internal class KeypadLayer(
             val text = parsePickedMessage(value)?.second
             if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_reply_read))
+            } else {
+                speakReply(text)
+            }
+        }
+    }
+
+    /**
+     * Read one section of a reply aloud — the same headed part Copy
+     * section takes (highlighted heading, section the cursor sits in,
+     * else the section at the reading line, else the newest reply's
+     * first section) — so listening to the part that matters does not
+     * mean sitting through the whole answer from the top. While
+     * anything is already reading, this entry stops it, exactly like
+     * Read message aloud; Next/Previous heading picks the section.
+     */
+    private fun readSection() {
+        if (speaking || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.sectionText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_section_read))
             } else {
                 speakReply(text)
             }
