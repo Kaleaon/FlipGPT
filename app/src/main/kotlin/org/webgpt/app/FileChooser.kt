@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
+import android.webkit.FileChooserParams
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
@@ -21,6 +22,10 @@ import java.io.File
 internal class FileChooser(private val activity: MainActivity) {
 
     private var callback: ValueCallback<Array<Uri>>? = null
+
+    /** What the page asked for; decides the picker filter and camera entry. */
+    private var pendingPlan: FilePick.Plan =
+        FilePick.plan(null, FilePick.MODE_OPEN, capture = false)
     private var pendingCameraUri: Uri? = null
     private var pendingCameraFile: File? = null
 
@@ -28,9 +33,18 @@ internal class FileChooser(private val activity: MainActivity) {
     private var waitingForCameraPermission = false
 
     /** Returns true: the request is always taken, even if it ends up cancelled. */
-    fun open(source: WebView, newCallback: ValueCallback<Array<Uri>>): Boolean {
+    fun open(
+        source: WebView,
+        newCallback: ValueCallback<Array<Uri>>,
+        params: FileChooserParams? = null,
+    ): Boolean {
         callback?.onReceiveValue(null)
         callback = newCallback
+        pendingPlan = FilePick.plan(
+            params?.acceptTypes,
+            params?.mode ?: FilePick.MODE_OPEN,
+            params?.isCaptureEnabled ?: false,
+        )
 
         if (source === activity.webViewOrNull && handOverSharedFile()) return true
         // A popup's chooser (an OAuth page, or a popup-embedded input) deliberately skips the
@@ -39,14 +53,15 @@ internal class FileChooser(private val activity: MainActivity) {
 
         // CAMERA is declared in the manifest, so Android requires the runtime permission to be
         // held before a capture intent starts, or the camera app fails silently. Ask first and
-        // show the chooser from the permission result.
-        if (!activity.hasPermission(Manifest.permission.CAMERA)) {
+        // show the chooser from the permission result — but only when the page would accept a
+        // camera photo; a document attach goes straight to the picker.
+        if (pendingPlan.offerCamera && !activity.hasPermission(Manifest.permission.CAMERA)) {
             waitingForCameraPermission = true
             ActivityCompat.requestPermissions(
                 activity, arrayOf(Manifest.permission.CAMERA), RequestCodes.CAMERA_FOR_CHOOSER
             )
         } else {
-            launch(includeCamera = true)
+            launch(includeCamera = pendingPlan.offerCamera)
         }
         return true
     }
@@ -88,14 +103,26 @@ internal class FileChooser(private val activity: MainActivity) {
     }
 
     private fun launch(includeCamera: Boolean) {
+        val plan = pendingPlan
         val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            // One type filters directly; several ride in EXTRA_MIME_TYPES
+            // under */*, which is the shape pickers honour.
+            type = plan.mimeTypes.singleOrNull() ?: "*/*"
+            if (plan.mimeTypes.size > 1) {
+                putExtra(Intent.EXTRA_MIME_TYPES, plan.mimeTypes.toTypedArray())
+            }
+            if (plan.allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         val cameraIntent = if (includeCamera) createCameraIntent() else null
 
-        val chooser = Intent.createChooser(contentIntent, "Select file")
+        val title = when {
+            plan.imagesOnly && plan.allowMultiple -> "Select photos"
+            plan.imagesOnly -> "Select photo"
+            plan.allowMultiple -> "Select files"
+            else -> "Select file"
+        }
+        val chooser = Intent.createChooser(contentIntent, title)
         if (cameraIntent != null) {
             chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
         }
@@ -146,7 +173,12 @@ internal class FileChooser(private val activity: MainActivity) {
                 ?.let { arrayOf(it) }
         }
         forgetCameraFile(delete = false)
-        finish(results)
+        // A picker that ignored the single-file request must not hand
+        // the page more than its input accepts.
+        finish(
+            if (pendingPlan.allowMultiple) results
+            else results?.take(1)?.toTypedArray()
+        )
         return true
     }
 
@@ -161,6 +193,7 @@ internal class FileChooser(private val activity: MainActivity) {
     /** Drops the pending callback without answering it (activity teardown). */
     fun release() {
         callback = null
+        waitingForCameraPermission = false
     }
 
     private fun finish(results: Array<Uri>?) {
