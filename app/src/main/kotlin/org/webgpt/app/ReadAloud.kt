@@ -45,6 +45,51 @@ internal object ReadAloud {
         return out
     }
 
+    private val LIST_NUMBERED = Regex("""^(\d+)[.)]\s+(.*)$""")
+    private val LIST_BULLET = Regex("""^[-*+]\s+(.*)$""")
+
+    /**
+     * A copied list ("- item", "3. item", "- [x] item", nested items
+     * indented) rewritten for the voice. [clean] would strip the step
+     * numbers a listener needs to follow along and run every item
+     * into one breath, so here each item becomes its own sentence:
+     * numbers are kept as "3: item.", tick boxes are spoken as
+     * "Done:" / "To do:", and an item with no ending punctuation
+     * gains a full stop so the voice pauses between items. The
+     * result still goes through [chunks] for markup and length.
+     */
+    fun listForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw.lines().mapNotNull { line ->
+            var text = line.trim()
+            if (text.isEmpty()) return@mapNotNull null
+            var prefix = ""
+            val numbered = LIST_NUMBERED.matchEntire(text)
+            if (numbered != null) {
+                prefix = "${numbered.groupValues[1]}: "
+                text = numbered.groupValues[2]
+            } else {
+                val bullet = LIST_BULLET.matchEntire(text)
+                if (bullet != null) text = bullet.groupValues[1]
+            }
+            text = when {
+                text.startsWith("[x] ") || text.startsWith("[X] ") ->
+                    "Done: " + text.substring(4)
+                text.startsWith("[ ] ") -> "To do: " + text.substring(4)
+                else -> text
+            }
+            text = prefix + text
+            text = text.trim()
+            if (text.isEmpty()) {
+                null
+            } else if (text.last() in ".!?") {
+                text
+            } else {
+                "$text."
+            }
+        }.joinToString("\n")
+    }
+
     /** Markdown stripped, paragraph breaks kept as blank lines. */
     fun clean(raw: String?): String {
         if (raw.isNullOrBlank()) return ""

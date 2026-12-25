@@ -50,6 +50,33 @@ class ReadAloudTest {
     }
 
     @Test
+    fun listItemsBecomeSpokenSentences() {
+        assertEquals(
+            "Apples.\nOranges!",
+            ReadAloud.listForSpeech("- Apples\n- Oranges!"),
+        )
+        assertEquals("", ReadAloud.listForSpeech(null))
+        assertEquals("", ReadAloud.listForSpeech("  \n "))
+    }
+
+    @Test
+    fun listStepNumbersAndTickBoxesAreSpoken() {
+        val spoken = ReadAloud.listForSpeech(
+            "1. [x] Boil the water\n2. [ ] Add the tea\n  - wait four minutes"
+        )
+        assertEquals(
+            "1: Done: Boil the water.\n2: To do: Add the tea.\n" +
+                "wait four minutes.",
+            spoken,
+        )
+        // The numbers survive the markup stripping in chunks().
+        assertTrue(
+            ReadAloud.chunks(spoken).joinToString(" ")
+                .contains("1: Done: Boil the water.")
+        )
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)
