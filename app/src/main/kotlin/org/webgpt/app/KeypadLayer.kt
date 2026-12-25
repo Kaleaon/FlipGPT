@@ -2028,6 +2028,10 @@ internal class KeypadLayer(
     }
 
     private fun showMenu() {
+        // Opening the menu at all migrates a legacy (position-based)
+        // Recent list to stable keys, even if Recent itself is never
+        // opened in this build — see recentActions.
+        recentActions()
         val items = menuItems()
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.keypad_menu_title)
@@ -2063,12 +2067,30 @@ internal class KeypadLayer(
         )
     }
 
-    /** The persisted recent-actions list, newest first. */
-    private fun recentActions(): List<Int> = MenuCursor.parseRecent(
-        activity.appPrefs.getString(App.PREF_RECENT_ACTIONS, null),
-        menuItems().size,
-        setOf(MENU_RECENT_INDEX, MENU_AZ_INDEX),
-    )
+    /**
+     * The persisted recent-actions list, newest first, as menu
+     * positions. Stored by stable action key (MENU_ACTION_KEYS), so
+     * inserting a menu entry in a later build cannot remap the list
+     * onto different actions; a list an older build stored as raw
+     * positions is rewritten as keys the first time it is read.
+     */
+    private fun recentActions(): List<Int> {
+        val stored = activity.appPrefs.getString(App.PREF_RECENT_ACTIONS, null)
+        val indices = MenuCursor.parseRecentStored(
+            stored,
+            MENU_ACTION_KEYS.toList(),
+            setOf(MENU_RECENT_INDEX, MENU_AZ_INDEX),
+        )
+        if (MenuCursor.isLegacyRecent(stored)) {
+            activity.appPrefs.edit()
+                .putString(
+                    App.PREF_RECENT_ACTIONS,
+                    MenuCursor.serializeRecent(indices, MENU_ACTION_KEYS.toList()),
+                )
+                .apply()
+        }
+        return indices
+    }
 
     /**
      * The actions chosen most recently, newest first. The menu is
@@ -2255,10 +2277,16 @@ internal class KeypadLayer(
         // actions, persisted so it survives a relaunch.
         if (which != MENU_RECENT_INDEX && which != MENU_AZ_INDEX) {
             lastMenuIndex = which
-            val recents = MenuCursor.recordRecent(recentActions(), which)
-            activity.appPrefs.edit()
-                .putString(App.PREF_RECENT_ACTIONS, recents.joinToString(","))
-                .apply()
+            val chosenKey = MENU_ACTION_KEYS.getOrNull(which)
+            if (chosenKey != null) {
+                val recents = MenuCursor.recordRecentKey(
+                    recentActions().mapNotNull { MENU_ACTION_KEYS.getOrNull(it) },
+                    chosenKey,
+                )
+                activity.appPrefs.edit()
+                    .putString(App.PREF_RECENT_ACTIONS, recents.joinToString(","))
+                    .apply()
+            }
         }
         when (which) {
             0 -> focusComposer()
@@ -3363,6 +3391,37 @@ internal class KeypadLayer(
 
         /** Position of "All menu actions A-Z" in the main menu. */
         const val MENU_AZ_INDEX = 76
+
+        /**
+         * Stable key of every menu entry, in menuItems() order —
+         * the Recent actions list is stored by these keys, never by
+         * position, so inserting an entry cannot remap it. A new
+         * entry gets a new key at its position; existing keys never
+         * change, even if their label does. Must stay the same
+         * length as menuItems().
+         */
+        val MENU_ACTION_KEYS = arrayOf(
+            "composer", "paste", "line_break", "send_stop", "attach",
+            "voice", "dictate", "new_chat", "temporary", "chat_list",
+            "search_chats", "choose_model", "chat_options",
+            "highlighted_chat_options", "account", "latest", "top",
+            "next_message", "previous_message", "next_heading",
+            "previous_heading", "next_code", "previous_code",
+            "next_table", "previous_table", "next_link",
+            "previous_link", "next_image", "previous_image",
+            "next_list", "previous_list", "next_quote",
+            "previous_quote", "mark_place", "return_place", "where",
+            "reload", "forward", "text_size", "reading_speed",
+            "keep_screen", "buzz", "highlight_size", "settings",
+            "share", "share_chat", "save_chat", "copy_reply",
+            "copy_code", "copy_table", "copy_list", "copy_quote",
+            "copy_section", "copy_link", "read_reply", "read_section",
+            "read_list", "read_table", "read_quote", "read_code",
+            "regenerate", "continue", "version", "rate",
+            "edit_message", "clear_draft", "delete_word", "copy_draft",
+            "cut_draft", "undo", "redo", "caret_edge", "find", "image",
+            "signin", "recent", "az", "help",
+        )
         const val REPLY_POLL_MS = 2_500L
 
         /** "draft:<chars>" token in the helper's backState answer. */

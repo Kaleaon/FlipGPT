@@ -19,25 +19,47 @@ internal object MenuCursor {
     /**
      * [chosen] moved to the front of the recent-actions list: newest
      * first, each action once, capped at [RECENT_MAX] so the list
-     * stays one short screenful on a flip phone.
+     * stays one short screenful on a flip phone. Actions are stored
+     * by stable key, never by menu position: inserting a new entry
+     * into the menu must not silently turn yesterday's Recent list
+     * into different actions.
      */
-    fun recordRecent(existing: List<Int>, chosen: Int): List<Int> =
+    fun recordRecentKey(existing: List<String>, chosen: String): List<String> =
         (listOf(chosen) + existing.filter { it != chosen }).take(RECENT_MAX)
 
     /**
-     * The stored recent list (comma-separated menu positions) read
-     * back defensively: junk tokens, positions outside a menu of
-     * [count] entries, doorway entries ([exclude] — Recent itself and
-     * the A-Z finder are never recorded), and repeats are all
-     * dropped, so a list saved by an older build with a shorter
-     * menu can never point at the wrong action or crash the menu.
+     * The stored recent list read back as menu positions in the
+     * current menu ([keys] is the stable key of each entry, in menu
+     * order). Current builds store comma-separated keys; older
+     * builds stored positions, and a numeric token is still read as
+     * a position in this menu so the list survives the upgrade (the
+     * caller rewrites it as keys — see [isLegacyRecent]). Junk
+     * tokens, keys for actions that no longer exist, positions
+     * outside the menu, doorway entries ([exclude] — Recent itself
+     * and the A-Z finder are never recorded), and repeats are all
+     * dropped.
      */
-    fun parseRecent(stored: String?, count: Int, exclude: Set<Int>): List<Int> =
+    fun parseRecentStored(
+        stored: String?,
+        keys: List<String>,
+        exclude: Set<Int>,
+    ): List<Int> =
         stored.orEmpty().split(',')
-            .mapNotNull { it.trim().toIntOrNull() }
-            .filter { it in 0 until count && it !in exclude }
+            .mapNotNull { token ->
+                val trimmed = token.trim()
+                trimmed.toIntOrNull() ?: keys.indexOf(trimmed).takeIf { it >= 0 }
+            }
+            .filter { it in keys.indices && it !in exclude }
             .distinct()
             .take(RECENT_MAX)
+
+    /** True when [stored] still holds old-style menu positions. */
+    fun isLegacyRecent(stored: String?): Boolean =
+        stored.orEmpty().split(',').any { it.trim().toIntOrNull() != null }
+
+    /** Recent positions as the stored comma-separated keys. */
+    fun serializeRecent(indices: List<Int>, keys: List<String>): String =
+        indices.mapNotNull { keys.getOrNull(it) }.joinToString(",")
 
     /**
      * Recent positions as they should be shown: identical labels

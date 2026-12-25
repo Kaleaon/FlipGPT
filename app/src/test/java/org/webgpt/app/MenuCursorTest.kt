@@ -115,31 +115,97 @@ class MenuCursorTest {
     }
 
     @Test
-    fun recordRecentPutsTheChosenActionFirstOnce() {
-        assertEquals(listOf(3), MenuCursor.recordRecent(emptyList(), 3))
-        assertEquals(listOf(3, 1, 2), MenuCursor.recordRecent(listOf(1, 2), 3))
+    fun recordRecentKeyPutsTheChosenActionFirstOnce() {
+        assertEquals(listOf("find"), MenuCursor.recordRecentKey(emptyList(), "find"))
+        assertEquals(
+            listOf("find", "attach", "paste"),
+            MenuCursor.recordRecentKey(listOf("attach", "paste"), "find"),
+        )
         // Choosing it again moves it to the front, never duplicates.
-        assertEquals(listOf(2, 1, 3), MenuCursor.recordRecent(listOf(1, 2, 3), 2))
+        assertEquals(
+            listOf("paste", "attach", "find"),
+            MenuCursor.recordRecentKey(listOf("attach", "paste", "find"), "paste"),
+        )
     }
 
     @Test
-    fun recordRecentCapsAtEight() {
-        val full = (1..MenuCursor.RECENT_MAX).toList()
-        val next = MenuCursor.recordRecent(full, 99)
+    fun recordRecentKeyCapsAtEight() {
+        val full = (1..MenuCursor.RECENT_MAX).map { "action$it" }
+        val next = MenuCursor.recordRecentKey(full, "newest")
         assertEquals(MenuCursor.RECENT_MAX, next.size)
-        assertEquals(99, next.first())
-        assertEquals(MenuCursor.RECENT_MAX - 1, next.last())
+        assertEquals("newest", next.first())
+        assertEquals("action${MenuCursor.RECENT_MAX - 1}", next.last())
     }
 
     @Test
-    fun parseRecentDropsJunkDoorwaysAndStalePositions() {
-        assertEquals(emptyList<Int>(), MenuCursor.parseRecent(null, 78, setOf(75, 76)))
-        assertEquals(emptyList<Int>(), MenuCursor.parseRecent("", 78, setOf(75, 76)))
-        // Junk, a doorway, a repeat, and a position past the end of
-        // a shorter menu from an older build all drop out.
+    fun parseRecentStoredReadsKeysInMenuOrder() {
+        val keys = listOf("composer", "paste", "find", "recent", "az", "help")
+        assertEquals(emptyList<Int>(), MenuCursor.parseRecentStored(null, keys, setOf(3, 4)))
+        assertEquals(emptyList<Int>(), MenuCursor.parseRecentStored("", keys, setOf(3, 4)))
+        assertEquals(
+            listOf(2, 0),
+            MenuCursor.parseRecentStored("find,composer", keys, setOf(3, 4)),
+        )
+    }
+
+    @Test
+    fun parseRecentStoredSurvivesAMenuInsertion() {
+        // Stored when the menu was composer/paste/find; a later build
+        // inserts "attach" ahead of find. The same actions must come
+        // back, at their new positions — not whatever now sits at
+        // the old ones.
+        val stored = "find,paste"
+        val keysAfterInsert = listOf("composer", "paste", "attach", "find")
         assertEquals(
             listOf(3, 1),
-            MenuCursor.parseRecent("3, x, 75, 1, 3, 999, -2", 78, setOf(75, 76)),
+            MenuCursor.parseRecentStored(stored, keysAfterInsert, emptySet()),
+        )
+    }
+
+    @Test
+    fun parseRecentStoredDropsJunkDoorwaysAndRemovedActions() {
+        val keys = listOf("composer", "paste", "find", "recent", "az", "help")
+        // An unknown key, a doorway key, a repeat, and blank tokens
+        // all drop out.
+        assertEquals(
+            listOf(2, 1),
+            MenuCursor.parseRecentStored(
+                "find, gone, recent, paste, find,, ",
+                keys,
+                setOf(3, 4),
+            ),
+        )
+    }
+
+    @Test
+    fun parseRecentStoredStillReadsLegacyPositions() {
+        val keys = listOf("composer", "paste", "find", "recent", "az", "help")
+        // A list an older build stored as positions reads as those
+        // positions in this menu; junk, a doorway, a repeat, and a
+        // position past the end drop out.
+        assertEquals(
+            listOf(2, 0),
+            MenuCursor.parseRecentStored("2, x, 3, 0, 2, 999, -1", keys, setOf(3, 4)),
+        )
+        assertEquals(true, MenuCursor.isLegacyRecent("2,0"))
+        assertEquals(false, MenuCursor.isLegacyRecent("find,composer"))
+        assertEquals(false, MenuCursor.isLegacyRecent(null))
+        assertEquals(false, MenuCursor.isLegacyRecent(""))
+    }
+
+    @Test
+    fun serializeRecentRoundTripsThroughKeys() {
+        val keys = listOf("composer", "paste", "find", "recent", "az", "help")
+        assertEquals("find,composer", MenuCursor.serializeRecent(listOf(2, 0), keys))
+        // Positions outside the menu are dropped, never stored.
+        assertEquals("find", MenuCursor.serializeRecent(listOf(2, 99), keys))
+        assertEquals(
+            listOf(2, 0),
+            MenuCursor.parseRecentStored(
+                MenuCursor.serializeRecent(listOf(2, 0), keys),
+                keys,
+                setOf(3, 4),
+            ),
         )
     }
 
