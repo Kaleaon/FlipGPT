@@ -960,6 +960,39 @@ internal class KeypadLayer(
     }
 
     /**
+     * Start/end of typed text from the menu: fixing the first word
+     * of a long draft otherwise costs a Left press per character,
+     * and getting back to keep typing costs them all again — there
+     * is no Home/End key on a keypad. One entry toggles: anywhere
+     * but the very start goes to the start, choosing it again goes
+     * to the end. Same target rules as clearTypedText.
+     */
+    private fun caretEdge() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.caretEdge();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "start" -> {
+                    showKeyboard()
+                    toast(activity.getString(R.string.keypad_caret_start))
+                }
+                "end" -> {
+                    showKeyboard()
+                    toast(activity.getString(R.string.keypad_caret_end))
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_caret_menu_open)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_caret_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -1513,6 +1546,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
+            activity.getString(R.string.keypad_menu_caret_edge),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -1569,10 +1603,11 @@ internal class KeypadLayer(
                     41 -> copyTypedText()
                     42 -> undoTyping()
                     43 -> redoTyping()
-                    44 -> showFindDialog()
-                    45 -> imageActionsFromMenu()
-                    46 -> showSignInHelp()
-                    47 -> showHelp()
+                    44 -> caretEdge()
+                    45 -> showFindDialog()
+                    46 -> imageActionsFromMenu()
+                    47 -> showSignInHelp()
+                    48 -> showHelp()
                 }
             }
             .create()
@@ -2375,7 +2410,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 42;
+              var VERSION = 43;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -2977,6 +3012,67 @@ internal class KeypadLayer(
               }
               function undoTyping() { return editHistory('undo'); }
               function redoTyping() { return editHistory('redo'); }
+              // Start/end of typed text: no Home/End key on a
+              // keypad, so one menu entry toggles the caret between
+              // the two ends of the draft. Anywhere but the very
+              // start goes to the start first (fixing the first
+              // word is the usual errand); choosing it again goes
+              // to the end to keep typing. Same target rules as
+              // clearDraft. Answers start/end/menu/none.
+              function caretEdge() {
+                var el = draftTarget();
+                if (el === 'menu') return 'menu';
+                if (!el || draftTextLength(el) <= 0) return 'none';
+                var tag = (el.tagName || '').toLowerCase();
+                var atStart = false;
+                if (tag === 'input' || tag === 'textarea') {
+                  atStart = document.activeElement === el &&
+                    el.selectionStart === 0 && el.selectionEnd === 0;
+                } else if (document.activeElement === el) {
+                  var sel0 = window.getSelection();
+                  var range0 = sel0 && sel0.rangeCount ?
+                    sel0.getRangeAt(0) : null;
+                  if (range0 && range0.collapsed &&
+                      el.contains(range0.commonAncestorContainer)) {
+                    try {
+                      var pre = document.createRange();
+                      pre.selectNodeContents(el);
+                      pre.setEnd(range0.startContainer,
+                        range0.startOffset);
+                      atStart = pre.toString().length === 0;
+                    } catch (e) { atStart = false; }
+                  }
+                }
+                if (document.activeElement !== el) handOff(el);
+                if (document.activeElement !== el) return 'none';
+                if (tag === 'input' || tag === 'textarea') {
+                  var pos = atStart ? (el.value || '').length : 0;
+                  try { el.setSelectionRange(pos, pos); }
+                  catch (e) {
+                    try {
+                      el.selectionStart = el.selectionEnd = pos;
+                    } catch (e2) { return 'none'; }
+                  }
+                  el.scrollTop = atStart ? el.scrollHeight : 0;
+                  el.scrollLeft = atStart ? el.scrollWidth : 0;
+                } else {
+                  try {
+                    var sel = window.getSelection();
+                    var range = document.createRange();
+                    range.selectNodeContents(el);
+                    range.collapse(!atStart);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                  } catch (e) { return 'none'; }
+                  el.scrollTop = atStart ? el.scrollHeight : 0;
+                  if (el.scrollIntoView) {
+                    try {
+                      el.scrollIntoView({ block: 'nearest' });
+                    } catch (e) {}
+                  }
+                }
+                return atStart ? 'end' : 'start';
+              }
               // The topmost open page menu/popover/modal, if any. These
               // are what Back must close before it pauses typing,
               // navigates, or exits; a non-modal dialog (a banner) is
@@ -3278,6 +3374,7 @@ internal class KeypadLayer(
                 deleteLastWord: deleteLastWord,
                 undoTyping: undoTyping,
                 redoTyping: redoTyping,
+                caretEdge: caretEdge,
                 replaceLast: function (s) {
                   deleteBackward();
                   return insertText(s);
