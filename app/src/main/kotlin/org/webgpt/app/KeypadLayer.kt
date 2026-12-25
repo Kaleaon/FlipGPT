@@ -3077,14 +3077,43 @@ internal class KeypadLayer(
                 false
             }
         }
+        wireDialogTextBox(input, dialog) { submitFind() }
+    }
+
+    /**
+     * Typing in a native dialog box (Find in page, page prompt):
+     * Center/Enter submits, and multi-tap feeds the box when it is
+     * on, so a dialog box is never less typeable than the page.
+     */
+    internal fun wireDialogTextBox(
+        input: EditText,
+        dialog: androidx.appcompat.app.AlertDialog,
+        onSubmit: () -> Unit,
+    ) {
+        // An IME may report Enter as an editor action instead of a
+        // key; that submits too (callers guard against double-submit).
+        input.setOnEditorActionListener { _, actionId, event ->
+            val enterKey = event != null &&
+                event.action == KeyEvent.ACTION_DOWN &&
+                (event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE || enterKey
+            ) {
+                onSubmit()
+                true
+            } else {
+                false
+            }
+        }
         if (multiTapEnabled()) {
             // Multi-tap is on because this phone's IME sends raw digits
             // instead of letters; that IME would do the same in this
-            // native box, leaving Find untypeable on exactly the phones
+            // native box, leaving it untypeable on exactly the phones
             // that need the bridge. Feed the box from the same MultiTap
             // machine as the page, and keep the soft keyboard (touch
             // keys a keypad phone cannot reach) out of the way.
-            wireFindMultiTap(input, dialog) { submitFind() }
+            wireFindMultiTap(input, dialog) { onSubmit() }
         } else {
             input.setOnKeyListener { _, code, event ->
                 if (code == KeyEvent.KEYCODE_DPAD_CENTER ||
@@ -3094,7 +3123,7 @@ internal class KeypadLayer(
                     if (event.action == KeyEvent.ACTION_DOWN &&
                         event.repeatCount == 0
                     ) {
-                        submitFind()
+                        onSubmit()
                     }
                     true
                 } else {

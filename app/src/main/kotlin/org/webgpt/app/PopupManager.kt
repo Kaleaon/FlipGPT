@@ -8,6 +8,8 @@ import android.util.Log
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -225,6 +227,26 @@ internal class PopupManager(private val activity: MainActivity) {
             override fun onPermissionRequest(request: PermissionRequest) {
                 activity.webPermissions.handle(request)
             }
+
+            // Same page-dialog handling as the main view (JsDialogs):
+            // a sign-in popup asking confirm/prompt must be answerable
+            // on the keypad too.
+            override fun onJsAlert(
+                view: WebView, url: String?, message: String?, result: JsResult,
+            ): Boolean = JsDialogs.alert(activity, url, message, result)
+
+            override fun onJsConfirm(
+                view: WebView, url: String?, message: String?, result: JsResult,
+            ): Boolean = JsDialogs.confirm(activity, url, message, result)
+
+            override fun onJsPrompt(
+                view: WebView, url: String?, message: String?,
+                defaultValue: String?, result: JsPromptResult,
+            ): Boolean = JsDialogs.prompt(activity, url, message, defaultValue, result)
+
+            override fun onJsBeforeUnload(
+                view: WebView, url: String?, message: String?, result: JsResult,
+            ): Boolean = JsDialogs.beforeUnload(activity, url, message, result)
 
             override fun onShowFileChooser(
                 webView: WebView,
