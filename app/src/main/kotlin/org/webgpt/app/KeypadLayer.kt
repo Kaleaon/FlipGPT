@@ -1785,6 +1785,70 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Orientation in a long chat: after all the Next/Previous jumps
+     * it is easy to lose track of where the reading line sits. The
+     * helper reports the message there (or the highlighted one while
+     * it is on screen), whose turn it is, the section heading above
+     * the reading line, and how far through the chat the scroller
+     * sits. Read-only: nothing moves, nothing is highlighted.
+     */
+    private fun whereAmI() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.whereAmI();"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val heading = result.substringAfter('\n', "").trim()
+            val parts = head.split("|")
+            val pos = parts.getOrNull(0)?.split("/")
+            val index = pos?.getOrNull(0)?.toIntOrNull()
+            val total = pos?.getOrNull(1)?.toIntOrNull()
+            when {
+                index != null && total != null -> {
+                    val who = activity.getString(
+                        when (parts.getOrNull(1)) {
+                            "user" -> R.string.keypad_where_you
+                            "assistant" -> R.string.keypad_where_chatgpt
+                            else -> R.string.keypad_where_message
+                        }
+                    )
+                    val percent = parts.getOrNull(2)?.toIntOrNull() ?: -1
+                    toast(
+                        when {
+                            heading.isNotEmpty() && percent >= 0 ->
+                                activity.getString(
+                                    R.string.keypad_where_full,
+                                    who, index, total, heading, percent,
+                                )
+                            heading.isNotEmpty() ->
+                                activity.getString(
+                                    R.string.keypad_where_section,
+                                    who, index, total, heading,
+                                )
+                            percent >= 0 ->
+                                activity.getString(
+                                    R.string.keypad_where_percent,
+                                    who, index, total, percent,
+                                )
+                            else ->
+                                activity.getString(
+                                    R.string.keypad_where_plain,
+                                    who, index, total,
+                                )
+                        }
+                    )
+                }
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_where_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_where_typing))
+                else -> toast(activity.getString(R.string.keypad_where_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -2000,6 +2064,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_quote),
             activity.getString(R.string.keypad_menu_mark_place),
             activity.getString(R.string.keypad_menu_return_place),
+            activity.getString(R.string.keypad_menu_where),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -2113,41 +2178,42 @@ internal class KeypadLayer(
                     32 -> jumpQuote(-1)
                     33 -> markPlace()
                     34 -> returnToMarkedPlace()
-                    35 -> targetView()?.reload()
-                    36 -> goForward()
-                    37 -> cycleTextSize()
-                    38 -> toggleKeepScreenOn()
-                    39 -> toggleBuzzOnReply()
-                    40 -> toggleBigHighlight()
-                    41 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    42 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    43 -> shareChatText()
-                    44 -> saveChatText()
-                    45 -> copyMessage()
-                    46 -> copyCodeBlock()
-                    47 -> copyTable()
-                    48 -> copyList()
-                    49 -> copyQuote()
-                    50 -> copySection()
-                    51 -> copyHighlightedLink()
-                    52 -> readMessage()
-                    53 -> readSection()
-                    54 -> regenerateReply()
-                    55 -> continueReply()
-                    56 -> replyVersion()
-                    57 -> rateReply()
-                    58 -> editMessage()
-                    59 -> clearTypedText()
-                    60 -> deleteLastWord()
-                    61 -> copyTypedText()
-                    62 -> cutTypedText()
-                    63 -> undoTyping()
-                    64 -> redoTyping()
-                    65 -> caretEdge()
-                    66 -> showFindDialog()
-                    67 -> imageActionsFromMenu()
-                    68 -> showSignInHelp()
-                    69 -> showHelp()
+                    35 -> whereAmI()
+                    36 -> targetView()?.reload()
+                    37 -> goForward()
+                    38 -> cycleTextSize()
+                    39 -> toggleKeepScreenOn()
+                    40 -> toggleBuzzOnReply()
+                    41 -> toggleBigHighlight()
+                    42 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    43 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    44 -> shareChatText()
+                    45 -> saveChatText()
+                    46 -> copyMessage()
+                    47 -> copyCodeBlock()
+                    48 -> copyTable()
+                    49 -> copyList()
+                    50 -> copyQuote()
+                    51 -> copySection()
+                    52 -> copyHighlightedLink()
+                    53 -> readMessage()
+                    54 -> readSection()
+                    55 -> regenerateReply()
+                    56 -> continueReply()
+                    57 -> replyVersion()
+                    58 -> rateReply()
+                    59 -> editMessage()
+                    60 -> clearTypedText()
+                    61 -> deleteLastWord()
+                    62 -> copyTypedText()
+                    63 -> cutTypedText()
+                    64 -> undoTyping()
+                    65 -> redoTyping()
+                    66 -> caretEdge()
+                    67 -> showFindDialog()
+                    68 -> imageActionsFromMenu()
+                    69 -> showSignInHelp()
+                    70 -> showHelp()
                 }
             }
             .create()
@@ -3068,7 +3134,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 52;
+              var VERSION = 53;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -4136,6 +4202,81 @@ internal class KeypadLayer(
                   }
                   clearStrayFocus();
                   return scrollWithin(null, dir, true);
+                },
+                whereAmI: function () {
+                  // Orientation without moving anything: which
+                  // message is at the reading line, whose turn it
+                  // is, the section heading above that line, and
+                  // how far through the chat the scroller sits.
+                  // The highlighted message wins only while it is
+                  // actually on screen — a stale off-screen cursor
+                  // must not claim a place the user is not looking
+                  // at (same rule as Mark this place). A page menu
+                  // or typing owns the screen first, like the jumps.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var msgs = placeMessages();
+                  if (!msgs.length) return 'none';
+                  var anchor = 72;
+                  var idx = -1;
+                  if (cursor) {
+                    for (var c = 0; c < msgs.length; c++) {
+                      if (msgs[c] === cursor ||
+                          (msgs[c].contains && msgs[c].contains(cursor))) {
+                        var cr = msgs[c].getBoundingClientRect();
+                        if (cr.bottom > 0 &&
+                            cr.top < window.innerHeight) idx = c;
+                        break;
+                      }
+                    }
+                  }
+                  if (idx < 0) {
+                    for (var i = 0; i < msgs.length; i++) {
+                      var r = msgs[i].getBoundingClientRect();
+                      if (r.top <= anchor && r.bottom > anchor) {
+                        idx = i; break;
+                      }
+                      if (r.top > anchor) {
+                        idx = i > 0 ? i - 1 : i; break;
+                      }
+                    }
+                    if (idx < 0) idx = msgs.length - 1;
+                  }
+                  var msg = msgs[idx];
+                  var role = (msg.getAttribute(
+                    'data-message-author-role') || '').toLowerCase();
+                  if (role !== 'user' && role !== 'assistant') {
+                    role = 'other';
+                  }
+                  var heading = '';
+                  var heads = msg.querySelectorAll(
+                    'h1,h2,h3,h4,[role="heading"]');
+                  for (var h = 0; h < heads.length; h++) {
+                    if (!visible(heads[h])) continue;
+                    if (heads[h].getBoundingClientRect().top >
+                        anchor + 8) break;
+                    var text = (heads[h].innerText ||
+                      heads[h].textContent || '')
+                      .replace(/\s+/g, ' ').trim();
+                    if (text) heading = text;
+                  }
+                  if (heading.length > 80) {
+                    heading = heading.slice(0, 80).trim();
+                  }
+                  var percent = -1;
+                  var scroller = placeScroller(msg);
+                  if (scroller) {
+                    var max = scroller.scrollHeight -
+                      scroller.clientHeight;
+                    if (max > 40) {
+                      percent = Math.round(
+                        100 * scroller.scrollTop / max);
+                      if (percent < 0) percent = 0;
+                      if (percent > 100) percent = 100;
+                    }
+                  }
+                  return (idx + 1) + '/' + msgs.length + '|' + role +
+                    '|' + percent + '\n' + heading;
                 },
                 jumpMessage: function (dir) {
                   // Message-to-message reading: land on the start of
