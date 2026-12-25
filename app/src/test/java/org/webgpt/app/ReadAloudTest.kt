@@ -165,6 +165,20 @@ class ReadAloudTest {
     }
 
     @Test
+    fun readingSpeedCyclesAndSanitizes() {
+        assertEquals(115, ReadAloud.nextRatePercent(100))
+        assertEquals(75, ReadAloud.nextRatePercent(150))
+        assertEquals(90, ReadAloud.nextRatePercent(75))
+        // A stored value that is not a menu step reads as normal,
+        // so cycling from it goes to the step above normal.
+        assertEquals(100, ReadAloud.sanitizeRatePercent(42))
+        assertEquals(115, ReadAloud.nextRatePercent(42))
+        assertEquals(1.0f, ReadAloud.rateMultiplier(100), 0.001f)
+        assertEquals(0.75f, ReadAloud.rateMultiplier(75), 0.001f)
+        assertEquals(1.0f, ReadAloud.rateMultiplier(999), 0.001f)
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)

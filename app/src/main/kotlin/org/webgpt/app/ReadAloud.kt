@@ -15,6 +15,24 @@ internal object ReadAloud {
     /** Chunk ceiling; the engine limit is ~4000, smaller stops sooner. */
     const val MAX_CHUNK = 1000
 
+    /** Reading speeds the menu cycles through, as percent of normal. */
+    val RATE_PERCENTS = listOf(75, 90, 100, 115, 130, 150)
+    const val DEFAULT_RATE_PERCENT = 100
+
+    /** A stored speed that is not a menu step falls back to normal. */
+    fun sanitizeRatePercent(percent: Int): Int =
+        if (percent in RATE_PERCENTS) percent else DEFAULT_RATE_PERCENT
+
+    /** Next menu speed up, wrapping from fastest back to slowest. */
+    fun nextRatePercent(percent: Int): Int {
+        val index = RATE_PERCENTS.indexOf(sanitizeRatePercent(percent))
+        return RATE_PERCENTS[(index + 1) % RATE_PERCENTS.size]
+    }
+
+    /** Engine multiplier for a stored speed (100 percent = 1.0). */
+    fun rateMultiplier(percent: Int): Float =
+        sanitizeRatePercent(percent) / 100f
+
     private val IMAGE = Regex("""!\[([^\]]*)\]\([^)]*\)""")
     private val LINK = Regex("""\[([^\]]+)\]\([^)]*\)""")
     private val HEADING = Regex("""^#{1,6}\s+""")

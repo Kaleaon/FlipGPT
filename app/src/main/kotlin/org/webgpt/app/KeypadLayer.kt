@@ -2074,6 +2074,15 @@ internal class KeypadLayer(
                 ),
             ),
             activity.getString(
+                R.string.keypad_menu_reading_speed,
+                ReadAloud.sanitizeRatePercent(
+                    activity.appPrefs.getInt(
+                        App.PREF_READING_SPEED,
+                        ReadAloud.DEFAULT_RATE_PERCENT,
+                    )
+                ),
+            ),
+            activity.getString(
                 if (activity.keepScreenOnEnabled()) {
                     R.string.keypad_menu_keep_screen_on
                 } else {
@@ -2210,42 +2219,43 @@ internal class KeypadLayer(
                     36 -> targetView()?.reload()
                     37 -> goForward()
                     38 -> cycleTextSize()
-                    39 -> toggleKeepScreenOn()
-                    40 -> toggleBuzzOnReply()
-                    41 -> toggleBigHighlight()
-                    42 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    43 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    44 -> shareChatText()
-                    45 -> saveChatText()
-                    46 -> copyMessage()
-                    47 -> copyCodeBlock()
-                    48 -> copyTable()
-                    49 -> copyList()
-                    50 -> copyQuote()
-                    51 -> copySection()
-                    52 -> copyHighlightedLink()
-                    53 -> readMessage()
-                    54 -> readSection()
-                    55 -> readList()
-                    56 -> readTable()
-                    57 -> readQuote()
-                    58 -> readCodeBlock()
-                    59 -> regenerateReply()
-                    60 -> continueReply()
-                    61 -> replyVersion()
-                    62 -> rateReply()
-                    63 -> editMessage()
-                    64 -> clearTypedText()
-                    65 -> deleteLastWord()
-                    66 -> copyTypedText()
-                    67 -> cutTypedText()
-                    68 -> undoTyping()
-                    69 -> redoTyping()
-                    70 -> caretEdge()
-                    71 -> showFindDialog()
-                    72 -> imageActionsFromMenu()
-                    73 -> showSignInHelp()
-                    74 -> showHelp()
+                    39 -> cycleReadingSpeed()
+                    40 -> toggleKeepScreenOn()
+                    41 -> toggleBuzzOnReply()
+                    42 -> toggleBigHighlight()
+                    43 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    44 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    45 -> shareChatText()
+                    46 -> saveChatText()
+                    47 -> copyMessage()
+                    48 -> copyCodeBlock()
+                    49 -> copyTable()
+                    50 -> copyList()
+                    51 -> copyQuote()
+                    52 -> copySection()
+                    53 -> copyHighlightedLink()
+                    54 -> readMessage()
+                    55 -> readSection()
+                    56 -> readList()
+                    57 -> readTable()
+                    58 -> readQuote()
+                    59 -> readCodeBlock()
+                    60 -> regenerateReply()
+                    61 -> continueReply()
+                    62 -> replyVersion()
+                    63 -> rateReply()
+                    64 -> editMessage()
+                    65 -> clearTypedText()
+                    66 -> deleteLastWord()
+                    67 -> copyTypedText()
+                    68 -> cutTypedText()
+                    69 -> undoTyping()
+                    70 -> redoTyping()
+                    71 -> caretEdge()
+                    72 -> showFindDialog()
+                    73 -> imageActionsFromMenu()
+                    74 -> showSignInHelp()
+                    75 -> showHelp()
                 }
             }
             .create()
@@ -2772,6 +2782,14 @@ internal class KeypadLayer(
     private fun enqueueSpeech(engine: TextToSpeech, text: String) {
         val chunks = ReadAloud.chunks(text)
         if (chunks.isEmpty()) return
+        engine.setSpeechRate(
+            ReadAloud.rateMultiplier(
+                activity.appPrefs.getInt(
+                    App.PREF_READING_SPEED,
+                    ReadAloud.DEFAULT_RATE_PERCENT,
+                )
+            )
+        )
         speaking = true
         var queued = true
         chunks.forEachIndexed { index, chunk ->
@@ -3044,6 +3062,24 @@ internal class KeypadLayer(
         activity.webViewOrNull?.settings?.textZoom = next
         activity.popups.topPopup()?.settings?.textZoom = next
         toast(activity.getString(R.string.keypad_text_size_set, next))
+    }
+
+    /**
+     * Reading speed: the phone voice at its default pace is too fast
+     * for code and tables and too slow for a long prose answer, and
+     * there is no slider to drag on a keypad. Cycles 75-150 percent,
+     * persisted; applied when speech is queued, so a change made
+     * mid-read takes effect from the next read.
+     */
+    private fun cycleReadingSpeed() {
+        val next = ReadAloud.nextRatePercent(
+            activity.appPrefs.getInt(
+                App.PREF_READING_SPEED,
+                ReadAloud.DEFAULT_RATE_PERCENT,
+            )
+        )
+        activity.appPrefs.edit().putInt(App.PREF_READING_SPEED, next).apply()
+        toast(activity.getString(R.string.keypad_reading_speed_set, next))
     }
 
     /**
