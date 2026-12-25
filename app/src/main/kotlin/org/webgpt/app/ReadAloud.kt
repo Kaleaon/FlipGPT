@@ -189,8 +189,12 @@ internal object ReadAloud {
             if (text.isEmpty()) {
                 "Line ${index + 1}: blank line."
             } else {
-                val indent = line.takeWhile { it == ' ' || it == '\t' }
-                    .sumOf { if (it == '\t') 4 else 1 }
+                var indent = 0
+                for (ch in line) {
+                    if (ch == ' ') indent += 1
+                    else if (ch == '\t') indent += 4
+                    else break
+                }
                 val prefix = if (indent > 0) {
                     "Line ${index + 1}, indent $indent: "
                 } else {
