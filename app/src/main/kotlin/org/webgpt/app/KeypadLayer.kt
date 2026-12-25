@@ -891,6 +891,93 @@ internal class KeypadLayer(
         }
     }
 
+
+    /**
+     * Cut typed text from the menu: moving a draft to another chat
+     * meant Copy typed text, reopen the menu, Clear typed text and
+     * confirm — three trips with the draft at risk in between, and
+     * no Ctrl+X on a keypad. The clipboard is set FIRST from the
+     * same draftText read Copy uses (same target rules: field being
+     * edited, else composer, never behind an open page menu/modal,
+     * never a password, over-long refused whole); only then is the
+     * box cleared through clearDraft. If the clear does not land,
+     * the toast says the copy is safe and the draft is still there
+     * — the text is never held only in the page being emptied.
+     */
+    private fun cutTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank()) {
+                        toast(activity.getString(R.string.keypad_cut_draft_none))
+                    } else {
+                        val clipboard =
+                            activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as? ClipboardManager
+                        if (clipboard == null) {
+                            toast(
+                                activity.getString(
+                                    R.string.keypad_cut_draft_failed
+                                )
+                            )
+                        } else {
+                            clipboard.setPrimaryClip(
+                                ClipData.newPlainText("FlipGPT draft", text)
+                            )
+                            webView.evaluateJavascript(
+                                helperJs() +
+                                    "\nwindow.__flipgpt.clearDraft();"
+                            ) { cleared ->
+                                val count =
+                                    cleared?.trim()?.toIntOrNull() ?: -1
+                                if (count > 0) {
+                                    showKeyboard()
+                                    toast(
+                                        activity.getString(
+                                            R.string.keypad_draft_cut,
+                                            text.length
+                                        )
+                                    )
+                                } else {
+                                    toast(
+                                        activity.getString(
+                                            R.string.keypad_cut_copied_only,
+                                            text.length
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_cut_draft_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_cut_draft_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_cut_draft_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_cut_draft_none)
+                )
+            }
+        }
+    }
+
     /**
      * Undo typing from the menu: a keypad has no Ctrl+Z, so one
      * wrong Clear, Delete last word or paste had no way back. Asks
@@ -1544,6 +1631,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_clear_draft),
             activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_copy_draft),
+            activity.getString(R.string.keypad_menu_cut_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
             activity.getString(R.string.keypad_menu_caret_edge),
@@ -1601,13 +1689,14 @@ internal class KeypadLayer(
                     39 -> clearTypedText()
                     40 -> deleteLastWord()
                     41 -> copyTypedText()
-                    42 -> undoTyping()
-                    43 -> redoTyping()
-                    44 -> caretEdge()
-                    45 -> showFindDialog()
-                    46 -> imageActionsFromMenu()
-                    47 -> showSignInHelp()
-                    48 -> showHelp()
+                    42 -> cutTypedText()
+                    43 -> undoTyping()
+                    44 -> redoTyping()
+                    45 -> caretEdge()
+                    46 -> showFindDialog()
+                    47 -> imageActionsFromMenu()
+                    48 -> showSignInHelp()
+                    49 -> showHelp()
                 }
             }
             .create()
