@@ -1530,6 +1530,57 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous link in the conversation. Links in
+     * a reply are Left/Right stops, but they sit among every button
+     * in the thread, and Copy highlighted link needs the orange
+     * cursor already on one — reaching a specific citation meant
+     * stepping the whole page. Landing on the link itself makes
+     * Center open it and Copy highlighted link take exactly that
+     * address; the toast names it.
+     */
+    private fun jumpLink(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpLink(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_link_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_link_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_link_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_link_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_link_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_link_typing))
+                else -> toast(activity.getString(R.string.keypad_link_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1735,6 +1786,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_code),
             activity.getString(R.string.keypad_menu_next_table),
             activity.getString(R.string.keypad_menu_previous_table),
+            activity.getString(R.string.keypad_menu_next_link),
+            activity.getString(R.string.keypad_menu_previous_link),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1828,37 +1881,39 @@ internal class KeypadLayer(
                     22 -> jumpCodeBlock(-1)
                     23 -> jumpTable(1)
                     24 -> jumpTable(-1)
-                    25 -> targetView()?.reload()
-                    26 -> goForward()
-                    27 -> cycleTextSize()
-                    28 -> toggleKeepScreenOn()
-                    29 -> toggleBuzzOnReply()
-                    30 -> toggleBigHighlight()
-                    31 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    32 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    33 -> shareChatText()
-                    34 -> saveChatText()
-                    35 -> copyMessage()
-                    36 -> copyCodeBlock()
-                    37 -> copyTable()
-                    38 -> copyHighlightedLink()
-                    39 -> readMessage()
-                    40 -> regenerateReply()
-                    41 -> continueReply()
-                    42 -> replyVersion()
-                    43 -> rateReply()
-                    44 -> editMessage()
-                    45 -> clearTypedText()
-                    46 -> deleteLastWord()
-                    47 -> copyTypedText()
-                    48 -> cutTypedText()
-                    49 -> undoTyping()
-                    50 -> redoTyping()
-                    51 -> caretEdge()
-                    52 -> showFindDialog()
-                    53 -> imageActionsFromMenu()
-                    54 -> showSignInHelp()
-                    55 -> showHelp()
+                    25 -> jumpLink(1)
+                    26 -> jumpLink(-1)
+                    27 -> targetView()?.reload()
+                    28 -> goForward()
+                    29 -> cycleTextSize()
+                    30 -> toggleKeepScreenOn()
+                    31 -> toggleBuzzOnReply()
+                    32 -> toggleBigHighlight()
+                    33 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    34 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    35 -> shareChatText()
+                    36 -> saveChatText()
+                    37 -> copyMessage()
+                    38 -> copyCodeBlock()
+                    39 -> copyTable()
+                    40 -> copyHighlightedLink()
+                    41 -> readMessage()
+                    42 -> regenerateReply()
+                    43 -> continueReply()
+                    44 -> replyVersion()
+                    45 -> rateReply()
+                    46 -> editMessage()
+                    47 -> clearTypedText()
+                    48 -> deleteLastWord()
+                    49 -> copyTypedText()
+                    50 -> cutTypedText()
+                    51 -> undoTyping()
+                    52 -> redoTyping()
+                    53 -> caretEdge()
+                    54 -> showFindDialog()
+                    55 -> imageActionsFromMenu()
+                    56 -> showSignInHelp()
+                    57 -> showHelp()
                 }
             }
             .create()
@@ -2661,7 +2716,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 46;
+              var VERSION = 47;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -3955,6 +4010,66 @@ internal class KeypadLayer(
                     title = title.slice(0, 60) + '...';
                   }
                   return (idx + 1) + '/' + tables.length + '\n' + title;
+                },
+                jumpLink: function (dir) {
+                  // Link-to-link reading: citations in a reply are
+                  // Left/Right stops among every button in the
+                  // thread, and Copy highlighted link needs the
+                  // cursor already on one. Only links inside a
+                  // message count (drawer/header links are chrome,
+                  // not sources), with the same address rules as
+                  // highlightedLink — script/data addresses are
+                  // page machinery. Anchor rule matches jumpTable:
+                  // Previous mid-thread first returns to the link
+                  // above the reading line.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] a[href]');
+                  var links = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    if (!/^(https?|mailto|tel):/i.test(
+                        String(el.href || ''))) continue;
+                    links.push(el);
+                  }
+                  if (!links.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < links.length; n++) {
+                      if (links[n].getBoundingClientRect().top >
+                          anchor + 8) { target = links[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < links.length; s2++) {
+                      var stop = links[s2].getBoundingClientRect().top;
+                      if (links[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = links.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (links[p].getBoundingClientRect().top <
+                          anchor - 8) { target = links[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var title = (target.innerText ||
+                    target.textContent || '').replace(/\s+/g, ' ').trim();
+                  if (!title && target.getAttribute) {
+                    title = (target.getAttribute('aria-label') ||
+                      target.getAttribute('title') || '')
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  if (!title) title = String(target.href || '');
+                  if (title.length > 60) {
+                    title = title.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + links.length + '\n' + title;
                 },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
