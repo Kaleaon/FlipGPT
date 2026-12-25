@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="28dp"
-            android:text="FlipGPT — D-pad Up/Down moves, Center selects"
+            android:text="FlipGPT — D-pad Up/Down moves (wraps at the ends), Center selects"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
@@ -158,6 +158,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/webview_manager_button"
                     android:foreground="@drawable/keypad_focus_foreground"
+                    android:nextFocusUp="@id/apply_button"
                     android:nextFocusDown="@id/webview_optimize_switch"
                     android:nextFocusForward="@id/webview_optimize_switch"
                     android:layout_width="match_parent"
@@ -510,6 +511,8 @@
             android:id="@+id/apply_button"
             android:foreground="@drawable/keypad_focus_foreground"
             android:nextFocusUp="@id/check_update_button"
+            android:nextFocusDown="@id/webview_manager_button"
+            android:nextFocusForward="@id/webview_manager_button"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:text="Apply &amp; restart app"

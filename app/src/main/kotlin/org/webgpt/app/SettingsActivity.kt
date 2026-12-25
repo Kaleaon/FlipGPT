@@ -23,6 +23,19 @@ class SettingsActivity : Activity() {
     /** Verified update waiting on the unknown-sources permission. */
     private var pendingInstall: SelfUpdater.Verified? = null
 
+    /**
+     * An update check or download is running. The button is dimmed
+     * and its clicks ignored while busy, but it is never disabled:
+     * disabling the focused view drops D-pad focus to nothing, and
+     * on a keypad phone there is no touch to land it again.
+     */
+    private var updateBusy = false
+
+    private fun setUpdateBusy(busy: Boolean) {
+        updateBusy = busy
+        checkUpdateButton.alpha = if (busy) 0.5f else 1f
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
@@ -104,8 +117,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun checkForUpdates() {
+        if (updateBusy) return
+        setUpdateBusy(true)
         updateStatus.setText(R.string.update_checking)
-        checkUpdateButton.isEnabled = false
         UpdateChecker.checkForUpdates(appVersion) { available, latest, page, apkUrl, apkSize, error ->
             runOnUiThread { showUpdateResult(available, latest, page, apkUrl, apkSize, error) }
         }
@@ -119,7 +133,7 @@ class SettingsActivity : Activity() {
         apkSize: Long,
         errorMessage: String?
     ) {
-        checkUpdateButton.isEnabled = true
+        setUpdateBusy(false)
         when {
             errorMessage != null -> updateStatus.text = "Check failed: $errorMessage"
             !updateAvailable ->
@@ -160,7 +174,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun downloadUpdate(apkUrl: String, apkSize: Long) {
-        checkUpdateButton.isEnabled = false
+        if (updateBusy) return
+        setUpdateBusy(true)
         updateStatus.setText(R.string.update_downloading)
         SelfUpdater.downloadAndVerify(
             this, apkUrl, apkSize,
@@ -175,7 +190,7 @@ class SettingsActivity : Activity() {
             },
             onDone = { result ->
                 runOnUiThread {
-                    checkUpdateButton.isEnabled = true
+                    setUpdateBusy(false)
                     when (result) {
                         is SelfUpdater.Result.Ok -> askInstall(result.verified)
                         is SelfUpdater.Result.Failed -> {
