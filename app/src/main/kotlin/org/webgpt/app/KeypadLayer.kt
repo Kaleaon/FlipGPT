@@ -1681,6 +1681,56 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous quote in the conversation. Quoted
+     * passages are where a reply cites its source text, but reaching
+     * a specific older one meant paging through the thread. Landing
+     * on the quote itself makes Copy quote take exactly that one;
+     * the toast names its first words. A quote inside a quote is
+     * part of the outer quote, not a separate stop.
+     */
+    private fun jumpQuote(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpQuote(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_quote_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_quote_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_quote_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_quote_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_quote_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_quote_typing))
+                else -> toast(activity.getString(R.string.keypad_quote_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1892,6 +1942,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_image),
             activity.getString(R.string.keypad_menu_next_list),
             activity.getString(R.string.keypad_menu_previous_list),
+            activity.getString(R.string.keypad_menu_next_quote),
+            activity.getString(R.string.keypad_menu_previous_quote),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1929,6 +1981,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_table),
             activity.getString(R.string.keypad_menu_copy_list),
+            activity.getString(R.string.keypad_menu_copy_quote),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
@@ -1992,38 +2045,41 @@ internal class KeypadLayer(
                     28 -> jumpImage(-1)
                     29 -> jumpList(1)
                     30 -> jumpList(-1)
-                    31 -> targetView()?.reload()
-                    32 -> goForward()
-                    33 -> cycleTextSize()
-                    34 -> toggleKeepScreenOn()
-                    35 -> toggleBuzzOnReply()
-                    36 -> toggleBigHighlight()
-                    37 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    38 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    39 -> shareChatText()
-                    40 -> saveChatText()
-                    41 -> copyMessage()
-                    42 -> copyCodeBlock()
-                    43 -> copyTable()
-                    44 -> copyList()
-                    45 -> copyHighlightedLink()
-                    46 -> readMessage()
-                    47 -> regenerateReply()
-                    48 -> continueReply()
-                    49 -> replyVersion()
-                    50 -> rateReply()
-                    51 -> editMessage()
-                    52 -> clearTypedText()
-                    53 -> deleteLastWord()
-                    54 -> copyTypedText()
-                    55 -> cutTypedText()
-                    56 -> undoTyping()
-                    57 -> redoTyping()
-                    58 -> caretEdge()
-                    59 -> showFindDialog()
-                    60 -> imageActionsFromMenu()
-                    61 -> showSignInHelp()
-                    62 -> showHelp()
+                    31 -> jumpQuote(1)
+                    32 -> jumpQuote(-1)
+                    33 -> targetView()?.reload()
+                    34 -> goForward()
+                    35 -> cycleTextSize()
+                    36 -> toggleKeepScreenOn()
+                    37 -> toggleBuzzOnReply()
+                    38 -> toggleBigHighlight()
+                    39 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    40 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    41 -> shareChatText()
+                    42 -> saveChatText()
+                    43 -> copyMessage()
+                    44 -> copyCodeBlock()
+                    45 -> copyTable()
+                    46 -> copyList()
+                    47 -> copyQuote()
+                    48 -> copyHighlightedLink()
+                    49 -> readMessage()
+                    50 -> regenerateReply()
+                    51 -> continueReply()
+                    52 -> replyVersion()
+                    53 -> rateReply()
+                    54 -> editMessage()
+                    55 -> clearTypedText()
+                    56 -> deleteLastWord()
+                    57 -> copyTypedText()
+                    58 -> cutTypedText()
+                    59 -> undoTyping()
+                    60 -> redoTyping()
+                    61 -> caretEdge()
+                    62 -> showFindDialog()
+                    63 -> imageActionsFromMenu()
+                    64 -> showSignInHelp()
+                    65 -> showHelp()
                 }
             }
             .create()
@@ -2243,6 +2299,36 @@ internal class KeypadLayer(
                 toast(
                     activity.getString(
                         R.string.keypad_list_copied,
+                        text.count { it == '\n' } + 1,
+                        text.length,
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Copy a quote to the clipboard as quoted lines (each line
+     * starts with "> "), so a cited passage pastes into notes or
+     * another chat still marked as a quote. Copy message flattens
+     * it into the surrounding prose. The helper picks the
+     * highlighted quote/message's first quote, else the quote on
+     * screen, else the newest reply's last quote — message quotes
+     * only.
+     */
+    private fun copyQuote() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.quoteText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_quote))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT quote", text))
+                toast(
+                    activity.getString(
+                        R.string.keypad_quote_copied,
                         text.count { it == '\n' } + 1,
                         text.length,
                     )
@@ -2856,7 +2942,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 49;
+              var VERSION = 50;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -4331,6 +4417,65 @@ internal class KeypadLayer(
                   }
                   return (idx + 1) + '/' + lists.length + '\n' + title;
                 },
+                jumpQuote: function (dir) {
+                  // Quote-to-quote reading: a quoted passage is
+                  // where a reply cites its source, but a specific
+                  // older one meant paging through the thread, and
+                  // Copy quote needs the cursor on the right one.
+                  // Only quotes inside a message count, a quote
+                  // inside a quote is part of the outer one rather
+                  // than its own stop, blank quotes are skipped,
+                  // and the anchor rule matches jumpList.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] blockquote');
+                  var quotes = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    if (!(el.textContent || '').trim()) continue;
+                    var nested = false;
+                    for (var j = 0; j < quotes.length; j++) {
+                      if (quotes[j].contains &&
+                          quotes[j].contains(el)) {
+                        nested = true; break;
+                      }
+                    }
+                    if (!nested) quotes.push(el);
+                  }
+                  if (!quotes.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < quotes.length; n++) {
+                      if (quotes[n].getBoundingClientRect().top >
+                          anchor + 8) { target = quotes[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < quotes.length; s2++) {
+                      var stop = quotes[s2].getBoundingClientRect().top;
+                      if (quotes[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = quotes.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (quotes[p].getBoundingClientRect().top <
+                          anchor - 8) { target = quotes[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var title = (target.innerText ||
+                    target.textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                  if (title.length > 60) {
+                    title = title.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + quotes.length + '\n' + title;
+                },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
                   ensureStyle();
@@ -4376,7 +4521,8 @@ internal class KeypadLayer(
                       (cur.tagName || '').toLowerCase() === 'pre' ||
                       (cur.tagName || '').toLowerCase() === 'table' ||
                       (cur.tagName || '').toLowerCase() === 'ul' ||
-                      (cur.tagName || '').toLowerCase() === 'ol') {
+                      (cur.tagName || '').toLowerCase() === 'ol' ||
+                      (cur.tagName || '').toLowerCase() === 'blockquote') {
                     // Center on a whole message (highlighted by a
                     // Next/Previous message jump) steps into it —
                     // its first button/link — never a click on the
@@ -6193,6 +6339,94 @@ internal class KeypadLayer(
                   }
                   for (var m = lists.length - 1; m >= 0; m--) {
                     var anyText = listText(lists[m]);
+                    if (anyText) return anyText;
+                  }
+                  return null;
+                },
+                quoteText: function () {
+                  function isQuote(node) {
+                    return (node && node.tagName || '')
+                      .toLowerCase() === 'blockquote';
+                  }
+                  function quoteText(quote) {
+                    if (!quote) return null;
+                    var raw = quote.innerText ||
+                      quote.textContent || '';
+                    var lines = raw.split('\n').map(function (ln) {
+                      return ln.replace(/\s+/g, ' ').trim();
+                    }).filter(function (ln) { return ln; });
+                    if (!lines.length) return null;
+                    var text = lines.map(function (ln) {
+                      return '> ' + ln;
+                    }).join('\n');
+                    return text.length > 100000 ?
+                      text.slice(0, 100000) : text;
+                  }
+                  function messageQuotes(root) {
+                    var els = (root || document).querySelectorAll(
+                      '[data-message-author-role] blockquote');
+                    var top = [];
+                    for (var i = 0; i < els.length; i++) {
+                      var nested = false;
+                      for (var j = 0; j < top.length; j++) {
+                        if (top[j].contains &&
+                            top[j].contains(els[i])) {
+                          nested = true; break;
+                        }
+                      }
+                      if (!nested) top.push(els[i]);
+                    }
+                    return top;
+                  }
+                  // Highlighted quote (or cursor inside one): the
+                  // outermost quote around it. Highlighted message:
+                  // its first quote.
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur, outermost = null;
+                    while (node && node !== document.body) {
+                      if (isQuote(node)) outermost = node;
+                      node = node.parentElement || node.parentNode;
+                    }
+                    if (outermost) {
+                      var own = quoteText(outermost);
+                      if (own) return own;
+                    }
+                    if (cur.querySelectorAll) {
+                      var inCur = cur.querySelectorAll('blockquote');
+                      for (var i = 0; i < inCur.length; i++) {
+                        var inText = quoteText(inCur[i]);
+                        if (inText) return inText;
+                      }
+                    }
+                  }
+                  // Else the message quote most on screen right now.
+                  var quotes = messageQuotes(document);
+                  var best = null, bestScore = 0;
+                  for (var j = 0; j < quotes.length; j++) {
+                    if (!visible(quotes[j])) continue;
+                    var r = quotes[j].getBoundingClientRect();
+                    var score = Math.min(r.bottom, window.innerHeight) -
+                      Math.max(r.top, 0);
+                    if (score > bestScore && quoteText(quotes[j])) {
+                      bestScore = score; best = quotes[j];
+                    }
+                  }
+                  if (best) return quoteText(best);
+                  // Else the newest reply's last quote, then the
+                  // newest message quote.
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var inTurn = messageQuotes(
+                      turns[turns.length - 1]);
+                    for (var t = inTurn.length - 1; t >= 0; t--) {
+                      var turnText = quoteText(inTurn[t]);
+                      if (turnText) return turnText;
+                    }
+                  }
+                  for (var m = quotes.length - 1; m >= 0; m--) {
+                    var anyText = quoteText(quotes[m]);
                     if (anyText) return anyText;
                   }
                   return null;
