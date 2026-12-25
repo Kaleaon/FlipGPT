@@ -2038,6 +2038,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_table),
             activity.getString(R.string.keypad_menu_copy_list),
             activity.getString(R.string.keypad_menu_copy_quote),
+            activity.getString(R.string.keypad_menu_copy_section),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
@@ -2120,24 +2121,25 @@ internal class KeypadLayer(
                     47 -> copyTable()
                     48 -> copyList()
                     49 -> copyQuote()
-                    50 -> copyHighlightedLink()
-                    51 -> readMessage()
-                    52 -> regenerateReply()
-                    53 -> continueReply()
-                    54 -> replyVersion()
-                    55 -> rateReply()
-                    56 -> editMessage()
-                    57 -> clearTypedText()
-                    58 -> deleteLastWord()
-                    59 -> copyTypedText()
-                    60 -> cutTypedText()
-                    61 -> undoTyping()
-                    62 -> redoTyping()
-                    63 -> caretEdge()
-                    64 -> showFindDialog()
-                    65 -> imageActionsFromMenu()
-                    66 -> showSignInHelp()
-                    67 -> showHelp()
+                    50 -> copySection()
+                    51 -> copyHighlightedLink()
+                    52 -> readMessage()
+                    53 -> regenerateReply()
+                    54 -> continueReply()
+                    55 -> replyVersion()
+                    56 -> rateReply()
+                    57 -> editMessage()
+                    58 -> clearTypedText()
+                    59 -> deleteLastWord()
+                    60 -> copyTypedText()
+                    61 -> cutTypedText()
+                    62 -> undoTyping()
+                    63 -> redoTyping()
+                    64 -> caretEdge()
+                    65 -> showFindDialog()
+                    66 -> imageActionsFromMenu()
+                    67 -> showSignInHelp()
+                    68 -> showHelp()
                 }
             }
             .create()
@@ -2387,6 +2389,38 @@ internal class KeypadLayer(
                 toast(
                     activity.getString(
                         R.string.keypad_quote_copied,
+                        text.count { it == '\n' } + 1,
+                        text.length,
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Copy one section of a reply — its heading plus everything
+     * under it until the next heading at the same level — so the
+     * part that matters pastes into notes without the whole answer
+     * around it. The helper picks the highlighted heading (or the
+     * section the cursor sits in, or a highlighted message's first
+     * section), else the section at the reading line, else the
+     * newest reply's first section — message headings only, never
+     * page chrome. Next/Previous heading lands the cursor first to
+     * choose an older section.
+     */
+    private fun copySection() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.sectionText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_section))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT section", text))
+                toast(
+                    activity.getString(
+                        R.string.keypad_section_copied,
                         text.count { it == '\n' } + 1,
                         text.length,
                     )
@@ -3000,7 +3034,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 51;
+              var VERSION = 52;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6587,6 +6621,202 @@ internal class KeypadLayer(
                     if (anyText) return anyText;
                   }
                   return null;
+                },
+                sectionText: function () {
+                  // One section of a reply: its heading plus the
+                  // blocks under it, stopping at the next heading
+                  // at the same or a higher level (subsections ride
+                  // along). Copy message takes the whole answer;
+                  // this takes just the part being read. Only
+                  // headings inside a message count — page chrome
+                  // is not a section of the conversation.
+                  function isHeading(node) {
+                    if (!node) return false;
+                    var tag = (node.tagName || '').toLowerCase();
+                    if (/^h[1-6]$/.test(tag)) return true;
+                    return !!(node.getAttribute &&
+                      node.getAttribute('role') === 'heading');
+                  }
+                  function level(node) {
+                    var tag = (node.tagName || '').toLowerCase();
+                    if (/^h[1-6]$/.test(tag)) return Number(tag.slice(1));
+                    var aria = node.getAttribute ?
+                      Number(node.getAttribute('aria-level')) : 0;
+                    return aria >= 1 && aria <= 6 ? aria : 2;
+                  }
+                  function clean(el) {
+                    return (el.innerText || el.textContent || '')
+                      .replace(/\s+/g, ' ').trim();
+                  }
+                  function messageOf(el) {
+                    return el && el.closest ?
+                      el.closest('[data-message-author-role]') : null;
+                  }
+                  function headings() {
+                    var els = document.querySelectorAll(
+                      'h1,h2,h3,h4,h5,h6,[role="heading"]');
+                    var heads = [];
+                    for (var i = 0; i < els.length; i++) {
+                      var el = els[i];
+                      if (!messageOf(el) || !visible(el) ||
+                          !clean(el)) continue;
+                      var nested = false;
+                      for (var j = 0; j < heads.length; j++) {
+                        if (heads[j].contains &&
+                            heads[j].contains(el)) {
+                          nested = true; break;
+                        }
+                      }
+                      if (!nested) heads.push(el);
+                    }
+                    return heads;
+                  }
+                  function blockText(el) {
+                    var tag = (el.tagName || '').toLowerCase();
+                    if (tag === 'table') {
+                      var rows = el.querySelectorAll ?
+                        el.querySelectorAll('tr') : [];
+                      var out = [];
+                      for (var r = 0; r < rows.length; r++) {
+                        var cells = rows[r].querySelectorAll ?
+                          rows[r].querySelectorAll('th,td') : [];
+                        var parts = [];
+                        for (var c = 0; c < cells.length; c++) {
+                          parts.push(clean(cells[c]));
+                        }
+                        if (parts.join('')) out.push(parts.join(' | '));
+                      }
+                      return out.join('\n');
+                    }
+                    if (tag === 'pre') {
+                      var code = el.querySelector ?
+                        el.querySelector('code') : null;
+                      return ((code || el).textContent || '')
+                        .replace(/\s+$/, '');
+                    }
+                    var lines = (el.innerText || el.textContent || '')
+                      .split('\n').map(function (ln) {
+                        return ln.replace(/\s+/g, ' ').trim();
+                      }).filter(function (ln) { return ln; });
+                    if (!lines.length) return '';
+                    if (tag === 'blockquote') {
+                      return lines.map(function (ln) {
+                        return '> ' + ln;
+                      }).join('\n');
+                    }
+                    if (tag === 'li') {
+                      return lines.map(function (ln, idx) {
+                        return (idx === 0 ? '- ' : '  ') + ln;
+                      }).join('\n');
+                    }
+                    return lines.join('\n');
+                  }
+                  function extract(head) {
+                    var msg = messageOf(head);
+                    var lines = [clean(head)];
+                    if (!msg || !msg.querySelectorAll) {
+                      return lines[0] || null;
+                    }
+                    var els = msg.querySelectorAll('*');
+                    var started = false, included = [];
+                    for (var i = 0; i < els.length; i++) {
+                      var el = els[i];
+                      if (el === head) { started = true; continue; }
+                      if (!started) continue;
+                      if (head.contains && head.contains(el)) continue;
+                      var covered = false;
+                      for (var k = 0; k < included.length; k++) {
+                        if (included[k].contains &&
+                            included[k].contains(el)) {
+                          covered = true; break;
+                        }
+                      }
+                      if (covered) continue;
+                      if (isHeading(el)) {
+                        if (level(el) <= level(head)) break;
+                        if (clean(el)) {
+                          lines.push(clean(el));
+                          included.push(el);
+                        }
+                        continue;
+                      }
+                      var tag = (el.tagName || '').toLowerCase();
+                      if (['p', 'pre', 'blockquote', 'li', 'table']
+                          .indexOf(tag) < 0) continue;
+                      var text = blockText(el);
+                      if (text && text.trim()) {
+                        lines.push(text);
+                        included.push(el);
+                      }
+                    }
+                    var joined = lines.join('\n\n');
+                    return joined.length > 100000 ?
+                      joined.slice(0, 100000) : joined;
+                  }
+                  var heads = headings();
+                  if (!heads.length) return null;
+                  // Highlighted heading, the section the cursor
+                  // sits in, or a highlighted message's first
+                  // section.
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur;
+                    while (node && node !== document.body) {
+                      if (isHeading(node) &&
+                          heads.indexOf(node) >= 0) {
+                        return extract(node);
+                      }
+                      node = node.parentElement || node.parentNode;
+                    }
+                    var msg = (cur.getAttribute &&
+                        cur.getAttribute('data-message-author-role')) ?
+                      cur : messageOf(cur);
+                    if (msg) {
+                      var inMsg = heads.filter(function (h) {
+                        return messageOf(h) === msg;
+                      });
+                      if (inMsg.length) {
+                        if (cur === msg) return extract(inMsg[0]);
+                        var pick = inMsg[0];
+                        for (var i = 0; i < inMsg.length; i++) {
+                          var before = inMsg[i].compareDocumentPosition ?
+                            (inMsg[i].compareDocumentPosition(cur) & 4) :
+                            (inMsg[i].getBoundingClientRect().top <=
+                              cur.getBoundingClientRect().top);
+                          if (before) pick = inMsg[i];
+                        }
+                        return extract(pick);
+                      }
+                    }
+                  }
+                  // Else the section at the reading line, then the
+                  // first heading on screen, then the newest
+                  // reply's first section.
+                  var atLine = null;
+                  for (var a = 0; a < heads.length; a++) {
+                    var hr = heads[a].getBoundingClientRect();
+                    var mr = messageOf(heads[a])
+                      .getBoundingClientRect();
+                    if (hr.top <= 80 && mr.bottom > 0) atLine = heads[a];
+                  }
+                  if (atLine) return extract(atLine);
+                  for (var b = 0; b < heads.length; b++) {
+                    var br = heads[b].getBoundingClientRect();
+                    if (br.bottom > 0 && br.top < window.innerHeight) {
+                      return extract(heads[b]);
+                    }
+                  }
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var last = turns[turns.length - 1];
+                    for (var t = 0; t < heads.length; t++) {
+                      if (messageOf(heads[t]) === last) {
+                        return extract(heads[t]);
+                      }
+                    }
+                  }
+                  return extract(heads[0]);
                 },
                 highlightedLink: function () {
                   // Only the link under the orange cursor (stepped
