@@ -90,6 +90,53 @@ internal object ReadAloud {
         }.joinToString("\n")
     }
 
+    /**
+     * A copied table (tab-separated rows, header row first — the
+     * shape Copy table hands over) rewritten for the voice. Read
+     * cell by cell, a table is just values with nothing saying
+     * which column each belongs to, so the header row is announced
+     * once and then paired with every cell: "Row 1: Name: Apple,
+     * Color: red." Empty cells are skipped rather than spoken as
+     * a blank, a cell past the last header (or under a blank one)
+     * is spoken on its own, and a one-row table is just its cells.
+     * The result still goes through [chunks] for markup and length.
+     */
+    fun tableForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val rows = raw.lines().map { line ->
+            line.split("\t").map { cell ->
+                cell.replace(WHITESPACE, " ").trim()
+                    .trimEnd('.', ',', ';', ':')
+            }
+        }.filter { row -> row.any { it.isNotEmpty() } }
+        if (rows.isEmpty()) return ""
+        if (rows.size == 1) {
+            return rows[0].filter { it.isNotEmpty() }
+                .joinToString(", ") + "."
+        }
+        val headers = rows[0]
+        val spoken = mutableListOf<String>()
+        val named = headers.filter { it.isNotEmpty() }
+        if (named.isNotEmpty()) {
+            spoken.add("Columns: " + named.joinToString(", ") + ".")
+        }
+        var rowNumber = 0
+        for (row in rows.drop(1)) {
+            val cells = row.mapIndexedNotNull { index, cell ->
+                if (cell.isEmpty()) {
+                    null
+                } else {
+                    val header = headers.getOrNull(index).orEmpty()
+                    if (header.isEmpty()) cell else "$header: $cell"
+                }
+            }
+            if (cells.isEmpty()) continue
+            rowNumber++
+            spoken.add("Row $rowNumber: " + cells.joinToString(", ") + ".")
+        }
+        return spoken.joinToString("\n")
+    }
+
     /** Markdown stripped, paragraph breaks kept as blank lines. */
     fun clean(raw: String?): String {
         if (raw.isNullOrBlank()) return ""

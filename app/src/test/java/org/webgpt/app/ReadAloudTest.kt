@@ -77,6 +77,42 @@ class ReadAloudTest {
     }
 
     @Test
+    fun tableRowsAreSpokenWithTheirHeaders() {
+        val spoken = ReadAloud.tableForSpeech(
+            "Name\tColor\nApple\tred\nPear\tgreen."
+        )
+        assertEquals(
+            "Columns: Name, Color.\n" +
+                "Row 1: Name: Apple, Color: red.\n" +
+                "Row 2: Name: Pear, Color: green.",
+            spoken,
+        )
+        assertEquals("", ReadAloud.tableForSpeech(null))
+        assertEquals("", ReadAloud.tableForSpeech("  \n\t\n"))
+    }
+
+    @Test
+    fun tableEmptyCellsAndExtraCellsDoNotBreakSpeech() {
+        // A blank cell is skipped, a cell past the last header and
+        // one under a blank header are spoken on their own, and an
+        // all-blank row does not consume a row number.
+        val spoken = ReadAloud.tableForSpeech(
+            "Name\t\tNote\nApple\t\tcrisp\textra\n\t\t\nPear\tyellow\t"
+        )
+        assertEquals(
+            "Columns: Name, Note.\n" +
+                "Row 1: Name: Apple, Note: crisp, extra.\n" +
+                "Row 2: Name: Pear, yellow.",
+            spoken,
+        )
+        // A one-row table is just its cells, no invented headers.
+        assertEquals(
+            "Apple, red.",
+            ReadAloud.tableForSpeech("Apple\tred"),
+        )
+    }
+
+    @Test
     fun paragraphsMergeUntilTheLimit() {
         val chunks = ReadAloud.chunks("One.\n\nTwo.\n\nThree.", maxLength = 10)
         assertEquals(listOf("One. Two.", "Three."), chunks)

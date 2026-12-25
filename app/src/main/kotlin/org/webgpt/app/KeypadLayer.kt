@@ -2126,6 +2126,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_read_list
                 }
             ),
+            activity.getString(
+                if (speaking || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
+                    R.string.keypad_menu_read_table
+                }
+            ),
             activity.getString(R.string.keypad_menu_regenerate),
             activity.getString(R.string.keypad_menu_continue),
             activity.getString(R.string.keypad_menu_version),
@@ -2206,22 +2213,23 @@ internal class KeypadLayer(
                     53 -> readMessage()
                     54 -> readSection()
                     55 -> readList()
-                    56 -> regenerateReply()
-                    57 -> continueReply()
-                    58 -> replyVersion()
-                    59 -> rateReply()
-                    60 -> editMessage()
-                    61 -> clearTypedText()
-                    62 -> deleteLastWord()
-                    63 -> copyTypedText()
-                    64 -> cutTypedText()
-                    65 -> undoTyping()
-                    66 -> redoTyping()
-                    67 -> caretEdge()
-                    68 -> showFindDialog()
-                    69 -> imageActionsFromMenu()
-                    70 -> showSignInHelp()
-                    71 -> showHelp()
+                    56 -> readTable()
+                    57 -> regenerateReply()
+                    58 -> continueReply()
+                    59 -> replyVersion()
+                    60 -> rateReply()
+                    61 -> editMessage()
+                    62 -> clearTypedText()
+                    63 -> deleteLastWord()
+                    64 -> copyTypedText()
+                    65 -> cutTypedText()
+                    66 -> undoTyping()
+                    67 -> redoTyping()
+                    68 -> caretEdge()
+                    69 -> showFindDialog()
+                    70 -> imageActionsFromMenu()
+                    71 -> showSignInHelp()
+                    72 -> showHelp()
                 }
             }
             .create()
@@ -2611,6 +2619,32 @@ internal class KeypadLayer(
             val text = ReadAloud.listForSpeech(parseJsString(value))
             if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_list_read))
+            } else {
+                speakReply(text)
+            }
+        }
+    }
+
+    /**
+     * Read one table aloud — the same table Copy table takes
+     * (highlighted message's first, else the table on screen, else
+     * the newest reply's last) — so a comparison can be followed by
+     * ear instead of column by column on a 480px screen. Each cell
+     * is spoken with its column header ([ReadAloud.tableForSpeech]);
+     * Next/Previous table picks an older one. While anything is
+     * already reading, this entry stops it, like the other reads.
+     */
+    private fun readTable() {
+        if (speaking || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.tableText();") { value ->
+            val text = ReadAloud.tableForSpeech(parseJsString(value))
+            if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_table_read))
             } else {
                 speakReply(text)
             }
