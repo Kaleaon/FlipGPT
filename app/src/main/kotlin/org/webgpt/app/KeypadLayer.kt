@@ -1128,6 +1128,35 @@ internal class KeypadLayer(
     }
 
     /**
+     * Remove attachment from the menu: an attached file sits by the
+     * message box with a small x button — a touch target a keypad
+     * user could only reach by stepping the highlight onto exactly
+     * that button. The helper presses only a remove control tied to
+     * the composer (labelled for an attachment/file, or inside the
+     * composer form), never a chat/message delete elsewhere on the
+     * page, and refuses behind an open page menu. One attachment per
+     * choice, so removing several is a deliberate repeat.
+     */
+    private fun removeAttachment() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.removeAttachment();"
+        ) { value ->
+            when (parseJsString(value)) {
+                "removed" -> toast(
+                    activity.getString(R.string.keypad_remove_attachment_done)
+                )
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_remove_attachment_menu)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_remove_attachment_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Temporary chat on/off from the menu. The page's own toggle is a
      * small header icon, so turning a one-off private chat on (or back
      * off) meant stepping the highlight through the whole page to find
@@ -2159,6 +2188,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_line_break),
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
+            activity.getString(R.string.keypad_menu_remove_attachment),
             activity.getString(R.string.keypad_menu_voice),
             activity.getString(R.string.keypad_menu_dictate),
             activity.getString(R.string.keypad_menu_new_chat),
@@ -2328,81 +2358,82 @@ internal class KeypadLayer(
             2 -> insertLineBreakFromMenu()
             3 -> sendOrStop()
             4 -> attachFile()
-            5 -> toggleVoice()
-            6 -> dictateMessage()
-            7 -> evalMain("newChat()")
-            8 -> toggleTemporaryChat()
-            9 -> toggleChatList()
-            10 -> searchChats()
-            11 -> chooseModel()
-            12 -> chatOptions()
-            13 -> highlightedChatOptions()
-            14 -> accountMenu()
+            5 -> removeAttachment()
+            6 -> toggleVoice()
+            7 -> dictateMessage()
+            8 -> evalMain("newChat()")
+            9 -> toggleTemporaryChat()
+            10 -> toggleChatList()
+            11 -> searchChats()
+            12 -> chooseModel()
+            13 -> chatOptions()
+            14 -> highlightedChatOptions()
+            15 -> accountMenu()
             // Long threads: Up/Down pages 65% at a time, so the
             // ends of a chat need a one-step jump from the menu.
-            15 -> eval("scrollEdge(1)")
-            16 -> eval("scrollEdge(-1)")
-            17 -> jumpMessage(1)
-            18 -> jumpMessage(-1)
-            19 -> jumpHeading(1)
-            20 -> jumpHeading(-1)
-            21 -> jumpCodeBlock(1)
-            22 -> jumpCodeBlock(-1)
-            23 -> jumpTable(1)
-            24 -> jumpTable(-1)
-            25 -> jumpLink(1)
-            26 -> jumpLink(-1)
-            27 -> jumpImage(1)
-            28 -> jumpImage(-1)
-            29 -> jumpList(1)
-            30 -> jumpList(-1)
-            31 -> jumpQuote(1)
-            32 -> jumpQuote(-1)
-            33 -> markPlace()
-            34 -> returnToMarkedPlace()
-            35 -> whereAmI()
-            36 -> targetView()?.reload()
-            37 -> goForward()
-            38 -> cycleTextSize()
-            39 -> cycleReadingSpeed()
-            40 -> toggleKeepScreenOn()
-            41 -> toggleBuzzOnReply()
-            42 -> toggleBigHighlight()
-            43 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            44 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-            45 -> shareChatText()
-            46 -> saveChatText()
-            47 -> copyMessage()
-            48 -> copyCodeBlock()
-            49 -> copyTable()
-            50 -> copyList()
-            51 -> copyQuote()
-            52 -> copySection()
-            53 -> copyHighlightedLink()
-            54 -> readMessage()
-            55 -> readSection()
-            56 -> readList()
-            57 -> readTable()
-            58 -> readQuote()
-            59 -> readCodeBlock()
-            60 -> regenerateReply()
-            61 -> continueReply()
-            62 -> replyVersion()
-            63 -> rateReply()
-            64 -> editMessage()
-            65 -> clearTypedText()
-            66 -> deleteLastWord()
-            67 -> copyTypedText()
-            68 -> cutTypedText()
-            69 -> undoTyping()
-            70 -> redoTyping()
-            71 -> caretEdge()
-            72 -> showFindDialog()
-            73 -> imageActionsFromMenu()
-            74 -> showSignInHelp()
-            75 -> showMenuRecent()
-            76 -> showMenuAlphabetical()
-            77 -> showHelp()
+            16 -> eval("scrollEdge(1)")
+            17 -> eval("scrollEdge(-1)")
+            18 -> jumpMessage(1)
+            19 -> jumpMessage(-1)
+            20 -> jumpHeading(1)
+            21 -> jumpHeading(-1)
+            22 -> jumpCodeBlock(1)
+            23 -> jumpCodeBlock(-1)
+            24 -> jumpTable(1)
+            25 -> jumpTable(-1)
+            26 -> jumpLink(1)
+            27 -> jumpLink(-1)
+            28 -> jumpImage(1)
+            29 -> jumpImage(-1)
+            30 -> jumpList(1)
+            31 -> jumpList(-1)
+            32 -> jumpQuote(1)
+            33 -> jumpQuote(-1)
+            34 -> markPlace()
+            35 -> returnToMarkedPlace()
+            36 -> whereAmI()
+            37 -> targetView()?.reload()
+            38 -> goForward()
+            39 -> cycleTextSize()
+            40 -> cycleReadingSpeed()
+            41 -> toggleKeepScreenOn()
+            42 -> toggleBuzzOnReply()
+            43 -> toggleBigHighlight()
+            44 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            45 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+            46 -> shareChatText()
+            47 -> saveChatText()
+            48 -> copyMessage()
+            49 -> copyCodeBlock()
+            50 -> copyTable()
+            51 -> copyList()
+            52 -> copyQuote()
+            53 -> copySection()
+            54 -> copyHighlightedLink()
+            55 -> readMessage()
+            56 -> readSection()
+            57 -> readList()
+            58 -> readTable()
+            59 -> readQuote()
+            60 -> readCodeBlock()
+            61 -> regenerateReply()
+            62 -> continueReply()
+            63 -> replyVersion()
+            64 -> rateReply()
+            65 -> editMessage()
+            66 -> clearTypedText()
+            67 -> deleteLastWord()
+            68 -> copyTypedText()
+            69 -> cutTypedText()
+            70 -> undoTyping()
+            71 -> redoTyping()
+            72 -> caretEdge()
+            73 -> showFindDialog()
+            74 -> imageActionsFromMenu()
+            75 -> showSignInHelp()
+            76 -> showMenuRecent()
+            77 -> showMenuAlphabetical()
+            78 -> showHelp()
         }
     }
 
@@ -3513,10 +3544,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 75
+        const val MENU_RECENT_INDEX = 76
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 76
+        const val MENU_AZ_INDEX = 77
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3528,6 +3559,7 @@ internal class KeypadLayer(
          */
         val MENU_ACTION_KEYS = arrayOf(
             "composer", "paste", "line_break", "send_stop", "attach",
+            "remove_attachment",
             "voice", "dictate", "new_chat", "temporary", "chat_list",
             "search_chats", "choose_model", "chat_options",
             "highlighted_chat_options", "account", "latest", "top",
@@ -3613,7 +3645,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 53;
+              var VERSION = 54;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -5574,7 +5606,7 @@ internal class KeypadLayer(
                     // A search mention inside a message is content,
                     // not the control.
                     if (el.closest && el.closest(
-                        '[data-message-author-role]')) continue;
+                        '[data-message-author-role],aside,nav')) continue;
                     var testid = (el.getAttribute('data-testid') || '')
                       .toLowerCase();
                     var label = ((el.getAttribute('aria-label') || '') +
@@ -6815,6 +6847,62 @@ internal class KeypadLayer(
                   if (!target) return 'none';
                   clickTarget(target);
                   return 'opening';
+                },
+                removeAttachment: function () {
+                  if (openMenu()) return 'menu';
+                  var box = composer();
+                  // A control labelled for removing an attachment
+                  // may sit just outside the composer form, but a
+                  // bare remove/x only counts inside it (where the
+                  // attachment chips live), and a delete button in
+                  // the chat list or under a message is never
+                  // pressed from here.
+                  var form = box && box.closest ? box.closest('form') : null;
+                  var els = document.querySelectorAll(
+                    'button,[role="button"]');
+                  var strong = null, weak = null;
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (el.disabled || !visible(el)) continue;
+                    if (el.getAttribute &&
+                        el.getAttribute('aria-disabled') === 'true') continue;
+                    if (el.closest && el.closest(
+                        '[data-message-author-role],aside,nav')) continue;
+                    var label = ((el.getAttribute('aria-label') || '') +
+                      ' ' + (el.getAttribute('title') || '') + ' ' +
+                      (el.getAttribute('data-testid') || '')).toLowerCase();
+                    var inForm = !!(form && form.contains(el));
+                    if (!strong &&
+                        /(remove|delete|clear)[^.]{0,24}(attachment|file|image|photo|upload)/.test(label)) {
+                      strong = el;
+                    } else if (!weak && inForm &&
+                        (label.trim() === 'remove' ||
+                         label.trim() === 'remove file' ||
+                         label.trim() === 'x')) {
+                      // A bare remove/x only counts inside the
+                      // composer form, where the attachment chips
+                      // live; the same label elsewhere is some
+                      // other control entirely.
+                      weak = el;
+                    }
+                  }
+                  var target = strong || weak;
+                  if (!target) return 'none';
+                  clickTarget(target);
+                  // The chip (and the clicked button) is gone: do
+                  // not leave the orange cursor on a removed node.
+                  if (!target.isConnected || !visible(target)) {
+                    cursor = null;
+                    unmark();
+                    var typing = realFocus();
+                    if (!typing || !isEditable(typing)) {
+                      clearRealFocus();
+                      if (box && box.isConnected && visible(box)) {
+                        mark(box, true);
+                      }
+                    }
+                  }
+                  return 'removed';
                 },
                 conversationText: function () {
                   var turns = document.querySelectorAll(
