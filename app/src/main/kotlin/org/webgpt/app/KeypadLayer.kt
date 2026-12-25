@@ -797,6 +797,9 @@ internal class KeypadLayer(
                         .create()
                     dialog.rightSoftkeyIsBack()
                     dialog.show()
+                    // Cancel starts focused: Center by reflex keeps
+                    // the draft; clearing takes a deliberate move.
+                    dialog.focusNegativeButton()
                 }
             }
         }
@@ -1909,6 +1912,9 @@ internal class KeypadLayer(
                     .create()
                 dialog.rightSoftkeyIsBack()
                 dialog.show()
+                // Cancel starts focused: Center by reflex pastes
+                // nothing; pasting takes a deliberate move.
+                dialog.focusNegativeButton()
             }
             PasteText.Action.PASTE -> if (text != null) insertPastedText(text)
         }
@@ -3355,6 +3361,7 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
+        dialog.focusPositiveButton()
     }
 
     private fun showHelp() {
@@ -3365,6 +3372,7 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
+        dialog.focusPositiveButton()
     }
 
     private fun toast(message: String) {
@@ -7434,6 +7442,10 @@ internal object GoogleSignInGuard {
                             .create()
                         dialog.rightSoftkeyIsBack()
                         dialog.show()
+                        // Stay starts focused: this dialog appears
+                        // unasked, so Center by reflex must not
+                        // navigate away from the sign-in page.
+                        dialog.focusNegativeButton()
                     }
                 }
             }

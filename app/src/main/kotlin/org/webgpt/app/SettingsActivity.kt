@@ -154,7 +154,10 @@ class SettingsActivity : Activity() {
                     .setNegativeButton(R.string.update_later, null)
                     .show()
                 dialog.rightSoftkeyIsBack()
-                dialog.focusPositiveButton()
+                // Later starts focused: downloading, opening,
+                // installing or allowing installs takes a
+                // deliberate move, never Center by reflex.
+                dialog.focusNegativeButton()
             }
             releaseUrl != null -> {
                 // Release exists but carries no APK: browser fallback.
@@ -166,7 +169,10 @@ class SettingsActivity : Activity() {
                     .setNegativeButton(R.string.update_later, null)
                     .show()
                 dialog.rightSoftkeyIsBack()
-                dialog.focusPositiveButton()
+                // Later starts focused: downloading, opening,
+                // installing or allowing installs takes a
+                // deliberate move, never Center by reflex.
+                dialog.focusNegativeButton()
             }
             else ->
                 updateStatus.text = getString(R.string.update_up_to_date) + " (v$appVersion)"
@@ -216,7 +222,10 @@ class SettingsActivity : Activity() {
             .setNegativeButton(R.string.update_later, null)
             .show()
         dialog.rightSoftkeyIsBack()
-        dialog.focusPositiveButton()
+        // Later starts focused: downloading, opening,
+        // installing or allowing installs takes a
+        // deliberate move, never Center by reflex.
+        dialog.focusNegativeButton()
     }
 
     private fun startInstall(verified: SelfUpdater.Verified) {
@@ -240,7 +249,10 @@ class SettingsActivity : Activity() {
                 .setNegativeButton(R.string.update_later, null)
                 .show()
             dialog.rightSoftkeyIsBack()
-            dialog.focusPositiveButton()
+            // Later starts focused: downloading, opening,
+            // installing or allowing installs takes a
+            // deliberate move, never Center by reflex.
+            dialog.focusNegativeButton()
             return
         }
         try {
