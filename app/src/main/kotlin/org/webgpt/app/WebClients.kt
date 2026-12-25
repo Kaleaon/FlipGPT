@@ -139,7 +139,7 @@ internal class WebClients(private val activity: MainActivity) {
             failingUrl: String?,
         ) {
             // The legacy callback fires for the main frame only.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) showOfflineDialog()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) showOfflineDialog(failingUrl)
         }
 
         override fun onReceivedError(
@@ -149,7 +149,7 @@ internal class WebClients(private val activity: MainActivity) {
         ) {
             // Main frame only, so a failed subresource of the SPA does not raise the dialog.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request.isForMainFrame) {
-                showOfflineDialog()
+                showOfflineDialog(request.url?.toString())
             }
         }
 
@@ -229,19 +229,34 @@ internal class WebClients(private val activity: MainActivity) {
         }
     }
 
-    /** Offline dialog with retry, shown for main-frame load failures. */
-    private fun showOfflineDialog() {
+    /**
+     * Offline dialog with retry, shown for main-frame load failures.
+     * Retry returns to the chat that failed (see [OfflineRetry]),
+     * never to a sign-in address and never just to the home page
+     * while a chat was opening.
+     */
+    private fun showOfflineDialog(failingUrl: String?) {
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed || offlineDialog != null) return@runOnUiThread
             val loadingScreen = activity.loadingScreen
             loadingScreen.overlay.visibility = android.view.View.GONE
             // The overlay is hidden, so its infinite animators would only tick under the dialog.
             loadingScreen.stopLogoAnimation()
+            val retryTarget = OfflineRetry.target(failingUrl, lastSiteUrl)
             offlineDialog = MaterialAlertDialogBuilder(activity)
-                .setTitle("Connection problem")
-                .setMessage("Couldn't load ${SiteConfig.HOME_HOST}. Check your internet connection and try again.")
+                .setTitle(R.string.offline_title)
+                .setMessage(
+                    activity.getString(
+                        if (retryTarget == SiteConfig.HOME_URL) {
+                            R.string.offline_body_home
+                        } else {
+                            R.string.offline_body_chat
+                        },
+                        SiteConfig.HOME_HOST,
+                    )
+                )
                 .setCancelable(false)
-                .setPositiveButton("Retry") { _, _ ->
+                .setPositiveButton(R.string.offline_retry) { _, _ ->
                     offlineDialog = null
                     activity.initialLoadComplete = false
                     // The overlay was hidden while the dialog was up: restart
@@ -249,9 +264,9 @@ internal class WebClients(private val activity: MainActivity) {
                     loadingScreen.overlay.visibility = android.view.View.VISIBLE
                     loadingScreen.startLogoAnimation()
                     loadingScreen.syncProgressBar()
-                    activity.webView.loadSiteUrl(SiteConfig.HOME_URL)
+                    activity.webView.loadSiteUrl(retryTarget)
                 }
-                .setNegativeButton("Close app") { _, _ ->
+                .setNegativeButton(R.string.offline_close) { _, _ ->
                     offlineDialog = null
                     activity.finishAffinity()
                 }
