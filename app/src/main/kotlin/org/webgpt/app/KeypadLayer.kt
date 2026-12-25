@@ -1430,6 +1430,56 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous code block in the conversation.
+     * Copy code block could only take the highlighted message's
+     * first block, the one on screen, or the newest — reaching a
+     * specific older block meant paging to it first. Landing the
+     * orange highlight on the block itself makes Copy code block
+     * take exactly that one; the toast names its first line.
+     */
+    private fun jumpCodeBlock(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpCodeBlock(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_code_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_code_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_code_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_code_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_code_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_code_typing))
+                else -> toast(activity.getString(R.string.keypad_code_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1631,6 +1681,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_message),
             activity.getString(R.string.keypad_menu_next_heading),
             activity.getString(R.string.keypad_menu_previous_heading),
+            activity.getString(R.string.keypad_menu_next_code),
+            activity.getString(R.string.keypad_menu_previous_code),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1720,37 +1772,39 @@ internal class KeypadLayer(
                     18 -> jumpMessage(-1)
                     19 -> jumpHeading(1)
                     20 -> jumpHeading(-1)
-                    21 -> targetView()?.reload()
-                    22 -> goForward()
-                    23 -> cycleTextSize()
-                    24 -> toggleKeepScreenOn()
-                    25 -> toggleBuzzOnReply()
-                    26 -> toggleBigHighlight()
-                    27 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    28 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    29 -> shareChatText()
-                    30 -> saveChatText()
-                    31 -> copyMessage()
-                    32 -> copyCodeBlock()
-                    33 -> copyTable()
-                    34 -> copyHighlightedLink()
-                    35 -> readMessage()
-                    36 -> regenerateReply()
-                    37 -> continueReply()
-                    38 -> replyVersion()
-                    39 -> rateReply()
-                    40 -> editMessage()
-                    41 -> clearTypedText()
-                    42 -> deleteLastWord()
-                    43 -> copyTypedText()
-                    44 -> cutTypedText()
-                    45 -> undoTyping()
-                    46 -> redoTyping()
-                    47 -> caretEdge()
-                    48 -> showFindDialog()
-                    49 -> imageActionsFromMenu()
-                    50 -> showSignInHelp()
-                    51 -> showHelp()
+                    21 -> jumpCodeBlock(1)
+                    22 -> jumpCodeBlock(-1)
+                    23 -> targetView()?.reload()
+                    24 -> goForward()
+                    25 -> cycleTextSize()
+                    26 -> toggleKeepScreenOn()
+                    27 -> toggleBuzzOnReply()
+                    28 -> toggleBigHighlight()
+                    29 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    30 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    31 -> shareChatText()
+                    32 -> saveChatText()
+                    33 -> copyMessage()
+                    34 -> copyCodeBlock()
+                    35 -> copyTable()
+                    36 -> copyHighlightedLink()
+                    37 -> readMessage()
+                    38 -> regenerateReply()
+                    39 -> continueReply()
+                    40 -> replyVersion()
+                    41 -> rateReply()
+                    42 -> editMessage()
+                    43 -> clearTypedText()
+                    44 -> deleteLastWord()
+                    45 -> copyTypedText()
+                    46 -> cutTypedText()
+                    47 -> undoTyping()
+                    48 -> redoTyping()
+                    49 -> caretEdge()
+                    50 -> showFindDialog()
+                    51 -> imageActionsFromMenu()
+                    52 -> showSignInHelp()
+                    53 -> showHelp()
                 }
             }
             .create()
@@ -2553,7 +2607,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 44;
+              var VERSION = 45;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -3713,6 +3767,69 @@ internal class KeypadLayer(
                   if (title.length > 80) title = title.slice(0, 80) + '...';
                   return (idx + 1) + '/' + heads.length + '\n' + title;
                 },
+                jumpCodeBlock: function (dir) {
+                  // Block-to-block reading: Copy code block takes the
+                  // highlighted block, but landing on a specific older
+                  // one meant paging through the thread. Only blocks
+                  // inside a message count, blank ones are skipped,
+                  // and the anchor rule matches jumpHeading: Previous
+                  // mid-block first returns to that block's start.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] pre');
+                  var blocks = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    var code = el.querySelector ?
+                      el.querySelector('code') : null;
+                    var text = ((code || el).textContent || '').trim();
+                    if (!text) continue;
+                    var nested = false;
+                    for (var j = 0; j < blocks.length; j++) {
+                      if (blocks[j].contains &&
+                          blocks[j].contains(el)) {
+                        nested = true; break;
+                      }
+                    }
+                    if (!nested) blocks.push(el);
+                  }
+                  if (!blocks.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < blocks.length; n++) {
+                      if (blocks[n].getBoundingClientRect().top >
+                          anchor + 8) { target = blocks[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < blocks.length; s2++) {
+                      var stop = blocks[s2].getBoundingClientRect().top;
+                      if (blocks[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = blocks.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (blocks[p].getBoundingClientRect().top <
+                          anchor - 8) { target = blocks[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var tcode = target.querySelector ?
+                    target.querySelector('code') : null;
+                  var first = ((tcode || target).textContent || '')
+                    .split('\n').map(function (ln) {
+                      return ln.replace(/\s+/g, ' ').trim();
+                    }).filter(function (ln) { return ln; })[0] || '';
+                  if (first.length > 60) {
+                    first = first.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + blocks.length + '\n' + first;
+                },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
                   ensureStyle();
@@ -3753,8 +3870,9 @@ internal class KeypadLayer(
                     handOff(cur);
                     return 'editable';
                   }
-                  if (cur.getAttribute &&
-                      cur.getAttribute('data-message-author-role')) {
+                  if ((cur.getAttribute &&
+                      cur.getAttribute('data-message-author-role')) ||
+                      (cur.tagName || '').toLowerCase() === 'pre') {
                     // Center on a whole message (highlighted by a
                     // Next/Previous message jump) steps into it —
                     // its first button/link — never a click on the
