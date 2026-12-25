@@ -2480,6 +2480,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_quote),
             activity.getString(R.string.keypad_menu_copy_section),
             activity.getString(R.string.keypad_menu_copy_link),
+            activity.getString(R.string.keypad_menu_share_link),
             activity.getString(
                 if (speaking || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
@@ -2623,31 +2624,32 @@ internal class KeypadLayer(
             53 -> copyQuote()
             54 -> copySection()
             55 -> copyHighlightedLink()
-            56 -> readMessage()
-            57 -> readSection()
-            58 -> readList()
-            59 -> readTable()
-            60 -> readQuote()
-            61 -> readCodeBlock()
-            62 -> regenerateReply()
-            63 -> continueReply()
-            64 -> replyVersion()
-            65 -> rateReply()
-            66 -> editMessage()
-            67 -> clearTypedText()
-            68 -> deleteLastWord()
-            69 -> copyTypedText()
-            70 -> cutTypedText()
-            71 -> showKeptDraftChoices()
-            72 -> undoTyping()
-            73 -> redoTyping()
-            74 -> caretEdge()
-            75 -> showFindDialog()
-            76 -> imageActionsFromMenu()
-            77 -> showSignInHelp()
-            78 -> showMenuRecent()
-            79 -> showMenuAlphabetical()
-            80 -> showHelp()
+            56 -> shareHighlightedLink()
+            57 -> readMessage()
+            58 -> readSection()
+            59 -> readList()
+            60 -> readTable()
+            61 -> readQuote()
+            62 -> readCodeBlock()
+            63 -> regenerateReply()
+            64 -> continueReply()
+            65 -> replyVersion()
+            66 -> rateReply()
+            67 -> editMessage()
+            68 -> clearTypedText()
+            69 -> deleteLastWord()
+            70 -> copyTypedText()
+            71 -> cutTypedText()
+            72 -> showKeptDraftChoices()
+            73 -> undoTyping()
+            74 -> redoTyping()
+            75 -> caretEdge()
+            76 -> showFindDialog()
+            77 -> imageActionsFromMenu()
+            78 -> showSignInHelp()
+            79 -> showMenuRecent()
+            80 -> showMenuAlphabetical()
+            81 -> showHelp()
         }
     }
 
@@ -2969,18 +2971,40 @@ internal class KeypadLayer(
      * guess at some other link on the page.
      */
     private fun copyHighlightedLink() {
+        withHighlightedLink(R.string.keypad_no_link) { href ->
+            val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT link", href))
+            toast(activity.getString(R.string.keypad_link_copied))
+        }
+    }
+
+    /**
+     * Share the highlighted link's address. Copying it only helps
+     * inside FlipGPT (Paste into message); sending a cited source
+     * to someone meant copying, switching apps, and pasting there.
+     * Same highlighted-only rule as copy — never a guess at some
+     * other link on the page, and the helper already refuses
+     * script/data addresses, so only a real link reaches the
+     * share sheet.
+     */
+    private fun shareHighlightedLink() {
+        withHighlightedLink(R.string.keypad_no_link_share) { href ->
+            activity.shareText(null, href)
+        }
+    }
+
+    /** Runs [action] with the highlighted link, or toasts [noneRes]. */
+    private fun withHighlightedLink(noneRes: Int, action: (String) -> Unit) {
         val webView = targetView() ?: return
         webView.evaluateJavascript(
             helperJs() + "\nwindow.__flipgpt.highlightedLink();"
         ) { value ->
             val href = parseJsString(value)?.trim()
             if (href.isNullOrEmpty()) {
-                toast(activity.getString(R.string.keypad_no_link))
+                toast(activity.getString(noneRes))
             } else {
-                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
-                    as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT link", href))
-                toast(activity.getString(R.string.keypad_link_copied))
+                action(href)
             }
         }
     }
@@ -3758,10 +3782,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 78
+        const val MENU_RECENT_INDEX = 79
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 79
+        const val MENU_AZ_INDEX = 80
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3787,7 +3811,7 @@ internal class KeypadLayer(
             "keep_screen", "buzz", "highlight_size", "settings",
             "share", "share_chat", "save_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
-            "copy_section", "copy_link", "read_reply", "read_section",
+            "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
