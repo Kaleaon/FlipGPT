@@ -16,6 +16,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -1722,6 +1723,153 @@ internal class KeypadLayer(
     }
 
     /**
+     * Go straight to a message by its number. Next/Previous message
+     * steps one turn at a time, so reaching message 40 of a long
+     * chat meant dozens of menu trips; Where am I already reports
+     * the number, so typing it back is the direct route. The box
+     * takes digits even when multi-tap is on (that bridge would
+     * otherwise turn them into letters), Center or Go jumps, and
+     * the right softkey backs out. A number past the end lands on
+     * the last message and says so, rather than refusing.
+     */
+    private fun showGoToMessageDialog() {
+        val input = EditText(activity).apply {
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_GO
+            hint = activity.getString(R.string.keypad_go_message_hint)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_go_message_title)
+            .setView(input)
+            .setPositiveButton(R.string.keypad_go_message_go, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        input.requestFocus()
+        var submitted = false
+        fun submit() {
+            if (submitted) return
+            val number = MessageJump.parse(input.text?.toString())
+            if (number == null) {
+                // Keep the box up so the number can be fixed instead
+                // of reopening the menu to try again.
+                toast(activity.getString(R.string.keypad_go_message_invalid))
+                return
+            }
+            submitted = true
+            dialog.dismiss()
+            jumpMessageTo(number)
+        }
+        // The positive button would dismiss before validating, so
+        // its click is taken over after show().
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            ?.setOnClickListener { submit() }
+        input.setOnEditorActionListener { _, actionId, event ->
+            val enterKey = event != null &&
+                event.action == KeyEvent.ACTION_DOWN &&
+                (event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+            if (actionId == EditorInfo.IME_ACTION_GO ||
+                actionId == EditorInfo.IME_ACTION_DONE || enterKey
+            ) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        input.setOnKeyListener { _, code, event ->
+            when {
+                code == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    code == KeyEvent.KEYCODE_ENTER ||
+                    code == KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (event.action == KeyEvent.ACTION_DOWN &&
+                        event.repeatCount == 0
+                    ) {
+                        submit()
+                    }
+                    true
+                }
+                // With multi-tap on, the phone IME sends raw digits
+                // and the bridge turns them into letters everywhere
+                // else; this box wants the digits themselves.
+                multiTapEnabled() &&
+                    code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
+                    if (event.action == KeyEvent.ACTION_DOWN &&
+                        event.repeatCount == 0
+                    ) {
+                        val digit = ('0' + (code - KeyEvent.KEYCODE_0)).toString()
+                        val start = minOf(input.selectionStart, input.selectionEnd)
+                            .coerceAtLeast(0)
+                        val end = maxOf(input.selectionStart, input.selectionEnd)
+                            .coerceAtLeast(start)
+                        input.text?.replace(start, end, digit)
+                        input.setSelection(start + 1)
+                    }
+                    true
+                }
+                multiTapEnabled() && code == KeyEvent.KEYCODE_DEL -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        val start = minOf(input.selectionStart, input.selectionEnd)
+                        val end = maxOf(input.selectionStart, input.selectionEnd)
+                        when {
+                            start >= 0 && end > start -> {
+                                input.text?.delete(start, end)
+                                input.setSelection(start)
+                            }
+                            start > 0 -> {
+                                input.text?.delete(start - 1, start)
+                                input.setSelection(start - 1)
+                            }
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        if (!multiTapEnabled()) {
+            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? InputMethodManager
+            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun jumpMessageTo(number: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpMessageTo(" + number + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val parts = result.substringBefore('|').split("/")
+            val index = parts.getOrNull(0)?.toIntOrNull()
+            val total = parts.getOrNull(1)?.toIntOrNull()
+            when {
+                index != null && total != null && parts.size == 2 ->
+                    toast(
+                        activity.getString(
+                            if (result.endsWith("|last")) {
+                                R.string.keypad_go_message_last
+                            } else {
+                                R.string.keypad_message_position
+                            },
+                            index, total,
+                        )
+                    )
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_message_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_message_typing))
+                else -> toast(activity.getString(R.string.keypad_message_none))
+            }
+        }
+    }
+
+    /**
      * Jump to the next/previous heading inside the conversation.
      * Next/Previous message moves turn by turn, but one long reply
      * with sections still meant paging through every screenful to
@@ -2562,6 +2710,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_next_message),
             activity.getString(R.string.keypad_menu_previous_message),
+            activity.getString(R.string.keypad_menu_go_message),
             activity.getString(R.string.keypad_menu_next_heading),
             activity.getString(R.string.keypad_menu_previous_heading),
             activity.getString(R.string.keypad_menu_next_code),
@@ -2766,79 +2915,80 @@ internal class KeypadLayer(
             18 -> eval("scrollEdge(-1)")
             19 -> jumpMessage(1)
             20 -> jumpMessage(-1)
-            21 -> jumpHeading(1)
-            22 -> jumpHeading(-1)
-            23 -> jumpCodeBlock(1)
-            24 -> jumpCodeBlock(-1)
-            25 -> jumpTable(1)
-            26 -> jumpTable(-1)
-            27 -> jumpLink(1)
-            28 -> jumpLink(-1)
-            29 -> jumpImage(1)
-            30 -> jumpImage(-1)
-            31 -> jumpList(1)
-            32 -> jumpList(-1)
-            33 -> jumpQuote(1)
-            34 -> jumpQuote(-1)
-            35 -> markPlace()
-            36 -> returnToMarkedPlace()
-            37 -> whereAmI()
-            38 -> targetView()?.reload()
-            39 -> goForward()
-            40 -> stopLoadingPage()
-            41 -> cycleTextSize()
-            42 -> cycleScrollAmount()
-            43 -> cycleReadingSpeed()
-            44 -> toggleKeepScreenOn()
-            45 -> toggleBuzzOnReply()
-            46 -> toggleAutoReadReply()
-            47 -> toggleBigHighlight()
-            48 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            49 -> sharePage()
-            50 -> copyPageAddress()
-            51 -> openCopiedAddress()
-            52 -> showBookmarkedChats()
-            53 -> shareChatText()
-            54 -> saveChatText()
-            55 -> printChat()
-            56 -> openLastSavedFile()
-            57 -> shareLastSavedFile()
-            58 -> copyMessage()
-            59 -> copyCodeBlock()
-            60 -> copyTable()
-            61 -> copyList()
-            62 -> copyQuote()
-            63 -> copySection()
-            64 -> copyHighlightedLink()
-            65 -> shareHighlightedLink()
-            66 -> readMessage()
-            67 -> readSection()
-            68 -> readList()
-            69 -> readTable()
-            70 -> readQuote()
-            71 -> readCodeBlock()
-            72 -> pauseOrResumeReading()
-            73 -> skipReading()
-            74 -> regenerateReply()
-            75 -> continueReply()
-            76 -> replyVersion()
-            77 -> rateReply()
-            78 -> editMessage()
-            79 -> clearTypedText()
-            80 -> deleteLastWord()
-            81 -> copyTypedText()
-            82 -> cutTypedText()
-            83 -> showKeptDraftChoices()
-            84 -> undoTyping()
-            85 -> redoTyping()
-            86 -> caretEdge()
-            87 -> showFindDialog()
-            88 -> imageActionsFromMenu()
-            89 -> showSignInHelp()
-            90 -> showMenuSearch()
-            91 -> showMenuRecent()
-            92 -> showMenuAlphabetical()
-            93 -> showHelp()
+            21 -> showGoToMessageDialog()
+            22 -> jumpHeading(1)
+            23 -> jumpHeading(-1)
+            24 -> jumpCodeBlock(1)
+            25 -> jumpCodeBlock(-1)
+            26 -> jumpTable(1)
+            27 -> jumpTable(-1)
+            28 -> jumpLink(1)
+            29 -> jumpLink(-1)
+            30 -> jumpImage(1)
+            31 -> jumpImage(-1)
+            32 -> jumpList(1)
+            33 -> jumpList(-1)
+            34 -> jumpQuote(1)
+            35 -> jumpQuote(-1)
+            36 -> markPlace()
+            37 -> returnToMarkedPlace()
+            38 -> whereAmI()
+            39 -> targetView()?.reload()
+            40 -> goForward()
+            41 -> stopLoadingPage()
+            42 -> cycleTextSize()
+            43 -> cycleScrollAmount()
+            44 -> cycleReadingSpeed()
+            45 -> toggleKeepScreenOn()
+            46 -> toggleBuzzOnReply()
+            47 -> toggleAutoReadReply()
+            48 -> toggleBigHighlight()
+            49 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            50 -> sharePage()
+            51 -> copyPageAddress()
+            52 -> openCopiedAddress()
+            53 -> showBookmarkedChats()
+            54 -> shareChatText()
+            55 -> saveChatText()
+            56 -> printChat()
+            57 -> openLastSavedFile()
+            58 -> shareLastSavedFile()
+            59 -> copyMessage()
+            60 -> copyCodeBlock()
+            61 -> copyTable()
+            62 -> copyList()
+            63 -> copyQuote()
+            64 -> copySection()
+            65 -> copyHighlightedLink()
+            66 -> shareHighlightedLink()
+            67 -> readMessage()
+            68 -> readSection()
+            69 -> readList()
+            70 -> readTable()
+            71 -> readQuote()
+            72 -> readCodeBlock()
+            73 -> pauseOrResumeReading()
+            74 -> skipReading()
+            75 -> regenerateReply()
+            76 -> continueReply()
+            77 -> replyVersion()
+            78 -> rateReply()
+            79 -> editMessage()
+            80 -> clearTypedText()
+            81 -> deleteLastWord()
+            82 -> copyTypedText()
+            83 -> cutTypedText()
+            84 -> showKeptDraftChoices()
+            85 -> undoTyping()
+            86 -> redoTyping()
+            87 -> caretEdge()
+            88 -> showFindDialog()
+            89 -> imageActionsFromMenu()
+            90 -> showSignInHelp()
+            91 -> showMenuSearch()
+            92 -> showMenuRecent()
+            93 -> showMenuAlphabetical()
+            94 -> showHelp()
         }
     }
 
@@ -4619,13 +4769,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 90
+        const val MENU_SEARCH_INDEX = 91
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 91
+        const val MENU_RECENT_INDEX = 92
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 92
+        const val MENU_AZ_INDEX = 93
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4641,7 +4791,8 @@ internal class KeypadLayer(
             "voice", "dictate", "new_chat", "temporary", "chat_list",
             "search_chats", "choose_model", "chat_options",
             "highlighted_chat_options", "account", "latest", "top",
-            "next_message", "previous_message", "next_heading",
+            "next_message", "previous_message", "go_to_message",
+            "next_heading",
             "previous_heading", "next_code", "previous_code",
             "next_table", "previous_table", "next_link",
             "previous_link", "next_image", "previous_image",
@@ -4723,7 +4874,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 57;
+              var VERSION = 58;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -5925,6 +6076,28 @@ internal class KeypadLayer(
                   // into it from here (see activate/stepFocus).
                   landOnStart(target);
                   return (idx + 1) + '/' + msgs.length;
+                },
+                jumpMessageTo: function (number) {
+                  // Straight to message N (1 is the first): stepping
+                  // turn by turn through a long chat is dozens of
+                  // menu trips. Same guards and landing as
+                  // jumpMessage; a number past the end lands on the
+                  // last message and flags it so the toast can say
+                  // the number was past the end, not pretend it hit.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role]');
+                  var msgs = [];
+                  for (var i = 0; i < els.length; i++) {
+                    if (visible(els[i])) msgs.push(els[i]);
+                  }
+                  if (!msgs.length) return 'none';
+                  var idx = Math.min(
+                    Math.max(number, 1), msgs.length) - 1;
+                  landOnStart(msgs[idx]);
+                  return (idx + 1) + '/' + msgs.length +
+                    (number > msgs.length ? '|last' : '');
                 },
                 jumpHeading: function (dir) {
                   // Section-to-section reading inside a long reply:
