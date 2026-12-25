@@ -197,6 +197,31 @@ class ReadAloudTest {
     }
 
     @Test
+    fun skipMovesOnePartAndForwardFromTheLastEndsIt() {
+        assertEquals(1, ReadAloud.skipIndex(5, 2, -1))
+        assertEquals(3, ReadAloud.skipIndex(5, 2, 1))
+        // Back from the first part restarts it (missed opening).
+        assertEquals(0, ReadAloud.skipIndex(5, 0, -1))
+        // Forward from the last part has nowhere to land.
+        assertEquals(null, ReadAloud.skipIndex(5, 4, 1))
+        assertEquals(null, ReadAloud.skipIndex(1, 0, 1))
+        assertEquals(0, ReadAloud.skipIndex(1, 0, -1))
+        assertEquals(null, ReadAloud.skipIndex(0, 0, 1))
+        assertEquals(null, ReadAloud.skipIndex(5, 2, 0))
+        // A stale index is clamped before stepping.
+        assertEquals(3, ReadAloud.skipIndex(5, 99, -1))
+    }
+
+    @Test
+    fun defaultPartsStayShortEnoughToSkipBy() {
+        val chunks = ReadAloud.chunks("A sentence worth hearing. ".repeat(80))
+        assertTrue(chunks.size > 1)
+        for (chunk in chunks) {
+            assertTrue(chunk.length <= ReadAloud.MAX_CHUNK)
+        }
+    }
+
+    @Test
     fun resumeRestartsThePausedChunkClampedIntoRange() {
         assertEquals(0, ReadAloud.resumeIndex(0, 3))
         assertEquals(0, ReadAloud.resumeIndex(5, -2))

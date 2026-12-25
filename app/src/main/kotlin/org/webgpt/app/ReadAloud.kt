@@ -12,8 +12,13 @@ package org.webgpt.app
  */
 internal object ReadAloud {
 
-    /** Chunk ceiling; the engine limit is ~4000, smaller stops sooner. */
-    const val MAX_CHUNK = 1000
+    /**
+     * Chunk ceiling; the engine limit is ~4000, but a part is also
+     * the unit Pause resumes from and Skip in reading moves by, so
+     * parts stay short (roughly twenty seconds of speech) instead of
+     * a whole long answer in one part.
+     */
+    const val MAX_CHUNK = 300
 
     /** Reading speeds the menu cycles through, as percent of normal. */
     val RATE_PERCENTS = listOf(75, 90, 100, 115, 130, 150)
@@ -61,6 +66,22 @@ internal object ReadAloud {
      */
     fun resumeIndex(chunkCount: Int, currentIndex: Int): Int =
         if (chunkCount <= 0) 0 else currentIndex.coerceIn(0, chunkCount - 1)
+
+    /**
+     * Part a Skip in reading lands on, or null when skipping forward
+     * from the last part (the reading is over). Skipping back from
+     * the first part restarts that part, so a missed opening can be
+     * heard again. A zero step or no parts at all has nowhere to go.
+     */
+    fun skipIndex(chunkCount: Int, currentIndex: Int, delta: Int): Int? {
+        if (chunkCount <= 0 || delta == 0) return null
+        val target = resumeIndex(chunkCount, currentIndex) + delta
+        return when {
+            target < 0 -> 0
+            target >= chunkCount -> null
+            else -> target
+        }
+    }
 
     private val IMAGE = Regex("""!\[([^\]]*)\]\([^)]*\)""")
     private val LINK = Regex("""\[([^\]]+)\]\([^)]*\)""")

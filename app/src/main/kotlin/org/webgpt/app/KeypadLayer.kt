@@ -2696,6 +2696,7 @@ internal class KeypadLayer(
                     R.string.keypad_menu_pause_reading
                 }
             ),
+            activity.getString(R.string.keypad_menu_skip_reading),
             activity.getString(R.string.keypad_menu_regenerate),
             activity.getString(R.string.keypad_menu_continue),
             activity.getString(R.string.keypad_menu_version),
@@ -2817,26 +2818,27 @@ internal class KeypadLayer(
             70 -> readQuote()
             71 -> readCodeBlock()
             72 -> pauseOrResumeReading()
-            73 -> regenerateReply()
-            74 -> continueReply()
-            75 -> replyVersion()
-            76 -> rateReply()
-            77 -> editMessage()
-            78 -> clearTypedText()
-            79 -> deleteLastWord()
-            80 -> copyTypedText()
-            81 -> cutTypedText()
-            82 -> showKeptDraftChoices()
-            83 -> undoTyping()
-            84 -> redoTyping()
-            85 -> caretEdge()
-            86 -> showFindDialog()
-            87 -> imageActionsFromMenu()
-            88 -> showSignInHelp()
-            89 -> showMenuSearch()
-            90 -> showMenuRecent()
-            91 -> showMenuAlphabetical()
-            92 -> showHelp()
+            73 -> skipReading()
+            74 -> regenerateReply()
+            75 -> continueReply()
+            76 -> replyVersion()
+            77 -> rateReply()
+            78 -> editMessage()
+            79 -> clearTypedText()
+            80 -> deleteLastWord()
+            81 -> copyTypedText()
+            82 -> cutTypedText()
+            83 -> showKeptDraftChoices()
+            84 -> undoTyping()
+            85 -> redoTyping()
+            86 -> caretEdge()
+            87 -> showFindDialog()
+            88 -> imageActionsFromMenu()
+            89 -> showSignInHelp()
+            90 -> showMenuSearch()
+            91 -> showMenuRecent()
+            92 -> showMenuAlphabetical()
+            93 -> showHelp()
         }
     }
 
@@ -3798,7 +3800,9 @@ internal class KeypadLayer(
         val chunks = ReadAloud.chunks(text)
         if (chunks.isEmpty()) return
         speechChunks = chunks
-        enqueueSpeechFrom(engine, 0, R.string.keypad_reading)
+        enqueueSpeechFrom(
+            engine, 0, activity.getString(R.string.keypad_reading)
+        )
     }
 
     /**
@@ -3809,7 +3813,7 @@ internal class KeypadLayer(
     private fun enqueueSpeechFrom(
         engine: TextToSpeech,
         fromIndex: Int,
-        toastRes: Int,
+        toastText: String,
     ) {
         if (speechChunks.isEmpty()) return
         val start = ReadAloud.resumeIndex(speechChunks.size, fromIndex)
@@ -3843,7 +3847,7 @@ internal class KeypadLayer(
             }
         }
         if (queued) {
-            toast(activity.getString(toastRes))
+            toast(toastText)
         } else {
             speaking = false
             speechChunks = emptyList()
@@ -3888,7 +3892,8 @@ internal class KeypadLayer(
                 return
             }
             enqueueSpeechFrom(
-                engine, speechIndex, R.string.keypad_reading_resumed
+                engine, speechIndex,
+                activity.getString(R.string.keypad_reading_resumed),
             )
             return
         }
@@ -3914,6 +3919,81 @@ internal class KeypadLayer(
         pausedReading = true
         tts?.stop()
         toast(activity.getString(R.string.keypad_reading_paused))
+    }
+
+    /**
+     * Skip back or forward a part in the reading. Pause holds the
+     * place, but a missed sentence meant hearing the whole reply
+     * again and a dull stretch meant sitting through it; parts are
+     * short (see ReadAloud.MAX_CHUNK) so one step is a useful jump.
+     * While paused the place just moves and Resume picks it up;
+     * skipping forward from the last part ends the reading.
+     */
+    private fun skipReading() {
+        if (speechChunks.isEmpty()) {
+            toast(
+                activity.getString(
+                    if (pendingRead != null || pausedText != null) {
+                        R.string.keypad_reading_not_started
+                    } else {
+                        R.string.keypad_no_reading_pause
+                    }
+                )
+            )
+            return
+        }
+        val items = arrayOf(
+            activity.getString(R.string.keypad_skip_back),
+            activity.getString(R.string.keypad_skip_forward),
+        )
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_skip_title)
+            .setItems(items) { _, which ->
+                skipReadingBy(if (which == 0) -1 else 1)
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        // Same list manners as the main menu: Up/Down wrap at the
+        // ends instead of dead-ending on a two-entry list.
+        applyMenuCursor(dialog, items, 0)
+    }
+
+    private fun skipReadingBy(delta: Int) {
+        if (speechChunks.isEmpty()) {
+            toast(activity.getString(R.string.keypad_no_reading_pause))
+            return
+        }
+        val target = ReadAloud.skipIndex(
+            speechChunks.size, speechIndex, delta
+        )
+        if (target == null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_skip_end))
+            return
+        }
+        if (pausedReading) {
+            speechIndex = target
+            toast(
+                activity.getString(
+                    R.string.keypad_reading_part_paused,
+                    target + 1, speechChunks.size,
+                )
+            )
+            return
+        }
+        val engine = tts
+        if (!speaking || engine == null || !ttsReady) {
+            toast(activity.getString(R.string.keypad_no_reading_pause))
+            return
+        }
+        enqueueSpeechFrom(
+            engine, target,
+            activity.getString(
+                R.string.keypad_reading_part,
+                target + 1, speechChunks.size,
+            ),
+        )
     }
 
     private fun speechUnavailable() {
@@ -4539,13 +4619,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 89
+        const val MENU_SEARCH_INDEX = 90
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 90
+        const val MENU_RECENT_INDEX = 91
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 91
+        const val MENU_AZ_INDEX = 92
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4572,7 +4652,7 @@ internal class KeypadLayer(
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
-            "read_list", "read_table", "read_quote", "read_code", "pause_reading",
+            "read_list", "read_table", "read_quote", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
