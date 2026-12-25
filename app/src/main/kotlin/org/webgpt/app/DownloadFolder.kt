@@ -3,6 +3,7 @@ package org.webgpt.app
 import android.content.ContentValues
 import android.media.MediaScannerConnection
 import android.os.Build
+import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
@@ -18,8 +19,12 @@ import java.io.OutputStream
  */
 internal class DownloadFolder(private val activity: MainActivity) {
 
-    /** Where a file is written. [legacyFile] is set below Android 10 only. */
-    class Target(val stream: OutputStream, val legacyFile: File?)
+    /**
+     * Where a file is written. [uri] is the MediaStore address on
+     * Android 10 and later; [legacyFile] is set below that. One of
+     * the two always names the saved file, so it can be reopened.
+     */
+    class Target(val stream: OutputStream, val legacyFile: File?, val uri: Uri? = null)
 
     /** Opens an output stream for a new file. [mime] is left out of the entry when it is null. */
     fun open(displayName: String, mime: String?): Target {
@@ -33,7 +38,7 @@ internal class DownloadFolder(private val activity: MainActivity) {
             val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val item = resolver.insert(collection, values) ?: throw IOException("Failed to create download entry")
             val stream = resolver.openOutputStream(item) ?: throw IOException("Failed to open output stream")
-            return Target(stream, null)
+            return Target(stream, null, item)
         }
         val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         if (!dir.exists()) dir.mkdirs()

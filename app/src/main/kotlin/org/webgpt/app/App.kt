@@ -61,5 +61,6 @@ class App : Application() {
         const val PREF_CHAT_BOOKMARKS = "chat_bookmarks"
         const val PREF_LAST_CHAT = "last_chat_url"
         const val PREF_REOPEN_LAST_CHAT = "reopen_last_chat"
+        const val PREF_LAST_SAVED_FILE = "last_saved_file"
     }
 }

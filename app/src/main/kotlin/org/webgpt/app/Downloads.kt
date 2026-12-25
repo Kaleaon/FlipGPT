@@ -134,7 +134,7 @@ internal class Downloads(private val activity: MainActivity) {
             if (pendingBlob === pending) {
                 pendingBlob = null
                 toast(
-                    "Download did not complete. Hold down on the image to open the share & download menu.",
+                    "Download did not complete. Try again from the left-softkey menu (Image actions for a picture).",
                     long = true,
                 )
             }
@@ -179,7 +179,7 @@ internal class Downloads(private val activity: MainActivity) {
     fun handleBlobFailed() {
         if (pendingBlob == null) return
         pendingBlob = null
-        toast("Can't download directly. Hold down on the image to open the share & download menu.", long = true)
+        toast("Can't download directly. Try again from the left-softkey menu (Image actions for a picture).", long = true)
     }
 
     /**
@@ -223,6 +223,7 @@ internal class Downloads(private val activity: MainActivity) {
                     val target = folder.open(fileName, "text/plain")
                     target.stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                     folder.scanLegacy(target.legacyFile, "text/plain")
+                    rememberSaved(fileName, "text/plain", target)
                     toast("Saved to Download/$fileName", long = true)
                 } catch (e: Exception) {
                     Log.e(TAG, "saving text file failed", e)
@@ -247,6 +248,7 @@ internal class Downloads(private val activity: MainActivity) {
                 val target = folder.open(fileName, knownMime(mime))
                 target.stream.use { it.write(bytes) }
                 folder.scanLegacy(target.legacyFile, mime)
+                rememberSaved(fileName, mime, target)
                 toast("Saved to Download/$fileName", long = true)
             } catch (e: Exception) {
                 Log.e(TAG, "saving blob failed", e)
@@ -333,14 +335,15 @@ internal class Downloads(private val activity: MainActivity) {
             }
 
             val displayName = withMimeExtension(name, mime)
-            var legacyFile: File? = null
+            var savedTarget: DownloadFolder.Target? = null
             val total = connection.inputStream.use { input ->
                 val target = folder.open(displayName, knownMime(mime))
-                legacyFile = target.legacyFile
+                savedTarget = target
                 target.stream.use { input.copyTo(it) }
             }
             Log.i(TAG, "Downloaded $total bytes ($displayName)")
-            folder.scanLegacy(legacyFile, mime)
+            folder.scanLegacy(savedTarget?.legacyFile, mime)
+            savedTarget?.let { rememberSaved(displayName, mime, it) }
             toast("Saved to Download/$displayName", long = true)
         } catch (e: Exception) {
             Log.e(TAG, "Download failed", e)
@@ -383,6 +386,18 @@ internal class Downloads(private val activity: MainActivity) {
         val dot = name.lastIndexOf('.')
         val base = if (dot > 0 && name.length - dot <= MAX_EXTENSION_WITH_DOT) name.substring(0, dot) else name
         return "$base.$extension"
+    }
+
+    /**
+     * Remembers a finished save so the keypad menu's Open last saved
+     * file can reopen it without a file-manager hunt. Only the one
+     * newest save is kept; a location that cannot be packed (see
+     * [LastSavedFile]) leaves the previous entry alone.
+     */
+    internal fun rememberSaved(name: String, mime: String?, target: DownloadFolder.Target) {
+        val location = target.uri?.toString() ?: target.legacyFile?.absolutePath ?: return
+        val packed = LastSavedFile.pack(name, mime, location) ?: return
+        activity.appPrefs.edit().putString(App.PREF_LAST_SAVED_FILE, packed).apply()
     }
 
     /** Shows a toast from any thread. */

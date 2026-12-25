@@ -232,13 +232,14 @@ internal class ImageActions(private val activity: MainActivity) {
         fetchImage("image-download", url) { connection, mime ->
             val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
             val fileName = "${SiteConfig.IMAGE_FILE_PREFIX}${System.currentTimeMillis()}.$extension"
-            var legacyFile: File? = null
+            var savedTarget: DownloadFolder.Target? = null
             connection.inputStream.use { input ->
                 val target = folder.open(fileName, mime)
-                legacyFile = target.legacyFile
+                savedTarget = target
                 target.stream.use { input.copyTo(it) }
             }
-            folder.scanLegacy(legacyFile, mime)
+            folder.scanLegacy(savedTarget?.legacyFile, mime)
+            savedTarget?.let { activity.downloads.rememberSaved(fileName, mime, it) }
             toast("Saved to Download/$fileName", long = true)
         }
     }

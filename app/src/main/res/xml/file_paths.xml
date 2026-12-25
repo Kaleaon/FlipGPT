@@ -2,6 +2,9 @@
 <paths>
     <!-- Allow sharing files saved to the app's external files dir (Downloads) -->
     <external-files-path name="downloads" path="Download/" />
+    <!-- Public Download folder (below Android 10 saves land there;
+         Open last saved file hands that one file to another app) -->
+    <external-path name="public_download" path="Download/" />
     <!-- Root of external files dir — for the old update APK cleanup -->
     <external-files-path name="external_files_root" path="." />
     <files-path name="internal" path="." />

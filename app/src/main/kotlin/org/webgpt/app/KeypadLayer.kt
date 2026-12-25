@@ -1,5 +1,6 @@
 package org.webgpt.app
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -18,10 +19,13 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -2500,6 +2504,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_print_chat),
+            activity.getString(R.string.keypad_menu_open_saved),
             activity.getString(R.string.keypad_menu_copy_reply),
             activity.getString(R.string.keypad_menu_copy_code),
             activity.getString(R.string.keypad_menu_copy_table),
@@ -2649,39 +2654,40 @@ internal class KeypadLayer(
             51 -> shareChatText()
             52 -> saveChatText()
             53 -> printChat()
-            54 -> copyMessage()
-            55 -> copyCodeBlock()
-            56 -> copyTable()
-            57 -> copyList()
-            58 -> copyQuote()
-            59 -> copySection()
-            60 -> copyHighlightedLink()
-            61 -> shareHighlightedLink()
-            62 -> readMessage()
-            63 -> readSection()
-            64 -> readList()
-            65 -> readTable()
-            66 -> readQuote()
-            67 -> readCodeBlock()
-            68 -> regenerateReply()
-            69 -> continueReply()
-            70 -> replyVersion()
-            71 -> rateReply()
-            72 -> editMessage()
-            73 -> clearTypedText()
-            74 -> deleteLastWord()
-            75 -> copyTypedText()
-            76 -> cutTypedText()
-            77 -> showKeptDraftChoices()
-            78 -> undoTyping()
-            79 -> redoTyping()
-            80 -> caretEdge()
-            81 -> showFindDialog()
-            82 -> imageActionsFromMenu()
-            83 -> showSignInHelp()
-            84 -> showMenuRecent()
-            85 -> showMenuAlphabetical()
-            86 -> showHelp()
+            54 -> openLastSavedFile()
+            55 -> copyMessage()
+            56 -> copyCodeBlock()
+            57 -> copyTable()
+            58 -> copyList()
+            59 -> copyQuote()
+            60 -> copySection()
+            61 -> copyHighlightedLink()
+            62 -> shareHighlightedLink()
+            63 -> readMessage()
+            64 -> readSection()
+            65 -> readList()
+            66 -> readTable()
+            67 -> readQuote()
+            68 -> readCodeBlock()
+            69 -> regenerateReply()
+            70 -> continueReply()
+            71 -> replyVersion()
+            72 -> rateReply()
+            73 -> editMessage()
+            74 -> clearTypedText()
+            75 -> deleteLastWord()
+            76 -> copyTypedText()
+            77 -> cutTypedText()
+            78 -> showKeptDraftChoices()
+            79 -> undoTyping()
+            80 -> redoTyping()
+            81 -> caretEdge()
+            82 -> showFindDialog()
+            83 -> imageActionsFromMenu()
+            84 -> showSignInHelp()
+            85 -> showMenuRecent()
+            86 -> showMenuAlphabetical()
+            87 -> showHelp()
         }
     }
 
@@ -2838,6 +2844,73 @@ internal class KeypadLayer(
         } catch (t: Throwable) {
             toast(activity.getString(R.string.keypad_print_unavailable))
         }
+    }
+
+    /**
+     * Open the newest file FlipGPT saved into Download (saved chat,
+     * image, page download) in whatever app handles it. A save ends
+     * with a toast and nothing else, so without this the file is
+     * only reachable by leaving for a file manager and hunting
+     * through Download on the keypad. The remembered entry is
+     * checked first: a file deleted since it was saved says so and
+     * is forgotten instead of opening an empty viewer.
+     */
+    private fun openLastSavedFile() {
+        val entry = LastSavedFile.unpack(
+            activity.appPrefs.getString(App.PREF_LAST_SAVED_FILE, null)
+        )
+        if (entry == null) {
+            toast(activity.getString(R.string.keypad_no_saved_file))
+            return
+        }
+        val uri: Uri = if (entry.isContentUri) {
+            val parsed = Uri.parse(entry.location)
+            val exists = runCatching {
+                activity.contentResolver.query(parsed, null, null, null, null)
+                    ?.use { it.moveToFirst() } == true
+            }.getOrDefault(false)
+            if (!exists) {
+                forgetSavedFile(entry)
+                return
+            }
+            parsed
+        } else {
+            val file = File(entry.location)
+            if (!file.isFile) {
+                forgetSavedFile(entry)
+                return
+            }
+            try {
+                FileProvider.getUriForFile(
+                    activity, "${activity.packageName}.fileprovider", file
+                )
+            } catch (t: Throwable) {
+                forgetSavedFile(entry)
+                return
+            }
+        }
+        val mime = entry.mime.ifEmpty {
+            val extension = entry.name.substringAfterLast('.', "")
+                .lowercase(Locale.ROOT)
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                ?: "*/*"
+        }
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            activity.startActivity(view)
+        } catch (e: ActivityNotFoundException) {
+            toast(activity.getString(R.string.keypad_saved_file_no_app, entry.name))
+        } catch (t: Throwable) {
+            toast(activity.getString(R.string.keypad_saved_file_no_app, entry.name))
+        }
+    }
+
+    private fun forgetSavedFile(entry: LastSavedFile.Entry) {
+        activity.appPrefs.edit().remove(App.PREF_LAST_SAVED_FILE).apply()
+        toast(activity.getString(R.string.keypad_saved_file_gone, entry.name))
     }
 
     /**
@@ -4088,10 +4161,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 84
+        const val MENU_RECENT_INDEX = 85
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 85
+        const val MENU_AZ_INDEX = 86
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4115,7 +4188,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "copy_reply",
+            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
