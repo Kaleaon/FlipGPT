@@ -2493,6 +2493,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
+            activity.getString(R.string.keypad_menu_open_address),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
@@ -2639,41 +2640,42 @@ internal class KeypadLayer(
             46 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             47 -> sharePage()
             48 -> copyPageAddress()
-            49 -> shareChatText()
-            50 -> saveChatText()
-            51 -> copyMessage()
-            52 -> copyCodeBlock()
-            53 -> copyTable()
-            54 -> copyList()
-            55 -> copyQuote()
-            56 -> copySection()
-            57 -> copyHighlightedLink()
-            58 -> shareHighlightedLink()
-            59 -> readMessage()
-            60 -> readSection()
-            61 -> readList()
-            62 -> readTable()
-            63 -> readQuote()
-            64 -> readCodeBlock()
-            65 -> regenerateReply()
-            66 -> continueReply()
-            67 -> replyVersion()
-            68 -> rateReply()
-            69 -> editMessage()
-            70 -> clearTypedText()
-            71 -> deleteLastWord()
-            72 -> copyTypedText()
-            73 -> cutTypedText()
-            74 -> showKeptDraftChoices()
-            75 -> undoTyping()
-            76 -> redoTyping()
-            77 -> caretEdge()
-            78 -> showFindDialog()
-            79 -> imageActionsFromMenu()
-            80 -> showSignInHelp()
-            81 -> showMenuRecent()
-            82 -> showMenuAlphabetical()
-            83 -> showHelp()
+            49 -> openCopiedAddress()
+            50 -> shareChatText()
+            51 -> saveChatText()
+            52 -> copyMessage()
+            53 -> copyCodeBlock()
+            54 -> copyTable()
+            55 -> copyList()
+            56 -> copyQuote()
+            57 -> copySection()
+            58 -> copyHighlightedLink()
+            59 -> shareHighlightedLink()
+            60 -> readMessage()
+            61 -> readSection()
+            62 -> readList()
+            63 -> readTable()
+            64 -> readQuote()
+            65 -> readCodeBlock()
+            66 -> regenerateReply()
+            67 -> continueReply()
+            68 -> replyVersion()
+            69 -> rateReply()
+            70 -> editMessage()
+            71 -> clearTypedText()
+            72 -> deleteLastWord()
+            73 -> copyTypedText()
+            74 -> cutTypedText()
+            75 -> showKeptDraftChoices()
+            76 -> undoTyping()
+            77 -> redoTyping()
+            78 -> caretEdge()
+            79 -> showFindDialog()
+            80 -> imageActionsFromMenu()
+            81 -> showSignInHelp()
+            82 -> showMenuRecent()
+            83 -> showMenuAlphabetical()
+            84 -> showHelp()
         }
     }
 
@@ -3015,6 +3017,73 @@ internal class KeypadLayer(
         }
         clipboard.setPrimaryClip(ClipData.newPlainText("FlipGPT chat", url))
         toast(activity.getString(R.string.keypad_address_copied))
+    }
+
+    /**
+     * Open a chat address someone sent to the phone. Copy chat
+     * address and Share page send this chat's address out, but an
+     * incoming one was stranded: no address bar to paste into, and
+     * Paste into message only drops text in the box. The clipboard
+     * is searched for the first usable chat address (CopiedAddress:
+     * https on the site host, never a sign-in address, never a
+     * foreign look-alike), then a confirm shows exactly what would
+     * open, starting on Cancel — opening leaves the current chat
+     * (Back returns), so it must never happen by reflex. Refuses
+     * while typing, like Forward, and while a sign-in popup is up:
+     * loading the main page behind that popup would strand the
+     * sign-in half-done.
+     */
+    private fun openCopiedAddress() {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_open_address_popup))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+            as? ClipboardManager
+        val text = clipboard?.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(activity)
+            ?.toString()
+        val url = CopiedAddress.extract(text)
+        if (url == null) {
+            toast(activity.getString(R.string.keypad_no_copied_address))
+            return
+        }
+        if (url == OfflineRetry.usableChatUrl(webView.url)) {
+            toast(activity.getString(R.string.keypad_address_already_here))
+            return
+        }
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.isEditing();"
+        ) { value ->
+            if (value == "true") {
+                toast(activity.getString(R.string.keypad_open_address_typing))
+            } else {
+                val dialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.keypad_open_address_title)
+                    .setMessage(
+                        activity.getString(
+                            R.string.keypad_open_address_body, url,
+                        )
+                    )
+                    .setPositiveButton(R.string.keypad_open_address_confirm) { _, _ ->
+                        commitPending()
+                        webView.loadUrl(url)
+                        toast(
+                            activity.getString(R.string.keypad_address_opening)
+                        )
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .create()
+                dialog.rightSoftkeyIsBack()
+                dialog.show()
+                // Cancel starts focused: Center by reflex opens
+                // nothing; leaving this chat takes a deliberate move.
+                dialog.focusNegativeButton()
+            }
+        }
     }
 
     /**
@@ -3838,10 +3907,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 81
+        const val MENU_RECENT_INDEX = 82
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 82
+        const val MENU_AZ_INDEX = 83
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3865,7 +3934,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "copy_address", "share_chat", "save_chat", "copy_reply",
+            "share", "copy_address", "open_address", "share_chat", "save_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
