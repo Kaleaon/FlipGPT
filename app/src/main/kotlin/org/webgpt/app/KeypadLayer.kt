@@ -833,6 +833,65 @@ internal class KeypadLayer(
     }
 
     /**
+     * Copy typed text from the menu: a draft typed on a keypad is
+     * work, and there is no touch select-all to take it out of the
+     * box — keeping a copy before clearing it, or pasting it into
+     * another chat, was impossible. Copies the field being edited,
+     * else the composer, never a field behind an open page menu or
+     * modal, and never a password field. The helper answers with a
+     * one-line header (ok/menu/password/long/none) so each refusal
+     * gets its own toast; an over-long draft is refused whole,
+     * never silently truncated.
+     */
+    private fun copyTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank()) {
+                        toast(activity.getString(R.string.keypad_copy_draft_none))
+                    } else {
+                        val clipboard =
+                            activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as? ClipboardManager
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText("FlipGPT draft", text)
+                        )
+                        toast(
+                            activity.getString(
+                                R.string.keypad_draft_copied, text.length
+                            )
+                        )
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_copy_draft_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_copy_draft_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_copy_draft_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_copy_draft_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -1383,6 +1442,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_edit_message),
             activity.getString(R.string.keypad_menu_clear_draft),
             activity.getString(R.string.keypad_menu_delete_word),
+            activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -1436,10 +1496,11 @@ internal class KeypadLayer(
                     38 -> editMessage()
                     39 -> clearTypedText()
                     40 -> deleteLastWord()
-                    41 -> showFindDialog()
-                    42 -> imageActionsFromMenu()
-                    43 -> showSignInHelp()
-                    44 -> showHelp()
+                    41 -> copyTypedText()
+                    42 -> showFindDialog()
+                    43 -> imageActionsFromMenu()
+                    44 -> showSignInHelp()
+                    45 -> showHelp()
                 }
             }
             .create()
@@ -2242,7 +2303,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 39;
+              var VERSION = 40;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -2601,6 +2662,36 @@ internal class KeypadLayer(
                 if (el === 'menu') return -2;
                 if (!el) return -1;
                 return draftTextLength(el);
+              }
+              // Copy typed text: same target rules as clearDraft.
+              // Answers a one-line header plus the text, so the app
+              // can tell a menu refusal, a password field (never
+              // copied), an over-long draft (refused whole, never
+              // truncated) and an empty box apart. Placeholder-only
+              // composer markup trims to nothing: no draft.
+              function draftText() {
+                var el = draftTarget();
+                if (el === 'menu') return 'menu\n';
+                if (!el) return 'none\n';
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' &&
+                    (el.type || '').toLowerCase() === 'password') {
+                  return 'password\n';
+                }
+                var text;
+                if (tag === 'input' || tag === 'textarea') {
+                  text = el.value || '';
+                } else {
+                  text = el.innerText;
+                  if (text === undefined || text === null) {
+                    text = el.textContent || '';
+                  }
+                  text = text.replace(/\u00a0/g, ' ');
+                }
+                text = text.replace(/^\s+|\s+$/g, '');
+                if (!text) return 'none\n';
+                if (text.length > 100000) return 'long\n';
+                return 'ok\n' + text;
               }
               function clearDraft() {
                 var el = draftTarget();
@@ -3053,6 +3144,7 @@ internal class KeypadLayer(
                 insertLineBreak: insertLineBreak,
                 deleteBackward: deleteBackward,
                 draftLength: draftLength,
+                draftText: draftText,
                 clearDraft: clearDraft,
                 deleteLastWord: deleteLastWord,
                 replaceLast: function (s) {
