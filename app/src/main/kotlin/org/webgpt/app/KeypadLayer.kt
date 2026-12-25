@@ -2431,22 +2431,26 @@ internal class KeypadLayer(
      * popup, or a modal's field — the helper traps typing there, so
      * paste can never land in the composer behind a modal).
      */
-    private fun insertPastedText(text: String, doneMessageRes: Int) {
+    private fun insertPastedText(
+        text: String,
+        doneMessageRes: Int,
+        starter: Boolean = false,
+    ) {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
-                finishPaste(webView, text, doneMessageRes)
+                finishPaste(webView, text, doneMessageRes, starter)
             } else {
                 webView.evaluateJavascript(
                     helperJs() + "\nwindow.__flipgpt.focusComposer();"
                 ) { focused ->
                     if (focused == "true") {
-                        finishPaste(webView, text, doneMessageRes)
+                        finishPaste(webView, text, doneMessageRes, starter)
                     } else {
                         webView.evaluateJavascript(
                             helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                         ) { first ->
-                            if (first == "true") finishPaste(webView, text, doneMessageRes)
+                            if (first == "true") finishPaste(webView, text, doneMessageRes, starter)
                             else toast(
                                 activity.getString(R.string.keypad_no_text_field)
                             )
@@ -2457,9 +2461,18 @@ internal class KeypadLayer(
         }
     }
 
-    private fun finishPaste(webView: WebView, text: String, doneMessageRes: Int) {
+    private fun finishPaste(
+        webView: WebView,
+        text: String,
+        doneMessageRes: Int,
+        starter: Boolean = false,
+    ) {
+        // A starter phrase goes through insertStarter, which adds a
+        // leading space when the draft before the cursor needs one;
+        // pasted text lands exactly as copied.
+        val fn = if (starter) "insertStarter" else "insertText"
         webView.evaluateJavascript(
-            helperJs() + "\nwindow.__flipgpt.insertText(" +
+            helperJs() + "\nwindow.__flipgpt." + fn + "(" +
                 JSONObject.quote(text) + ");"
         ) { value ->
             if (value == "true") {
@@ -2469,6 +2482,35 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_no_text_field))
             }
         }
+    }
+
+    /**
+     * Insert a ready-made message opener from the menu. Typing the
+     * whole opener is dozens of multi-tap presses before the actual
+     * question starts; the phrase lands where typing would go (the
+     * field being edited, else the composer, never behind a modal),
+     * exactly like paste, and typing continues after it.
+     */
+    private fun showStarterPhrases() {
+        commitPending()
+        val labels = StarterPhrases.phrases
+            .map { StarterPhrases.label(it) }
+            .toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_starter_title)
+            .setItems(labels) { _, which ->
+                insertPastedText(
+                    StarterPhrases.phrases[which],
+                    R.string.keypad_starter_inserted,
+                    starter = true,
+                )
+            }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        // Same list manners as the main menu: Up/Down wrap at the
+        // ends instead of dead-ending on the last phrase.
+        applyMenuCursor(dialog, labels, 0)
     }
 
     /**
@@ -2708,6 +2750,7 @@ internal class KeypadLayer(
         return arrayOf(
             activity.getString(R.string.keypad_menu_composer),
             activity.getString(R.string.keypad_menu_paste),
+            activity.getString(R.string.keypad_menu_starter),
             activity.getString(R.string.keypad_menu_line_break),
             activity.getString(R.string.keypad_menu_send_stop),
             activity.getString(R.string.keypad_menu_attach),
@@ -2930,104 +2973,105 @@ internal class KeypadLayer(
         when (which) {
             0 -> focusComposer()
             1 -> pasteFromClipboard()
-            2 -> insertLineBreakFromMenu()
-            3 -> sendOrStop()
-            4 -> attachFile()
-            5 -> removeAttachment()
-            6 -> chatTools()
-            7 -> toggleVoice()
-            8 -> dictateMessage()
-            9 -> evalMain("newChat()")
-            10 -> toggleTemporaryChat()
-            11 -> toggleChatList()
-            12 -> searchChats()
-            13 -> chooseModel()
-            14 -> chatOptions()
-            15 -> highlightedChatOptions()
-            16 -> accountMenu()
+            2 -> showStarterPhrases()
+            3 -> insertLineBreakFromMenu()
+            4 -> sendOrStop()
+            5 -> attachFile()
+            6 -> removeAttachment()
+            7 -> chatTools()
+            8 -> toggleVoice()
+            9 -> dictateMessage()
+            10 -> evalMain("newChat()")
+            11 -> toggleTemporaryChat()
+            12 -> toggleChatList()
+            13 -> searchChats()
+            14 -> chooseModel()
+            15 -> chatOptions()
+            16 -> highlightedChatOptions()
+            17 -> accountMenu()
             // Long threads: Up/Down pages part of a screen at a time, so the
             // ends of a chat need a one-step jump from the menu.
-            17 -> eval("scrollEdge(1)")
-            18 -> eval("scrollEdge(-1)")
-            19 -> jumpMessage(1)
-            20 -> jumpMessage(-1)
-            21 -> showGoToMessageDialog()
-            22 -> jumpHeading(1)
-            23 -> jumpHeading(-1)
-            24 -> jumpCodeBlock(1)
-            25 -> jumpCodeBlock(-1)
-            26 -> jumpTable(1)
-            27 -> jumpTable(-1)
-            28 -> jumpLink(1)
-            29 -> jumpLink(-1)
-            30 -> jumpImage(1)
-            31 -> jumpImage(-1)
-            32 -> jumpList(1)
-            33 -> jumpList(-1)
-            34 -> jumpQuote(1)
-            35 -> jumpQuote(-1)
-            36 -> markPlace()
-            37 -> returnToMarkedPlace()
-            38 -> whereAmI()
-            39 -> targetView()?.reload()
-            40 -> goForward()
-            41 -> stopLoadingPage()
-            42 -> cycleTextSize()
-            43 -> cyclePageZoom()
-            44 -> cycleScrollAmount()
-            45 -> cycleReadingSpeed()
-            46 -> cycleReadingPitch()
-            47 -> toggleKeepScreenOn()
-            48 -> toggleBuzzOnReply()
-            49 -> toggleAutoReadReply()
-            50 -> toggleBigHighlight()
-            51 -> cycleHighlightColor()
-            52 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            53 -> sharePage()
-            54 -> copyPageAddress()
-            55 -> openCopiedAddress()
-            56 -> showBookmarkedChats()
-            57 -> shareChatText()
-            58 -> saveChatText()
-            59 -> printChat()
-            60 -> openLastSavedFile()
-            61 -> shareLastSavedFile()
-            62 -> copyMessage()
-            63 -> copyCodeBlock()
-            64 -> copyTable()
-            65 -> copyList()
-            66 -> copyQuote()
-            67 -> copySection()
-            68 -> copyHighlightedLink()
-            69 -> shareHighlightedLink()
-            70 -> readMessage()
-            71 -> readSection()
-            72 -> readList()
-            73 -> readTable()
-            74 -> readQuote()
-            75 -> readCodeBlock()
-            76 -> pauseOrResumeReading()
-            77 -> skipReading()
-            78 -> regenerateReply()
-            79 -> continueReply()
-            80 -> replyVersion()
-            81 -> rateReply()
-            82 -> editMessage()
-            83 -> clearTypedText()
-            84 -> deleteLastWord()
-            85 -> copyTypedText()
-            86 -> cutTypedText()
-            87 -> showKeptDraftChoices()
-            88 -> undoTyping()
-            89 -> redoTyping()
-            90 -> caretEdge()
-            91 -> showFindDialog()
-            92 -> imageActionsFromMenu()
-            93 -> showSignInHelp()
-            94 -> showMenuSearch()
-            95 -> showMenuRecent()
-            96 -> showMenuAlphabetical()
-            97 -> showHelp()
+            18 -> eval("scrollEdge(1)")
+            19 -> eval("scrollEdge(-1)")
+            20 -> jumpMessage(1)
+            21 -> jumpMessage(-1)
+            22 -> showGoToMessageDialog()
+            23 -> jumpHeading(1)
+            24 -> jumpHeading(-1)
+            25 -> jumpCodeBlock(1)
+            26 -> jumpCodeBlock(-1)
+            27 -> jumpTable(1)
+            28 -> jumpTable(-1)
+            29 -> jumpLink(1)
+            30 -> jumpLink(-1)
+            31 -> jumpImage(1)
+            32 -> jumpImage(-1)
+            33 -> jumpList(1)
+            34 -> jumpList(-1)
+            35 -> jumpQuote(1)
+            36 -> jumpQuote(-1)
+            37 -> markPlace()
+            38 -> returnToMarkedPlace()
+            39 -> whereAmI()
+            40 -> targetView()?.reload()
+            41 -> goForward()
+            42 -> stopLoadingPage()
+            43 -> cycleTextSize()
+            44 -> cyclePageZoom()
+            45 -> cycleScrollAmount()
+            46 -> cycleReadingSpeed()
+            47 -> cycleReadingPitch()
+            48 -> toggleKeepScreenOn()
+            49 -> toggleBuzzOnReply()
+            50 -> toggleAutoReadReply()
+            51 -> toggleBigHighlight()
+            52 -> cycleHighlightColor()
+            53 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            54 -> sharePage()
+            55 -> copyPageAddress()
+            56 -> openCopiedAddress()
+            57 -> showBookmarkedChats()
+            58 -> shareChatText()
+            59 -> saveChatText()
+            60 -> printChat()
+            61 -> openLastSavedFile()
+            62 -> shareLastSavedFile()
+            63 -> copyMessage()
+            64 -> copyCodeBlock()
+            65 -> copyTable()
+            66 -> copyList()
+            67 -> copyQuote()
+            68 -> copySection()
+            69 -> copyHighlightedLink()
+            70 -> shareHighlightedLink()
+            71 -> readMessage()
+            72 -> readSection()
+            73 -> readList()
+            74 -> readTable()
+            75 -> readQuote()
+            76 -> readCodeBlock()
+            77 -> pauseOrResumeReading()
+            78 -> skipReading()
+            79 -> regenerateReply()
+            80 -> continueReply()
+            81 -> replyVersion()
+            82 -> rateReply()
+            83 -> editMessage()
+            84 -> clearTypedText()
+            85 -> deleteLastWord()
+            86 -> copyTypedText()
+            87 -> cutTypedText()
+            88 -> showKeptDraftChoices()
+            89 -> undoTyping()
+            90 -> redoTyping()
+            91 -> caretEdge()
+            92 -> showFindDialog()
+            93 -> imageActionsFromMenu()
+            94 -> showSignInHelp()
+            95 -> showMenuSearch()
+            96 -> showMenuRecent()
+            97 -> showMenuAlphabetical()
+            98 -> showHelp()
         }
     }
 
@@ -4884,13 +4928,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 94
+        const val MENU_SEARCH_INDEX = 95
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 95
+        const val MENU_RECENT_INDEX = 96
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 96
+        const val MENU_AZ_INDEX = 97
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4901,7 +4945,7 @@ internal class KeypadLayer(
          * length as menuItems().
          */
         val MENU_ACTION_KEYS = arrayOf(
-            "composer", "paste", "line_break", "send_stop", "attach",
+            "composer", "paste", "starter_phrase", "line_break", "send_stop", "attach",
             "remove_attachment", "chat_tools",
             "voice", "dictate", "new_chat", "temporary", "chat_list",
             "search_chats", "choose_model", "chat_options",
@@ -4990,7 +5034,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 59;
+              var VERSION = 60;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -5243,6 +5287,41 @@ internal class KeypadLayer(
                   return true;
                 }
                 return false;
+              }
+              function insertStarter(s) {
+                // A menu starter phrase lands at the cursor like
+                // pasted text, except a leading space is added when
+                // the draft right before the cursor does not end in
+                // whitespace — otherwise the phrase glues onto the
+                // last typed word. Pasted text stays exact; only
+                // starters get the space.
+                var el = document.activeElement;
+                if (!isEditable(el)) return false;
+                var before = '';
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  var a = el.selectionStart;
+                  if (a !== null && a !== undefined && a > 0) {
+                    before = String(el.value || '').charAt(a - 1);
+                  }
+                } else {
+                  var sel = window.getSelection();
+                  if (sel && sel.rangeCount) {
+                    var r = sel.getRangeAt(0);
+                    var node = r.startContainer;
+                    if (node && node.nodeType === 3 &&
+                        r.startOffset > 0) {
+                      before = String(node.textContent || '')
+                        .charAt(r.startOffset - 1);
+                    } else if (r.startOffset > 0) {
+                      // Caret after an element (a line break, say):
+                      // already separated, no space owed.
+                      before = ' ';
+                    }
+                  }
+                }
+                if (before && !/\s/.test(before)) s = ' ' + s;
+                return insertText(s);
               }
               function insertLineBreak() {
                 var el = document.activeElement;
@@ -6019,6 +6098,7 @@ internal class KeypadLayer(
                   return true;
                 },
                 insertText: insertText,
+                insertStarter: insertStarter,
                 insertLineBreak: insertLineBreak,
                 deleteBackward: deleteBackward,
                 draftLength: draftLength,
