@@ -2063,6 +2063,39 @@ internal class KeypadLayer(
         )
     }
 
+    /** The persisted recent-actions list, newest first. */
+    private fun recentActions(): List<Int> = MenuCursor.parseRecent(
+        activity.appPrefs.getString(App.PREF_RECENT_ACTIONS, null),
+        menuItems().size,
+        setOf(MENU_RECENT_INDEX, MENU_AZ_INDEX),
+    )
+
+    /**
+     * The actions chosen most recently, newest first. The menu is
+     * past seventy entries grouped by job, but day to day only a
+     * handful get used; this is that handful in one short list,
+     * remembered across launches. Choosing one runs it exactly as
+     * from the main menu (and moves it back to the front). With
+     * nothing chosen yet there is no list to show, so it says so
+     * instead of opening an empty dialog.
+     */
+    private fun showMenuRecent() {
+        val items = menuItems()
+        val order = MenuCursor.recentDisplay(items.toList(), recentActions())
+        if (order.isEmpty()) {
+            toast(activity.getString(R.string.keypad_menu_recent_empty))
+            return
+        }
+        val labels = order.map { items[it] }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_menu_recent_title)
+            .setItems(labels) { _, which -> runMenuAction(order[which]) }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(dialog, labels, 0)
+    }
+
     private fun menuItems(): Array<String> {
         return arrayOf(
             activity.getString(R.string.keypad_menu_composer),
@@ -2207,18 +2240,25 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
+            activity.getString(R.string.keypad_menu_recent),
             activity.getString(R.string.keypad_menu_az),
             activity.getString(R.string.keypad_menu_help),
         )
     }
 
     private fun runMenuAction(which: Int) {
-        // The A-Z finder is a doorway, not an action: it must not
-        // become the remembered position, or the main menu would
-        // reopen on the finder and the A-Z list would lose the
-        // action chosen before it.
-        if (which != MENU_AZ_INDEX) {
+        // Recent actions and the A-Z finder are doorways, not
+        // actions: they must not become the remembered position
+        // (the main menu would reopen on a doorway) nor enter the
+        // recent list itself. Every real action is remembered as
+        // the menu position and moved to the front of Recent
+        // actions, persisted so it survives a relaunch.
+        if (which != MENU_RECENT_INDEX && which != MENU_AZ_INDEX) {
             lastMenuIndex = which
+            val recents = MenuCursor.recordRecent(recentActions(), which)
+            activity.appPrefs.edit()
+                .putString(App.PREF_RECENT_ACTIONS, recents.joinToString(","))
+                .apply()
         }
         when (which) {
             0 -> focusComposer()
@@ -2298,8 +2338,9 @@ internal class KeypadLayer(
             72 -> showFindDialog()
             73 -> imageActionsFromMenu()
             74 -> showSignInHelp()
-            75 -> showMenuAlphabetical()
-            76 -> showHelp()
+            75 -> showMenuRecent()
+            76 -> showMenuAlphabetical()
+            77 -> showHelp()
         }
     }
 
@@ -3317,8 +3358,11 @@ internal class KeypadLayer(
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
 
+        /** Position of "Recent actions" in the main menu. */
+        const val MENU_RECENT_INDEX = 75
+
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 75
+        const val MENU_AZ_INDEX = 76
         const val REPLY_POLL_MS = 2_500L
 
         /** "draft:<chars>" token in the helper's backState answer. */

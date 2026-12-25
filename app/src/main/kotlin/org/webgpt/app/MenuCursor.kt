@@ -13,6 +13,41 @@ internal object MenuCursor {
     /** Entries one Left/Right page jump moves. */
     const val PAGE_SIZE = 5
 
+    /** Actions kept in the Recent actions list. */
+    const val RECENT_MAX = 8
+
+    /**
+     * [chosen] moved to the front of the recent-actions list: newest
+     * first, each action once, capped at [RECENT_MAX] so the list
+     * stays one short screenful on a flip phone.
+     */
+    fun recordRecent(existing: List<Int>, chosen: Int): List<Int> =
+        (listOf(chosen) + existing.filter { it != chosen }).take(RECENT_MAX)
+
+    /**
+     * The stored recent list (comma-separated menu positions) read
+     * back defensively: junk tokens, positions outside a menu of
+     * [count] entries, doorway entries ([exclude] — Recent itself and
+     * the A-Z finder are never recorded), and repeats are all
+     * dropped, so a list saved by an older build with a shorter
+     * menu can never point at the wrong action or crash the menu.
+     */
+    fun parseRecent(stored: String?, count: Int, exclude: Set<Int>): List<Int> =
+        stored.orEmpty().split(',')
+            .mapNotNull { it.trim().toIntOrNull() }
+            .filter { it in 0 until count && it !in exclude }
+            .distinct()
+            .take(RECENT_MAX)
+
+    /**
+     * Recent positions as they should be shown: identical labels
+     * collapse to the newest one (while reading, several entries all
+     * say "Stop reading" and any one of them stops), and positions
+     * outside [labels] are dropped.
+     */
+    fun recentDisplay(labels: List<String>, recents: List<Int>): List<Int> =
+        recents.filter { it in labels.indices }.distinctBy { labels[it] }
+
     /** A remembered position clamped into a menu of [count] entries. */
     fun sanitize(remembered: Int, count: Int): Int =
         if (count <= 0) 0 else remembered.coerceIn(0, count - 1)

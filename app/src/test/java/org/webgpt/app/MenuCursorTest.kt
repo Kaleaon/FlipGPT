@@ -115,6 +115,42 @@ class MenuCursorTest {
     }
 
     @Test
+    fun recordRecentPutsTheChosenActionFirstOnce() {
+        assertEquals(listOf(3), MenuCursor.recordRecent(emptyList(), 3))
+        assertEquals(listOf(3, 1, 2), MenuCursor.recordRecent(listOf(1, 2), 3))
+        // Choosing it again moves it to the front, never duplicates.
+        assertEquals(listOf(2, 1, 3), MenuCursor.recordRecent(listOf(1, 2, 3), 2))
+    }
+
+    @Test
+    fun recordRecentCapsAtEight() {
+        val full = (1..MenuCursor.RECENT_MAX).toList()
+        val next = MenuCursor.recordRecent(full, 99)
+        assertEquals(MenuCursor.RECENT_MAX, next.size)
+        assertEquals(99, next.first())
+        assertEquals(MenuCursor.RECENT_MAX - 1, next.last())
+    }
+
+    @Test
+    fun parseRecentDropsJunkDoorwaysAndStalePositions() {
+        assertEquals(emptyList<Int>(), MenuCursor.parseRecent(null, 78, setOf(75, 76)))
+        assertEquals(emptyList<Int>(), MenuCursor.parseRecent("", 78, setOf(75, 76)))
+        // Junk, a doorway, a repeat, and a position past the end of
+        // a shorter menu from an older build all drop out.
+        assertEquals(
+            listOf(3, 1),
+            MenuCursor.parseRecent("3, x, 75, 1, 3, 999, -2", 78, setOf(75, 76)),
+        )
+    }
+
+    @Test
+    fun recentDisplayCollapsesIdenticalLabelsToTheNewest() {
+        val labels = listOf("Stop reading", "Copy list", "Stop reading")
+        assertEquals(listOf(2, 1), MenuCursor.recentDisplay(labels, listOf(2, 1, 0)))
+        assertEquals(emptyList<Int>(), MenuCursor.recentDisplay(labels, listOf(99)))
+    }
+
+    @Test
     fun positionForLandsCollapsedDuplicatesOnTheirLabel() {
         val labels = listOf("Stop reading", "Copy list", "Stop reading")
         val order = MenuCursor.alphabeticalOrder(labels, -1)
