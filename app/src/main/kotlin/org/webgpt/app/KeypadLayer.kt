@@ -14,6 +14,7 @@ import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.widget.EditText
@@ -616,10 +617,9 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
-        dialog.listView?.post {
-            dialog.listView?.requestFocus()
-            dialog.listView?.setSelection(0)
-        }
+        // Same list manners as the main menu: Up/Down wrap at the
+        // ends instead of dead-ending on a two-entry list.
+        applyMenuCursor(dialog, items, 0)
     }
 
     private fun sendReplyVersion(dir: Int) {
@@ -681,10 +681,9 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
-        dialog.listView?.post {
-            dialog.listView?.requestFocus()
-            dialog.listView?.setSelection(0)
-        }
+        // Same list manners as the main menu: Up/Down wrap at the
+        // ends instead of dead-ending on a two-entry list.
+        applyMenuCursor(dialog, items, 0)
     }
 
     private fun sendRating(good: Boolean) {
@@ -2992,6 +2991,8 @@ internal class KeypadLayer(
         val webView = targetView() ?: return
         val input = EditText(activity).apply {
             isSingleLine = true
+            // The IME's action key means Find next, like Center below.
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             hint = activity.getString(R.string.keypad_find_hint)
             val pad = (16 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
@@ -3020,6 +3021,33 @@ internal class KeypadLayer(
         dialog.rightSoftkeyIsBack()
         dialog.show()
         input.requestFocus()
+        // Center (or Enter) in the box is Find next: hunting Down to
+        // the button row for the obvious action is wasted presses on
+        // a keypad, and a single-line box has no other use for either
+        // key. Guarded once-only: an IME can report Enter as both a
+        // key and an editor action, and a double submit would step
+        // two matches instead of one.
+        var findSubmitted = false
+        fun submitFind() {
+            if (findSubmitted) return
+            findSubmitted = true
+            dialog.dismiss()
+            runFind(input.text?.toString(), forward = true)
+        }
+        input.setOnEditorActionListener { _, actionId, event ->
+            val enterKey = event != null &&
+                event.action == KeyEvent.ACTION_DOWN &&
+                (event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE || enterKey
+            ) {
+                submitFind()
+                true
+            } else {
+                false
+            }
+        }
         if (multiTapEnabled()) {
             // Multi-tap is on because this phone's IME sends raw digits
             // instead of letters; that IME would do the same in this
@@ -3027,8 +3055,23 @@ internal class KeypadLayer(
             // that need the bridge. Feed the box from the same MultiTap
             // machine as the page, and keep the soft keyboard (touch
             // keys a keypad phone cannot reach) out of the way.
-            wireFindMultiTap(input, dialog)
+            wireFindMultiTap(input, dialog) { submitFind() }
         } else {
+            input.setOnKeyListener { _, code, event ->
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    code == KeyEvent.KEYCODE_ENTER ||
+                    code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                ) {
+                    if (event.action == KeyEvent.ACTION_DOWN &&
+                        event.repeatCount == 0
+                    ) {
+                        submitFind()
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE)
                 as? InputMethodManager
             imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
@@ -3045,6 +3088,7 @@ internal class KeypadLayer(
     private fun wireFindMultiTap(
         input: EditText,
         dialog: androidx.appcompat.app.AlertDialog,
+        onSubmit: () -> Unit,
     ) {
         val state = MultiTap.State(multiTap.mode)
         val commit = Runnable { MultiTap.commit(state) }
@@ -3054,6 +3098,22 @@ internal class KeypadLayer(
             multiTap.mode = state.mode
         }
         input.setOnKeyListener { _, code, event ->
+            // Center/Enter submits (Find next), same as without
+            // multi-tap; the pending character is already in the box,
+            // so nothing is lost by not waiting out the cycle window.
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER ||
+                code == KeyEvent.KEYCODE_ENTER ||
+                code == KeyEvent.KEYCODE_NUMPAD_ENTER
+            ) {
+                if (event.action == KeyEvent.ACTION_DOWN &&
+                    event.repeatCount == 0
+                ) {
+                    handler.removeCallbacks(commit)
+                    MultiTap.commit(state)
+                    onSubmit()
+                }
+                return@setOnKeyListener true
+            }
             if (event.action != KeyEvent.ACTION_DOWN) {
                 return@setOnKeyListener code in TEXT_KEYS
             }
