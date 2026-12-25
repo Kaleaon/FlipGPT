@@ -74,7 +74,8 @@ class SettingsActivity : Activity() {
     }
 
     /**
-     * RIGHT softkey (and the End key) = Back, same as the main screen.
+     * RIGHT softkey (and the End and Escape keys) = Back, same as the
+     * main screen and every dialog.
      * Left/Right on a focused switch turns it off/on (the direction
      * the thumb would move); pressing toward the state it is already
      * in falls through to the layout's pinned Left/Right focus chain,
@@ -84,7 +85,8 @@ class SettingsActivity : Activity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT ||
-            event.keyCode == KeyEvent.KEYCODE_ENDCALL) {
+            event.keyCode == KeyEvent.KEYCODE_ENDCALL ||
+            event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) finish()
             return true
         }

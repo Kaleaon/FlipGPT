@@ -16,15 +16,19 @@ internal fun Context.longToast(message: CharSequence) {
 }
 
 /**
- * RIGHT softkey (and the End key) = Back in a dialog window, which does
- * not map either on its own. Cancelable dialogs cancel (cancel listeners
- * run, same as the Back key); non-cancelable ones only consume the key
- * so neither can bypass a gate. See KeyRouting.dialogBackAction.
+ * RIGHT softkey (and the End and Escape keys) = Back in a dialog
+ * window, which does not map any of them on its own — Escape is Back
+ * on the main screen (see KeypadLayer), so it must mean the same in
+ * every dialog instead of doing nothing there. Cancelable dialogs
+ * cancel (cancel listeners run, same as the Back key);
+ * non-cancelable ones only consume the key so none of them can bypass
+ * a gate. See KeyRouting.dialogBackAction.
  */
 internal fun AlertDialog.rightSoftkeyIsBack(cancelable: Boolean = true) {
     setOnKeyListener { _, keyCode, event ->
         if (keyCode != KeyEvent.KEYCODE_SOFT_RIGHT &&
-            keyCode != KeyEvent.KEYCODE_ENDCALL) {
+            keyCode != KeyEvent.KEYCODE_ENDCALL &&
+            keyCode != KeyEvent.KEYCODE_ESCAPE) {
             false
         } else {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&

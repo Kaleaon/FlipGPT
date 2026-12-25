@@ -181,6 +181,35 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (allowDpad(event, scroll = false)) {
                 commitPending(); unlessEditing(event) { eval("stepFocus(1)") }
             }
+            // Keyboard navigation keys (hardware keyboards, and the
+            // flips that send them) mean what they mean in a desktop
+            // browser instead of falling through to the WebView,
+            // where Page keys scroll the wrong box and Tab walks
+            // invisible DOM focus with no orange cursor. While a
+            // text field is focused unlessEditing hands every one
+            // back untouched, so Tab still moves between sign-in
+            // fields and Home/End still move the caret.
+            KeyEvent.KEYCODE_PAGE_UP -> if (allowDpad(event, scroll = true)) {
+                commitPending(); unlessEditing(event) { eval("scrollPage(-1)") }
+            }
+            KeyEvent.KEYCODE_PAGE_DOWN -> if (allowDpad(event, scroll = true)) {
+                commitPending(); unlessEditing(event) { eval("scrollPage(1)") }
+            }
+            KeyEvent.KEYCODE_MOVE_HOME -> {
+                if (event.repeatCount == 0) {
+                    commitPending(); unlessEditing(event) { eval("scrollEdge(-1)") }
+                }
+            }
+            KeyEvent.KEYCODE_MOVE_END -> {
+                if (event.repeatCount == 0) {
+                    commitPending(); unlessEditing(event) { eval("scrollEdge(1)") }
+                }
+            }
+            KeyEvent.KEYCODE_TAB -> if (allowDpad(event, scroll = false)) {
+                commitPending()
+                val dir = if (event.isShiftPressed) -1 else 1
+                unlessEditing(event) { eval("stepFocus($dir)") }
+            }
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -3535,6 +3564,11 @@ internal class KeypadLayer(
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_MOVE_HOME,
+            KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_TAB,
         )
 
         /**

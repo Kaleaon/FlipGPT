@@ -56,12 +56,14 @@ internal object KeyRouting {
         else -> BackAction.EXIT
     }
 
-    /** What RIGHT softkey does in a dialog window. */
+    /** What RIGHT softkey / End / Escape does in a dialog window. */
     enum class DialogBackAction { CANCEL, CONSUME }
 
     /**
-     * Dialog windows do not treat the RIGHT softkey as Back on their own,
-     * so every dialog maps it explicitly (Ui.rightSoftkeyIsBack). A
+     * Dialog windows do not treat the RIGHT softkey (or End, or Escape)
+     * as Back on their own, so every dialog maps them explicitly
+     * (Ui.rightSoftkeyIsBack) — Escape is Back on the main screen, so
+     * it cannot be a dead key in a dialog. A
      * cancelable dialog cancels, exactly like the Back key, so cancel
      * listeners still run. A non-cancelable dialog (welcome, offline
      * retry, the forced WebView pick) only consumes the key: the softkey
