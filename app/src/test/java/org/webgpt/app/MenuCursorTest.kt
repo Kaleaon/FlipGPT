@@ -82,6 +82,39 @@ class MenuCursorTest {
     }
 
     @Test
+    fun letterJumpFindsTheNextEntryStartingWithThatKeysLetters() {
+        val labels = listOf("Attach file", "Copy list", "Find in page", "Type a message")
+        // 2 is A-C: from the top the next match wraps to Attach.
+        assertEquals(0, MenuCursor.letterJump(labels, 3, 2))
+        // Pressing again steps to the following A-C entry.
+        assertEquals(1, MenuCursor.letterJump(labels, 0, 2))
+        // 3 is D-F lands on Find in page from anywhere before it.
+        assertEquals(2, MenuCursor.letterJump(labels, 0, 3))
+        assertEquals(2, MenuCursor.letterJump(labels, 2, 3))
+    }
+
+    @Test
+    fun letterJumpIgnoresCaseAndLeadingSpace() {
+        val labels = listOf("  banana", "Apple")
+        assertEquals(0, MenuCursor.letterJump(labels, 1, 2))
+    }
+
+    @Test
+    fun letterJumpStartsFromTheTopWhenNothingIsSelected() {
+        val labels = listOf("Copy list", "Attach file")
+        assertEquals(0, MenuCursor.letterJump(labels, -1, 2))
+    }
+
+    @Test
+    fun letterJumpIsNullWithoutLettersOrMatches() {
+        val labels = listOf("Attach file", "Copy list")
+        assertNull(MenuCursor.letterJump(labels, 0, 0))
+        assertNull(MenuCursor.letterJump(labels, 0, 1))
+        assertNull(MenuCursor.letterJump(labels, 0, 9))
+        assertNull(MenuCursor.letterJump(emptyList(), 0, 2))
+    }
+
+    @Test
     fun positionForLandsCollapsedDuplicatesOnTheirLabel() {
         val labels = listOf("Stop reading", "Copy list", "Stop reading")
         val order = MenuCursor.alphabeticalOrder(labels, -1)

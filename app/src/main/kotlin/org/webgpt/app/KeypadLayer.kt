@@ -2035,7 +2035,7 @@ internal class KeypadLayer(
             .create()
         dialog.rightSoftkeyIsBack()
         dialog.show()
-        applyMenuCursor(dialog, items.size, lastMenuIndex)
+        applyMenuCursor(dialog, items, lastMenuIndex)
     }
 
     /**
@@ -2058,7 +2058,7 @@ internal class KeypadLayer(
         dialog.show()
         applyMenuCursor(
             dialog,
-            labels.size,
+            labels,
             MenuCursor.positionFor(order, items.toList(), lastMenuIndex),
         )
     }
@@ -2314,15 +2314,41 @@ internal class KeypadLayer(
      */
     private fun applyMenuCursor(
         dialog: androidx.appcompat.app.AlertDialog,
-        count: Int,
+        labels: Array<String>,
         startIndex: Int,
     ) {
+        val count = labels.size
         val list = dialog.listView ?: return
         list.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) {
                 false
             } else {
                 val current = list.selectedItemPosition
+                // A number key jumps to the next entry starting with
+                // one of the letters printed on that key (2 is A-C,
+                // 3 is D-F, ...); pressing it again steps to the
+                // following match. Only a fresh press jumps, so
+                // holding the key does not cycle the list, and the
+                // key is always consumed here — in a menu it must
+                // never fall through to typing behind the dialog.
+                val digit = when (keyCode) {
+                    KeyEvent.KEYCODE_2 -> 2
+                    KeyEvent.KEYCODE_3 -> 3
+                    KeyEvent.KEYCODE_4 -> 4
+                    KeyEvent.KEYCODE_5 -> 5
+                    KeyEvent.KEYCODE_6 -> 6
+                    KeyEvent.KEYCODE_7 -> 7
+                    KeyEvent.KEYCODE_8 -> 8
+                    KeyEvent.KEYCODE_9 -> 9
+                    else -> null
+                }
+                if (digit != null) {
+                    if (event.repeatCount == 0) {
+                        MenuCursor.letterJump(labels.toList(), current, digit)
+                            ?.let { list.setSelection(it) }
+                    }
+                    return@setOnKeyListener true
+                }
                 val target = when (keyCode) {
                     KeyEvent.KEYCODE_DPAD_UP -> MenuCursor.wrapTarget(
                         current, -1, count, event.repeatCount

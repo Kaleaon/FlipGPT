@@ -66,6 +66,39 @@ internal object MenuCursor {
         return if (sameLabel >= 0) sameLabel else 0
     }
 
+    /**
+     * Where a number key lands in a menu list: the next entry after
+     * [current] (wrapping past the end) whose label starts with one
+     * of the letters printed on that key — 2 is A-C, 3 is D-F, and
+     * so on, the classic phone-keypad grouping. Pressing the same
+     * key again steps to the following match, so a letter group is
+     * walked one entry at a time. Null when the digit carries no
+     * letters (0/1) or no entry starts with them. A [current]
+     * outside the list (nothing selected yet) starts the search
+     * from the top. Pure logic, JVM-tested.
+     */
+    fun letterJump(labels: List<String>, current: Int, digit: Int): Int? {
+        val letters = when (digit) {
+            2 -> "abc"
+            3 -> "def"
+            4 -> "ghi"
+            5 -> "jkl"
+            6 -> "mno"
+            7 -> "pqrs"
+            8 -> "tuv"
+            9 -> "wxyz"
+            else -> return null
+        }
+        if (labels.isEmpty()) return null
+        val from = if (current in labels.indices) current else -1
+        for (offset in 1..labels.size) {
+            val index = (from + offset) % labels.size
+            val first = labels[index].trimStart().firstOrNull()?.lowercaseChar()
+            if (first != null && first in letters) return index
+        }
+        return null
+    }
+
     /** A Left/Right page jump, clamped at either end (never wraps). */
     fun pageJump(current: Int, direction: Int, count: Int): Int {
         if (count <= 0) return 0
