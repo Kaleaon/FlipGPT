@@ -37,6 +37,35 @@ internal object MenuCursor {
         }
     }
 
+    /**
+     * The menu's entries in alphabetical order, as positions in the
+     * original list, for the A-Z finder: the finder entry itself
+     * ([excludeIndex]) is left out so it cannot open itself, and
+     * identical labels collapse to their first entry (while reading,
+     * six entries all say "Stop reading" and any one of them stops).
+     * Case-insensitive; ties keep menu order.
+     */
+    fun alphabeticalOrder(labels: List<String>, excludeIndex: Int): List<Int> =
+        labels.indices
+            .filter { it != excludeIndex }
+            .distinctBy { labels[it] }
+            .sortedWith(compareBy({ labels[it].lowercase() }, { it }))
+
+    /**
+     * Where [originalIndex] sits inside an [alphabeticalOrder], so
+     * the A-Z list can open on the action chosen last. A collapsed
+     * duplicate lands on the entry carrying its label; anything not
+     * in the list (the finder itself, a stale position) opens at
+     * the top.
+     */
+    fun positionFor(order: List<Int>, labels: List<String>, originalIndex: Int): Int {
+        val exact = order.indexOf(originalIndex)
+        if (exact >= 0) return exact
+        val label = labels.getOrNull(originalIndex) ?: return 0
+        val sameLabel = order.indexOfFirst { labels[it] == label }
+        return if (sameLabel >= 0) sameLabel else 0
+    }
+
     /** A Left/Right page jump, clamped at either end (never wraps). */
     fun pageJump(current: Int, direction: Int, count: Int): Int {
         if (count <= 0) return 0

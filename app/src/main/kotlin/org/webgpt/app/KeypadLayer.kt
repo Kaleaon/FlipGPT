@@ -2028,7 +2028,43 @@ internal class KeypadLayer(
     }
 
     private fun showMenu() {
-        val items = arrayOf(
+        val items = menuItems()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_menu_title)
+            .setItems(items) { _, which -> runMenuAction(which) }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(dialog, items.size, lastMenuIndex)
+    }
+
+    /**
+     * Every menu action listed A-Z. The menu has grown past seventy
+     * entries grouped by job, so finding one by name means scrolling
+     * the whole list; this is the same actions in alphabetical order
+     * (see MenuCursor.alphabeticalOrder), choosing one runs it exactly
+     * as from the main menu. The cursor starts on the action chosen
+     * last, and the list keeps the main menu's wrap/page-jump manners.
+     */
+    private fun showMenuAlphabetical() {
+        val items = menuItems()
+        val order = MenuCursor.alphabeticalOrder(items.toList(), MENU_AZ_INDEX)
+        val labels = order.map { items[it] }.toTypedArray()
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_menu_az_title)
+            .setItems(labels) { _, which -> runMenuAction(order[which]) }
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        applyMenuCursor(
+            dialog,
+            labels.size,
+            MenuCursor.positionFor(order, items.toList(), lastMenuIndex),
+        )
+    }
+
+    private fun menuItems(): Array<String> {
+        return arrayOf(
             activity.getString(R.string.keypad_menu_composer),
             activity.getString(R.string.keypad_menu_paste),
             activity.getString(R.string.keypad_menu_line_break),
@@ -2171,97 +2207,100 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
+            activity.getString(R.string.keypad_menu_az),
             activity.getString(R.string.keypad_menu_help),
         )
-        val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.keypad_menu_title)
-            .setItems(items) { _, which ->
-                lastMenuIndex = which
-                when (which) {
-                    0 -> focusComposer()
-                    1 -> pasteFromClipboard()
-                    2 -> insertLineBreakFromMenu()
-                    3 -> sendOrStop()
-                    4 -> attachFile()
-                    5 -> toggleVoice()
-                    6 -> dictateMessage()
-                    7 -> evalMain("newChat()")
-                    8 -> toggleTemporaryChat()
-                    9 -> toggleChatList()
-                    10 -> searchChats()
-                    11 -> chooseModel()
-                    12 -> chatOptions()
-                    13 -> highlightedChatOptions()
-                    14 -> accountMenu()
-                    // Long threads: Up/Down pages 65% at a time, so the
-                    // ends of a chat need a one-step jump from the menu.
-                    15 -> eval("scrollEdge(1)")
-                    16 -> eval("scrollEdge(-1)")
-                    17 -> jumpMessage(1)
-                    18 -> jumpMessage(-1)
-                    19 -> jumpHeading(1)
-                    20 -> jumpHeading(-1)
-                    21 -> jumpCodeBlock(1)
-                    22 -> jumpCodeBlock(-1)
-                    23 -> jumpTable(1)
-                    24 -> jumpTable(-1)
-                    25 -> jumpLink(1)
-                    26 -> jumpLink(-1)
-                    27 -> jumpImage(1)
-                    28 -> jumpImage(-1)
-                    29 -> jumpList(1)
-                    30 -> jumpList(-1)
-                    31 -> jumpQuote(1)
-                    32 -> jumpQuote(-1)
-                    33 -> markPlace()
-                    34 -> returnToMarkedPlace()
-                    35 -> whereAmI()
-                    36 -> targetView()?.reload()
-                    37 -> goForward()
-                    38 -> cycleTextSize()
-                    39 -> cycleReadingSpeed()
-                    40 -> toggleKeepScreenOn()
-                    41 -> toggleBuzzOnReply()
-                    42 -> toggleBigHighlight()
-                    43 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    44 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    45 -> shareChatText()
-                    46 -> saveChatText()
-                    47 -> copyMessage()
-                    48 -> copyCodeBlock()
-                    49 -> copyTable()
-                    50 -> copyList()
-                    51 -> copyQuote()
-                    52 -> copySection()
-                    53 -> copyHighlightedLink()
-                    54 -> readMessage()
-                    55 -> readSection()
-                    56 -> readList()
-                    57 -> readTable()
-                    58 -> readQuote()
-                    59 -> readCodeBlock()
-                    60 -> regenerateReply()
-                    61 -> continueReply()
-                    62 -> replyVersion()
-                    63 -> rateReply()
-                    64 -> editMessage()
-                    65 -> clearTypedText()
-                    66 -> deleteLastWord()
-                    67 -> copyTypedText()
-                    68 -> cutTypedText()
-                    69 -> undoTyping()
-                    70 -> redoTyping()
-                    71 -> caretEdge()
-                    72 -> showFindDialog()
-                    73 -> imageActionsFromMenu()
-                    74 -> showSignInHelp()
-                    75 -> showHelp()
-                }
-            }
-            .create()
-        dialog.rightSoftkeyIsBack()
-        dialog.show()
-        applyMenuCursor(dialog, items.size)
+    }
+
+    private fun runMenuAction(which: Int) {
+        // The A-Z finder is a doorway, not an action: it must not
+        // become the remembered position, or the main menu would
+        // reopen on the finder and the A-Z list would lose the
+        // action chosen before it.
+        if (which != MENU_AZ_INDEX) {
+            lastMenuIndex = which
+        }
+        when (which) {
+            0 -> focusComposer()
+            1 -> pasteFromClipboard()
+            2 -> insertLineBreakFromMenu()
+            3 -> sendOrStop()
+            4 -> attachFile()
+            5 -> toggleVoice()
+            6 -> dictateMessage()
+            7 -> evalMain("newChat()")
+            8 -> toggleTemporaryChat()
+            9 -> toggleChatList()
+            10 -> searchChats()
+            11 -> chooseModel()
+            12 -> chatOptions()
+            13 -> highlightedChatOptions()
+            14 -> accountMenu()
+            // Long threads: Up/Down pages 65% at a time, so the
+            // ends of a chat need a one-step jump from the menu.
+            15 -> eval("scrollEdge(1)")
+            16 -> eval("scrollEdge(-1)")
+            17 -> jumpMessage(1)
+            18 -> jumpMessage(-1)
+            19 -> jumpHeading(1)
+            20 -> jumpHeading(-1)
+            21 -> jumpCodeBlock(1)
+            22 -> jumpCodeBlock(-1)
+            23 -> jumpTable(1)
+            24 -> jumpTable(-1)
+            25 -> jumpLink(1)
+            26 -> jumpLink(-1)
+            27 -> jumpImage(1)
+            28 -> jumpImage(-1)
+            29 -> jumpList(1)
+            30 -> jumpList(-1)
+            31 -> jumpQuote(1)
+            32 -> jumpQuote(-1)
+            33 -> markPlace()
+            34 -> returnToMarkedPlace()
+            35 -> whereAmI()
+            36 -> targetView()?.reload()
+            37 -> goForward()
+            38 -> cycleTextSize()
+            39 -> cycleReadingSpeed()
+            40 -> toggleKeepScreenOn()
+            41 -> toggleBuzzOnReply()
+            42 -> toggleBigHighlight()
+            43 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            44 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+            45 -> shareChatText()
+            46 -> saveChatText()
+            47 -> copyMessage()
+            48 -> copyCodeBlock()
+            49 -> copyTable()
+            50 -> copyList()
+            51 -> copyQuote()
+            52 -> copySection()
+            53 -> copyHighlightedLink()
+            54 -> readMessage()
+            55 -> readSection()
+            56 -> readList()
+            57 -> readTable()
+            58 -> readQuote()
+            59 -> readCodeBlock()
+            60 -> regenerateReply()
+            61 -> continueReply()
+            62 -> replyVersion()
+            63 -> rateReply()
+            64 -> editMessage()
+            65 -> clearTypedText()
+            66 -> deleteLastWord()
+            67 -> copyTypedText()
+            68 -> cutTypedText()
+            69 -> undoTyping()
+            70 -> redoTyping()
+            71 -> caretEdge()
+            72 -> showFindDialog()
+            73 -> imageActionsFromMenu()
+            74 -> showSignInHelp()
+            75 -> showMenuAlphabetical()
+            76 -> showHelp()
+        }
     }
 
     /**
@@ -2276,6 +2315,7 @@ internal class KeypadLayer(
     private fun applyMenuCursor(
         dialog: androidx.appcompat.app.AlertDialog,
         count: Int,
+        startIndex: Int,
     ) {
         val list = dialog.listView ?: return
         list.setOnKeyListener { _, keyCode, event ->
@@ -2308,7 +2348,7 @@ internal class KeypadLayer(
                 }
             }
         }
-        val start = MenuCursor.sanitize(lastMenuIndex, count)
+        val start = MenuCursor.sanitize(startIndex, count)
         list.post {
             list.requestFocus()
             list.setSelection(start)
@@ -3250,6 +3290,9 @@ internal class KeypadLayer(
         val MODE_LABELS = arrayOf("abc", "Abc", "ABC", "123")
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
+
+        /** Position of "All menu actions A-Z" in the main menu. */
+        const val MENU_AZ_INDEX = 75
         const val REPLY_POLL_MS = 2_500L
 
         /** "draft:<chars>" token in the helper's backState answer. */

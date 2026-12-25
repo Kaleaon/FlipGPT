@@ -51,4 +51,40 @@ class MenuCursorTest {
         assertEquals(0, MenuCursor.pageJump(3, -1, 25))
         assertEquals(0, MenuCursor.pageJump(9, 1, 0))
     }
+
+    @Test
+    fun alphabeticalOrderSortsByLabelAndLeavesOutTheFinder() {
+        val labels = listOf("Type a message", "Copy list", "All menu actions A-Z", "Attach file")
+        assertEquals(listOf(3, 1, 0), MenuCursor.alphabeticalOrder(labels, 2))
+    }
+
+    @Test
+    fun alphabeticalOrderCollapsesIdenticalLabelsToTheFirst() {
+        val labels = listOf("Stop reading", "Copy list", "Stop reading", "Stop reading")
+        assertEquals(listOf(1, 0), MenuCursor.alphabeticalOrder(labels, -1))
+    }
+
+    @Test
+    fun alphabeticalOrderIgnoresCaseAndKeepsMenuOrderOnTies() {
+        val labels = listOf("banana", "Apple", "apple pie")
+        assertEquals(listOf(1, 2, 0), MenuCursor.alphabeticalOrder(labels, -1))
+    }
+
+    @Test
+    fun positionForFindsTheLastChosenActionInTheAzList() {
+        val labels = listOf("Type a message", "Copy list", "All menu actions A-Z", "Attach file")
+        val order = MenuCursor.alphabeticalOrder(labels, 2)
+        assertEquals(0, MenuCursor.positionFor(order, labels, 3))
+        assertEquals(2, MenuCursor.positionFor(order, labels, 0))
+        // The finder itself and stale positions open at the top.
+        assertEquals(0, MenuCursor.positionFor(order, labels, 2))
+        assertEquals(0, MenuCursor.positionFor(order, labels, 99))
+    }
+
+    @Test
+    fun positionForLandsCollapsedDuplicatesOnTheirLabel() {
+        val labels = listOf("Stop reading", "Copy list", "Stop reading")
+        val order = MenuCursor.alphabeticalOrder(labels, -1)
+        assertEquals(1, MenuCursor.positionFor(order, labels, 2))
+    }
 }
