@@ -803,6 +803,36 @@ internal class KeypadLayer(
     }
 
     /**
+     * Delete the last word from the menu: the word before the caret
+     * in the field being edited, else the composer. One mistyped word
+     * otherwise costs a Delete press per character — there is no
+     * Ctrl+Backspace on a keypad. No confirm: it takes one word, the
+     * toast says how much went, and choosing it again takes the word
+     * before that. Never deletes behind an open page menu or modal.
+     */
+    private fun deleteLastWord() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.deleteLastWord();"
+        ) { value ->
+            val count = value?.trim()?.toIntOrNull() ?: -1
+            when {
+                count > 0 -> {
+                    showKeyboard()
+                    toast(activity.getString(R.string.keypad_word_deleted, count))
+                }
+                count == -2 -> toast(
+                    activity.getString(R.string.keypad_delete_word_menu_open)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_delete_word_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -1352,6 +1382,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_rate),
             activity.getString(R.string.keypad_menu_edit_message),
             activity.getString(R.string.keypad_menu_clear_draft),
+            activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -1404,10 +1435,11 @@ internal class KeypadLayer(
                     37 -> rateReply()
                     38 -> editMessage()
                     39 -> clearTypedText()
-                    40 -> showFindDialog()
-                    41 -> imageActionsFromMenu()
-                    42 -> showSignInHelp()
-                    43 -> showHelp()
+                    40 -> deleteLastWord()
+                    41 -> showFindDialog()
+                    42 -> imageActionsFromMenu()
+                    43 -> showSignInHelp()
+                    44 -> showHelp()
                 }
             }
             .create()
@@ -2210,7 +2242,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 38;
+              var VERSION = 39;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -2608,6 +2640,123 @@ internal class KeypadLayer(
                 }
                 return draftTextLength(el) > 0 ? 0 : count;
               }
+              // Delete last word: fixing one mistyped word otherwise
+              // costs a Delete press per character, and a keypad has
+              // no Ctrl+Backspace. Same target rules as clearDraft:
+              // the field being edited, else the composer, never a
+              // field behind an open page menu/modal (-2). A live
+              // selection goes as-is; otherwise the word before the
+              // caret goes, with any spaces between it and the caret.
+              // Answers how many characters actually went, 0 when
+              // there is nothing before the caret to take.
+              function wordStartBefore(text, caret) {
+                var i = caret;
+                while (i > 0 && /\s/.test(text.charAt(i - 1))) i--;
+                if (i <= 0) return 0;
+                var first = text.charAt(i - 1);
+                var wordy = /[A-Za-z0-9_']/.test(first) ||
+                  first.charCodeAt(0) > 127;
+                var j = i;
+                while (j > 0) {
+                  var c = text.charAt(j - 1);
+                  if (/\s/.test(c)) break;
+                  var cWordy = /[A-Za-z0-9_']/.test(c) ||
+                    c.charCodeAt(0) > 127;
+                  if (cWordy !== wordy) break;
+                  j--;
+                }
+                return j;
+              }
+              function deleteLastWord() {
+                var el = draftTarget();
+                if (el === 'menu') return -2;
+                if (!el) return -1;
+                var before = draftTextLength(el);
+                if (before <= 0) return 0;
+                // Counted exactly per branch below: the trimmed draft
+                // length overcounts when a trailing space survives
+                // the word (it trims away in the after-count only).
+                var removed = 0;
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  var value = el.value || '';
+                  var caret = el.selectionStart;
+                  var end = el.selectionEnd;
+                  if (caret === null || caret === undefined) {
+                    caret = value.length; end = caret;
+                  }
+                  if (end === null || end === undefined) end = caret;
+                  var start = end > caret ? caret :
+                    wordStartBefore(value, caret);
+                  if (start >= end) return 0;
+                  // Read the caret before focusing: handOff may move
+                  // it, and the explicit range below is the truth.
+                  if (document.activeElement !== el) handOff(el);
+                  if (el.setRangeText) {
+                    el.setRangeText('', start, end, 'end');
+                  } else {
+                    el.value = value.slice(0, start) + value.slice(end);
+                    try { el.selectionStart = el.selectionEnd = start; }
+                    catch (e) {}
+                  }
+                  dispatchInput(el, 'deleteContentBackward', null);
+                  removed = (value.length - (el.value || '').length);
+                } else {
+                  // Contenteditable composer: let the browser extend
+                  // the caret back one word, then delete through the
+                  // editor so the page sees an ordinary edit. The
+                  // extension is only believed inside this box — at
+                  // the very start it would otherwise reach into the
+                  // page behind the composer and eat a reply word.
+                  if (document.activeElement !== el) handOff(el);
+                  var sel = window.getSelection();
+                  if (!sel) return 0;
+                  var range = sel.rangeCount ? sel.getRangeAt(0) : null;
+                  if (!range || !el.contains(range.commonAncestorContainer)) {
+                    range = document.createRange();
+                    range.selectNodeContents(el);
+                    range.collapse(false);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                  }
+                  if (range.collapsed) {
+                    if (!sel.modify) return 0;
+                    var saved = range.cloneRange();
+                    try { sel.modify('extend', 'backward', 'word'); }
+                    catch (e) { return 0; }
+                    if (!sel.rangeCount) return 0;
+                    var extended = sel.getRangeAt(0);
+                    if (extended.collapsed ||
+                        !el.contains(extended.startContainer) ||
+                        !el.contains(extended.endContainer) ||
+                        extended.endContainer !== saved.endContainer ||
+                        extended.endOffset !== saved.endOffset) {
+                      sel.removeAllRanges();
+                      sel.addRange(saved);
+                      return 0;
+                    }
+                  }
+                  var rawBefore = (el.innerText !== undefined &&
+                    el.innerText !== null ? el.innerText :
+                    (el.textContent || '')).length;
+                  var done = false;
+                  try {
+                    done = !!(document.execCommand &&
+                      document.execCommand('delete', false, null));
+                  } catch (e) { done = false; }
+                  if (!done) {
+                    try {
+                      sel.getRangeAt(0).deleteContents();
+                      dispatchInput(el, 'deleteContentBackward', null);
+                    } catch (e) { return 0; }
+                  }
+                  var rawAfter = (el.innerText !== undefined &&
+                    el.innerText !== null ? el.innerText :
+                    (el.textContent || '')).length;
+                  removed = rawBefore - rawAfter;
+                }
+                return removed > 0 ? removed : 0;
+              }
               // The topmost open page menu/popover/modal, if any. These
               // are what Back must close before it pauses typing,
               // navigates, or exits; a non-modal dialog (a banner) is
@@ -2905,6 +3054,7 @@ internal class KeypadLayer(
                 deleteBackward: deleteBackward,
                 draftLength: draftLength,
                 clearDraft: clearDraft,
+                deleteLastWord: deleteLastWord,
                 replaceLast: function (s) {
                   deleteBackward();
                   return insertText(s);
