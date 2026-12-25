@@ -202,9 +202,23 @@ internal class KeypadLayer(
             KeyRouting.Target.MAIN -> activity.webViewOrNull
         } ?: activity.webViewOrNull
 
+    private fun bigHighlightEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_BIG_HIGHLIGHT, false)
+
+    /**
+     * Helper script plus the remembered highlight size. Appending the
+     * size to every evaluation is what makes it survive page reloads,
+     * SPA navigations and fresh popups: a newly installed helper
+     * starts normal, then this line immediately sets it right, and
+     * on an already-installed helper it is a cheap style rewrite.
+     */
+    private fun helperJs(): String =
+        HELPER_JS + "\nwindow.__flipgpt.setHighlightSize(" +
+            bigHighlightEnabled() + ");"
+
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
-        view.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.primeFocus();", null)
+        view.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.primeFocus();", null)
     }
 
     /**
@@ -241,7 +255,7 @@ internal class KeypadLayer(
 
     private fun unlessEditing(event: KeyEvent, action: () -> Unit) {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             lastKnownEditing = value == "true"
             if (value == "true") {
                 webView.dispatchKeyEvent(event)
@@ -269,7 +283,7 @@ internal class KeypadLayer(
             activity.handleBackKey()
             return
         }
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.backState();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.backState();") { value ->
             val state = parseJsString(value).orEmpty()
             // backState carries "draft:<chars>" for a paused unsent
             // message (never while editing or behind a page menu).
@@ -300,7 +314,7 @@ internal class KeypadLayer(
         when (action) {
             KeyRouting.BackAction.CLOSE_MENU -> {
                 webView.evaluateJavascript(
-                    HELPER_JS + "\nwindow.__flipgpt.dismissOpenMenu();"
+                    helperJs() + "\nwindow.__flipgpt.dismissOpenMenu();"
                 ) { value ->
                     if (parseJsString(value) == "pending") {
                         // The page may close its menu a frame later. Give
@@ -309,7 +323,7 @@ internal class KeypadLayer(
                         // behind a menu that ignores Escape.
                         handler.postDelayed({
                             webView.evaluateJavascript(
-                                HELPER_JS + "\nwindow.__flipgpt.hasOpenMenu();"
+                                helperJs() + "\nwindow.__flipgpt.hasOpenMenu();"
                             ) { still ->
                                 if (still == "true") {
                                     executeBack(
@@ -390,12 +404,12 @@ internal class KeypadLayer(
             toast(activity.getString(R.string.keypad_typing_mode, MODE_LABELS[mode]))
             return
         }
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
                 deliverTextKey(event)
             } else {
                 webView.evaluateJavascript(
-                    HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                    helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                 ) { focused ->
                     if (focused == "true") {
                         showKeyboard()
@@ -451,12 +465,12 @@ internal class KeypadLayer(
     }
 
     private fun eval(call: String) {
-        targetView()?.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt." + call + ";", null)
+        targetView()?.evaluateJavascript(helperJs() + "\nwindow.__flipgpt." + call + ";", null)
     }
 
     /** Main-page-only actions (New chat) never script a popup. */
     private fun evalMain(call: String) {
-        activity.webViewOrNull?.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt." + call + ";", null)
+        activity.webViewOrNull?.evaluateJavascript(helperJs() + "\nwindow.__flipgpt." + call + ";", null)
     }
 
     /**
@@ -465,7 +479,7 @@ internal class KeypadLayer(
      */
     private fun activate() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.activate();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.activate();") { value ->
             val result = parseJsString(value)
             when {
                 result == "editable" -> showKeyboard()
@@ -483,7 +497,7 @@ internal class KeypadLayer(
         // each other; starting voice cuts any reading off first.
         stopReading()
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleVoice();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.toggleVoice();") { value ->
             when (parseJsString(value)) {
                 "started" -> toast(activity.getString(R.string.keypad_voice_started))
                 "stopped" -> toast(activity.getString(R.string.keypad_voice_stopped))
@@ -505,7 +519,7 @@ internal class KeypadLayer(
     private fun dictateMessage() {
         stopReading()
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.dictate();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.dictate();") { value ->
             when (parseJsString(value)) {
                 "started" -> toast(activity.getString(R.string.keypad_dictate_started))
                 "stopped" -> toast(activity.getString(R.string.keypad_dictate_stopped))
@@ -523,7 +537,7 @@ internal class KeypadLayer(
      */
     private fun sendOrStop() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.sendOrStop();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.sendOrStop();") { value ->
             when (parseJsString(value)) {
                 "sent" -> toast(activity.getString(R.string.keypad_message_sent))
                 "stopped" -> {
@@ -549,7 +563,7 @@ internal class KeypadLayer(
      */
     private fun regenerateReply() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.regenerateReply();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.regenerateReply();") { value ->
             when (parseJsString(value)) {
                 "clicked" -> toast(activity.getString(R.string.keypad_regenerate_started))
                 "generating" -> toast(activity.getString(R.string.keypad_regenerate_generating))
@@ -569,7 +583,7 @@ internal class KeypadLayer(
      */
     private fun continueReply() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.continueReply();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.continueReply();") { value ->
             when (parseJsString(value)) {
                 "clicked" -> toast(activity.getString(R.string.keypad_continue_started))
                 "generating" -> toast(activity.getString(R.string.keypad_continue_generating))
@@ -611,7 +625,7 @@ internal class KeypadLayer(
     private fun sendReplyVersion(dir: Int) {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.switchReplyVersion(" + dir + ");"
+            helperJs() + "\nwindow.__flipgpt.switchReplyVersion(" + dir + ");"
         ) { value ->
             when (parseJsString(value)) {
                 "previous" -> toast(
@@ -676,7 +690,7 @@ internal class KeypadLayer(
     private fun sendRating(good: Boolean) {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.rateReply(" + good + ");"
+            helperJs() + "\nwindow.__flipgpt.rateReply(" + good + ");"
         ) { value ->
             when (parseJsString(value)) {
                 "good" ->
@@ -710,7 +724,7 @@ internal class KeypadLayer(
      */
     private fun editMessage() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.editMessage();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.editMessage();") { value ->
             when (parseJsString(value)) {
                 "opened" -> {
                     toast(activity.getString(R.string.keypad_edit_opened))
@@ -736,7 +750,7 @@ internal class KeypadLayer(
     private fun clearTypedText() {
         commitPending()
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.draftLength();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.draftLength();") { value ->
             val length = value?.trim()?.toIntOrNull() ?: -1
             when {
                 length == -2 ->
@@ -753,7 +767,7 @@ internal class KeypadLayer(
                         )
                         .setPositiveButton(R.string.keypad_clear_confirm) { _, _ ->
                             webView.evaluateJavascript(
-                                HELPER_JS + "\nwindow.__flipgpt.clearDraft();"
+                                helperJs() + "\nwindow.__flipgpt.clearDraft();"
                             ) { cleared ->
                                 val count =
                                     cleared?.trim()?.toIntOrNull() ?: -1
@@ -797,7 +811,7 @@ internal class KeypadLayer(
      */
     private fun attachFile() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.attachFile();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.attachFile();") { value ->
             when (parseJsString(value)) {
                 "opening" -> toast(activity.getString(R.string.keypad_attach_opening))
                 else -> toast(activity.getString(R.string.keypad_attach_none))
@@ -820,7 +834,7 @@ internal class KeypadLayer(
     private fun toggleTemporaryChat() {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.toggleTemporaryChat();"
+            helperJs() + "\nwindow.__flipgpt.toggleTemporaryChat();"
         ) { value ->
             when (parseJsString(value)) {
                 "on" -> toast(
@@ -856,7 +870,7 @@ internal class KeypadLayer(
      */
     private fun toggleChatList() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.toggleChatList();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.toggleChatList();") { value ->
             when (parseJsString(value)) {
                 "opened" -> toast(activity.getString(R.string.keypad_chat_list_opened))
                 "closed" -> toast(activity.getString(R.string.keypad_chat_list_closed))
@@ -879,7 +893,7 @@ internal class KeypadLayer(
      */
     private fun searchChats() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.searchChats();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.searchChats();") { value ->
             when (parseJsString(value)) {
                 "opened" -> {
                     toast(activity.getString(R.string.keypad_search_chats_opened))
@@ -901,7 +915,7 @@ internal class KeypadLayer(
      */
     private fun chooseModel() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.chooseModel();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.chooseModel();") { value ->
             when (parseJsString(value)) {
                 "opened" -> toast(activity.getString(R.string.keypad_model_opened))
                 "generating" -> toast(activity.getString(R.string.keypad_model_generating))
@@ -924,7 +938,7 @@ internal class KeypadLayer(
      */
     private fun chatOptions() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.chatOptions();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.chatOptions();") { value ->
             when (parseJsString(value)) {
                 "opened" -> toast(activity.getString(R.string.keypad_chat_options_opened))
                 "generating" -> toast(
@@ -956,7 +970,7 @@ internal class KeypadLayer(
     private fun highlightedChatOptions() {
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.highlightedChatOptions();"
+            helperJs() + "\nwindow.__flipgpt.highlightedChatOptions();"
         ) { value ->
             when (parseJsString(value)) {
                 "opened" -> toast(
@@ -1007,7 +1021,7 @@ internal class KeypadLayer(
      */
     private fun accountMenu() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.accountMenu();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.accountMenu();") { value ->
             when (parseJsString(value)) {
                 "opened" -> toast(activity.getString(R.string.keypad_account_opened))
                 "generating" -> toast(
@@ -1035,7 +1049,7 @@ internal class KeypadLayer(
      */
     private fun goForward() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             when {
                 value == "true" ->
                     toast(activity.getString(R.string.keypad_forward_typing))
@@ -1060,7 +1074,7 @@ internal class KeypadLayer(
     private fun jumpMessage(dir: Int) {
         val webView = targetView() ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.jumpMessage(" + dir + ");"
+            helperJs() + "\nwindow.__flipgpt.jumpMessage(" + dir + ");"
         ) { value ->
             val result = parseJsString(value).orEmpty()
             val parts = result.split("/")
@@ -1091,13 +1105,13 @@ internal class KeypadLayer(
 
     private fun focusComposer() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.focusComposer();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
             if (value == "true") {
                 showKeyboard()
             } else {
                 // A sign-in popup has no composer; land on its first field.
                 webView.evaluateJavascript(
-                    HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                    helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                 ) { focused ->
                     if (focused == "true") showKeyboard()
                     else toast(activity.getString(R.string.keypad_no_composer))
@@ -1162,18 +1176,18 @@ internal class KeypadLayer(
      */
     private fun insertPastedText(text: String) {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
                 finishPaste(webView, text)
             } else {
                 webView.evaluateJavascript(
-                    HELPER_JS + "\nwindow.__flipgpt.focusComposer();"
+                    helperJs() + "\nwindow.__flipgpt.focusComposer();"
                 ) { focused ->
                     if (focused == "true") {
                         finishPaste(webView, text)
                     } else {
                         webView.evaluateJavascript(
-                            HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                            helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                         ) { first ->
                             if (first == "true") finishPaste(webView, text)
                             else toast(
@@ -1188,7 +1202,7 @@ internal class KeypadLayer(
 
     private fun finishPaste(webView: WebView, text: String) {
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.insertText(" +
+            helperJs() + "\nwindow.__flipgpt.insertText(" +
                 JSONObject.quote(text) + ");"
         ) { value ->
             if (value == "true") {
@@ -1209,18 +1223,18 @@ internal class KeypadLayer(
      */
     private fun insertLineBreakFromMenu() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.isEditing();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
             if (value == "true") {
                 finishLineBreak(webView)
             } else {
                 webView.evaluateJavascript(
-                    HELPER_JS + "\nwindow.__flipgpt.focusComposer();"
+                    helperJs() + "\nwindow.__flipgpt.focusComposer();"
                 ) { focused ->
                     if (focused == "true") {
                         finishLineBreak(webView)
                     } else {
                         webView.evaluateJavascript(
-                            HELPER_JS + "\nwindow.__flipgpt.focusFirstEditable();"
+                            helperJs() + "\nwindow.__flipgpt.focusFirstEditable();"
                         ) { first ->
                             if (first == "true") finishLineBreak(webView)
                             else toast(
@@ -1235,7 +1249,7 @@ internal class KeypadLayer(
 
     private fun finishLineBreak(webView: WebView) {
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.insertLineBreak();"
+            helperJs() + "\nwindow.__flipgpt.insertLineBreak();"
         ) { value ->
             when (parseJsString(value)) {
                 "ok" -> {
@@ -1310,6 +1324,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_buzz_off
                 }
             ),
+            activity.getString(
+                if (bigHighlightEnabled()) {
+                    R.string.keypad_menu_highlight_big
+                } else {
+                    R.string.keypad_menu_highlight_normal
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_share_chat),
@@ -1367,25 +1388,26 @@ internal class KeypadLayer(
                     21 -> cycleTextSize()
                     22 -> toggleKeepScreenOn()
                     23 -> toggleBuzzOnReply()
-                    24 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    25 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    26 -> shareChatText()
-                    27 -> saveChatText()
-                    28 -> copyMessage()
-                    29 -> copyCodeBlock()
-                    30 -> copyTable()
-                    31 -> copyHighlightedLink()
-                    32 -> readMessage()
-                    33 -> regenerateReply()
-                    34 -> continueReply()
-                    35 -> replyVersion()
-                    36 -> rateReply()
-                    37 -> editMessage()
-                    38 -> clearTypedText()
-                    39 -> showFindDialog()
-                    40 -> imageActionsFromMenu()
-                    41 -> showSignInHelp()
-                    42 -> showHelp()
+                    24 -> toggleBigHighlight()
+                    25 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    26 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    27 -> shareChatText()
+                    28 -> saveChatText()
+                    29 -> copyMessage()
+                    30 -> copyCodeBlock()
+                    31 -> copyTable()
+                    32 -> copyHighlightedLink()
+                    33 -> readMessage()
+                    34 -> regenerateReply()
+                    35 -> continueReply()
+                    36 -> replyVersion()
+                    37 -> rateReply()
+                    38 -> editMessage()
+                    39 -> clearTypedText()
+                    40 -> showFindDialog()
+                    41 -> imageActionsFromMenu()
+                    42 -> showSignInHelp()
+                    43 -> showHelp()
                 }
             }
             .create()
@@ -1453,7 +1475,7 @@ internal class KeypadLayer(
      */
     private fun shareChatText() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.conversationText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.conversationText();") { value ->
             val text = parseJsString(value)?.trim()
             if (text.isNullOrEmpty()) {
                 toast(activity.getString(R.string.keypad_no_chat_share))
@@ -1473,7 +1495,7 @@ internal class KeypadLayer(
     private fun saveChatText() {
         val webView = activity.webViewOrNull ?: return
         val title = webView.title
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.conversationText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.conversationText();") { value ->
             val text = parseJsString(value)?.trim()
             if (text.isNullOrEmpty()) {
                 toast(activity.getString(R.string.keypad_no_chat_save))
@@ -1494,7 +1516,7 @@ internal class KeypadLayer(
      */
     private fun copyMessage() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.messageText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.messageText();") { value ->
             val picked = parsePickedMessage(value)
             if (picked == null) {
                 toast(activity.getString(R.string.keypad_no_reply))
@@ -1541,7 +1563,7 @@ internal class KeypadLayer(
      */
     private fun copyCodeBlock() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.codeBlockText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.codeBlockText();") { value ->
             val text = parseJsString(value)?.trimEnd('\n', '\r')
             if (text.isNullOrBlank()) {
                 toast(activity.getString(R.string.keypad_no_code))
@@ -1564,7 +1586,7 @@ internal class KeypadLayer(
      */
     private fun copyTable() {
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.tableText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.tableText();") { value ->
             val text = parseJsString(value)?.trimEnd('\n', '\r')
             if (text.isNullOrBlank()) {
                 toast(activity.getString(R.string.keypad_no_table))
@@ -1595,7 +1617,7 @@ internal class KeypadLayer(
     private fun copyHighlightedLink() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.highlightedLink();"
+            helperJs() + "\nwindow.__flipgpt.highlightedLink();"
         ) { value ->
             val href = parseJsString(value)?.trim()
             if (href.isNullOrEmpty()) {
@@ -1627,7 +1649,7 @@ internal class KeypadLayer(
             return
         }
         val webView = activity.webViewOrNull ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.messageText();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.messageText();") { value ->
             val text = parsePickedMessage(value)?.second
             if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_reply_read))
@@ -1934,7 +1956,7 @@ internal class KeypadLayer(
     /** Image share/save without long-press: focused/largest visible image. */
     private fun imageActionsFromMenu() {
         val webView = targetView() ?: return
-        webView.evaluateJavascript(HELPER_JS + "\nwindow.__flipgpt.currentImageSrc();") { value ->
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.currentImageSrc();") { value ->
             val src = parseJsString(value)
             if (src.isNullOrEmpty()) {
                 toast(activity.getString(R.string.keypad_no_image))
@@ -2004,6 +2026,34 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Highlight size: the 3px orange outline can be hard to pick out
+     * on the small Schok screen, especially over busy replies. Big
+     * makes it 6px with a wider offset. Persisted; helperJs()
+     * reapplies it on every key action, and this applies it to the
+     * main page and any open popup right away so the change is
+     * visible as soon as the menu closes.
+     */
+    private fun toggleBigHighlight() {
+        val next = !bigHighlightEnabled()
+        activity.appPrefs.edit().putBoolean(App.PREF_BIG_HIGHLIGHT, next).apply()
+        // helperJs() alone ends in setHighlightSize, which restyles a
+        // cursor already on screen without moving it or touching
+        // typing focus.
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_highlight_big_set
+                } else {
+                    R.string.keypad_highlight_normal_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -2032,7 +2082,7 @@ internal class KeypadLayer(
         if (activity.popups.hasOpenPopup()) return
         val webView = activity.webViewOrNull ?: return
         webView.evaluateJavascript(
-            HELPER_JS + "\nwindow.__flipgpt.replyState();"
+            helperJs() + "\nwindow.__flipgpt.replyState();"
         ) { value ->
             if (!replyWatchRunning) return@evaluateJavascript
             val result = ReplyWatch.observe(
@@ -2160,17 +2210,24 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 37;
+              var VERSION = 38;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
+              var highlightBig = false;
               function ensureStyle() {
-                if (document.getElementById('flipgpt-key-style')) return;
-                var s = document.createElement('style');
-                s.id = 'flipgpt-key-style';
-                s.textContent =
+                var s = document.getElementById('flipgpt-key-style');
+                if (!s) {
+                  s = document.createElement('style');
+                  s.id = 'flipgpt-key-style';
+                  (document.head || document.documentElement).appendChild(s);
+                }
+                // Rewritten on every call so setHighlightSize restyles
+                // a cursor already on screen; same text when unchanged.
+                s.textContent = highlightBig ?
+                  '.flipgpt-key-focus{outline:6px solid #F09609 !important;' +
+                  'outline-offset:3px !important;border-radius:4px !important;}' :
                   '.flipgpt-key-focus{outline:3px solid #F09609 !important;' +
                   'outline-offset:2px !important;border-radius:4px !important;}';
-                (document.head || document.documentElement).appendChild(s);
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -2961,6 +3018,11 @@ internal class KeypadLayer(
                   clearRealFocus();
                   mark(target, true);
                   return (idx + 1) + '/' + msgs.length;
+                },
+                setHighlightSize: function (big) {
+                  highlightBig = !!big;
+                  ensureStyle();
+                  return highlightBig ? 'big' : 'normal';
                 },
                 primeFocus: function () {
                   // Popup may have autofocused a field (blue ring) before
