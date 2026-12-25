@@ -69,10 +69,22 @@ internal class PopupManager(private val activity: MainActivity) {
             javaScriptCanOpenWindowsAutomatically = true
             userAgentString = mainView.settings.userAgentString
             textZoom = mainView.settings.textZoom
+            builtInZoomControls = true
+            setSupportZoom(true)
+            displayZoomControls = false
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
         }
+        // Same remembered whole-page zoom as the main page.
+        popup.setInitialScale(
+            PageZoom.initialScale(
+                PageZoom.sanitize(
+                    activity.appPrefs.getInt(App.PREF_PAGE_ZOOM, PageZoom.DEFAULT)
+                ),
+                activity.resources.displayMetrics.density,
+            )
+        )
 
         // Third-party cookies stay enabled here: the accounts.google.com / auth.openai.com
         // redirect chain needs them.

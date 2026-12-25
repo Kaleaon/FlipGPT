@@ -2755,6 +2755,12 @@ internal class KeypadLayer(
                 ),
             ),
             activity.getString(
+                R.string.keypad_menu_page_zoom,
+                PageZoom.sanitize(
+                    activity.appPrefs.getInt(App.PREF_PAGE_ZOOM, PageZoom.DEFAULT)
+                ),
+            ),
+            activity.getString(
                 R.string.keypad_menu_scroll_amount,
                 scrollAmountPercent(),
             ),
@@ -2958,59 +2964,60 @@ internal class KeypadLayer(
             40 -> goForward()
             41 -> stopLoadingPage()
             42 -> cycleTextSize()
-            43 -> cycleScrollAmount()
-            44 -> cycleReadingSpeed()
-            45 -> toggleKeepScreenOn()
-            46 -> toggleBuzzOnReply()
-            47 -> toggleAutoReadReply()
-            48 -> toggleBigHighlight()
-            49 -> cycleHighlightColor()
-            50 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            51 -> sharePage()
-            52 -> copyPageAddress()
-            53 -> openCopiedAddress()
-            54 -> showBookmarkedChats()
-            55 -> shareChatText()
-            56 -> saveChatText()
-            57 -> printChat()
-            58 -> openLastSavedFile()
-            59 -> shareLastSavedFile()
-            60 -> copyMessage()
-            61 -> copyCodeBlock()
-            62 -> copyTable()
-            63 -> copyList()
-            64 -> copyQuote()
-            65 -> copySection()
-            66 -> copyHighlightedLink()
-            67 -> shareHighlightedLink()
-            68 -> readMessage()
-            69 -> readSection()
-            70 -> readList()
-            71 -> readTable()
-            72 -> readQuote()
-            73 -> readCodeBlock()
-            74 -> pauseOrResumeReading()
-            75 -> skipReading()
-            76 -> regenerateReply()
-            77 -> continueReply()
-            78 -> replyVersion()
-            79 -> rateReply()
-            80 -> editMessage()
-            81 -> clearTypedText()
-            82 -> deleteLastWord()
-            83 -> copyTypedText()
-            84 -> cutTypedText()
-            85 -> showKeptDraftChoices()
-            86 -> undoTyping()
-            87 -> redoTyping()
-            88 -> caretEdge()
-            89 -> showFindDialog()
-            90 -> imageActionsFromMenu()
-            91 -> showSignInHelp()
-            92 -> showMenuSearch()
-            93 -> showMenuRecent()
-            94 -> showMenuAlphabetical()
-            95 -> showHelp()
+            43 -> cyclePageZoom()
+            44 -> cycleScrollAmount()
+            45 -> cycleReadingSpeed()
+            46 -> toggleKeepScreenOn()
+            47 -> toggleBuzzOnReply()
+            48 -> toggleAutoReadReply()
+            49 -> toggleBigHighlight()
+            50 -> cycleHighlightColor()
+            51 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            52 -> sharePage()
+            53 -> copyPageAddress()
+            54 -> openCopiedAddress()
+            55 -> showBookmarkedChats()
+            56 -> shareChatText()
+            57 -> saveChatText()
+            58 -> printChat()
+            59 -> openLastSavedFile()
+            60 -> shareLastSavedFile()
+            61 -> copyMessage()
+            62 -> copyCodeBlock()
+            63 -> copyTable()
+            64 -> copyList()
+            65 -> copyQuote()
+            66 -> copySection()
+            67 -> copyHighlightedLink()
+            68 -> shareHighlightedLink()
+            69 -> readMessage()
+            70 -> readSection()
+            71 -> readList()
+            72 -> readTable()
+            73 -> readQuote()
+            74 -> readCodeBlock()
+            75 -> pauseOrResumeReading()
+            76 -> skipReading()
+            77 -> regenerateReply()
+            78 -> continueReply()
+            79 -> replyVersion()
+            80 -> rateReply()
+            81 -> editMessage()
+            82 -> clearTypedText()
+            83 -> deleteLastWord()
+            84 -> copyTypedText()
+            85 -> cutTypedText()
+            86 -> showKeptDraftChoices()
+            87 -> undoTyping()
+            88 -> redoTyping()
+            89 -> caretEdge()
+            90 -> showFindDialog()
+            91 -> imageActionsFromMenu()
+            92 -> showSignInHelp()
+            93 -> showMenuSearch()
+            94 -> showMenuRecent()
+            95 -> showMenuAlphabetical()
+            96 -> showHelp()
         }
     }
 
@@ -4519,6 +4526,32 @@ internal class KeypadLayer(
         toast(activity.getString(R.string.keypad_text_size_set, next))
     }
 
+    /**
+     * Cycle whole-page zoom. Text size only grows the words; a wide
+     * table or code block needs the page itself shrunk, and small
+     * page buttons need it grown — pinch does that on a touchscreen,
+     * so the menu steps it here. zoomBy scales the page on screen
+     * now (no reload, so no draft or place is lost); setInitialScale
+     * carries the remembered level into later page loads and
+     * popups. Applies to the main page and any open popup at once.
+     */
+    private fun cyclePageZoom() {
+        val current = PageZoom.sanitize(
+            activity.appPrefs.getInt(App.PREF_PAGE_ZOOM, PageZoom.DEFAULT)
+        )
+        val next = PageZoom.next(current)
+        activity.appPrefs.edit().putInt(App.PREF_PAGE_ZOOM, next).apply()
+        val density = activity.resources.displayMetrics.density
+        for (view in listOfNotNull(
+            activity.webViewOrNull,
+            activity.popups.topPopup(),
+        )) {
+            view.setInitialScale(PageZoom.initialScale(next, density))
+            view.zoomBy(PageZoom.ratio(current, next))
+        }
+        toast(activity.getString(R.string.keypad_page_zoom_set, next))
+    }
+
     /** Chosen Up/Down step, as a percent of the visible height. */
     private fun scrollAmountPercent(): Int = ScrollAmount.sanitize(
         activity.appPrefs.getInt(App.PREF_SCROLL_AMOUNT, ScrollAmount.DEFAULT)
@@ -4815,13 +4848,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 92
+        const val MENU_SEARCH_INDEX = 93
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 93
+        const val MENU_RECENT_INDEX = 94
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 94
+        const val MENU_AZ_INDEX = 95
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4844,7 +4877,7 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
-            "reload", "forward", "stop_loading", "text_size", "scroll_amount", "reading_speed",
+            "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed",
             "keep_screen", "buzz", "auto_read", "highlight_size",
             "highlight_color", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",

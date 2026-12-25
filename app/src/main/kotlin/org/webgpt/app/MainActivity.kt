@@ -404,6 +404,16 @@ class MainActivity : Activity() {
                 appPrefs.getInt(App.PREF_TEXT_ZOOM, TextZoom.DEFAULT)
             )
         }
+        // Whole-page zoom from the menu (see PageZoom): the initial
+        // scale carries the remembered level into every page load.
+        webView.setInitialScale(
+            PageZoom.initialScale(
+                PageZoom.sanitize(
+                    appPrefs.getInt(App.PREF_PAGE_ZOOM, PageZoom.DEFAULT)
+                ),
+                resources.displayMetrics.density,
+            )
+        )
 
         webView.isFocusable = true
         webView.isFocusableInTouchMode = true
