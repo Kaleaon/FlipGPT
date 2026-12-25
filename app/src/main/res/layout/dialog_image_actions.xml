@@ -63,6 +63,8 @@
             android:nextFocusUp="@id/action_cancel"
             android:nextFocusDown="@id/action_download"
             android:nextFocusForward="@id/action_download"
+            android:nextFocusLeft="@id/action_cancel"
+            android:nextFocusRight="@id/action_download"
             style="@style/Widget.Material3.Button.OutlinedButton" />
     </LinearLayout>
 
@@ -111,6 +113,8 @@
             android:nextFocusUp="@id/action_share"
             android:nextFocusDown="@id/action_cancel"
             android:nextFocusForward="@id/action_cancel"
+            android:nextFocusLeft="@id/action_share"
+            android:nextFocusRight="@id/action_cancel"
             style="@style/Widget.Material3.Button.OutlinedButton" />
     </LinearLayout>
 
@@ -143,6 +147,8 @@
             android:nextFocusUp="@id/action_download"
             android:nextFocusDown="@id/action_share"
             android:nextFocusForward="@id/action_share"
+            android:nextFocusLeft="@id/action_download"
+            android:nextFocusRight="@id/action_share"
             style="@style/Widget.Material3.Button.OutlinedButton" />
     </LinearLayout>
 

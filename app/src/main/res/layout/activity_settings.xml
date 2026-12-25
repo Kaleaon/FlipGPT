@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="28dp"
-            android:text="FlipGPT — D-pad Up/Down moves (wraps at the ends), Center selects"
+            android:text="FlipGPT — D-pad Up/Down or Left/Right moves (wraps at the ends), Center selects; on a switch, Left turns it off and Right turns it on"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
@@ -161,6 +161,8 @@
                     android:nextFocusUp="@id/apply_button"
                     android:nextFocusDown="@id/webview_optimize_switch"
                     android:nextFocusForward="@id/webview_optimize_switch"
+                    android:nextFocusLeft="@id/apply_button"
+                    android:nextFocusRight="@id/webview_optimize_switch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
@@ -210,6 +212,8 @@
                         android:nextFocusUp="@id/webview_manager_button"
                         android:nextFocusDown="@id/loading_progress_switch"
                         android:nextFocusForward="@id/loading_progress_switch"
+                        android:nextFocusLeft="@id/webview_manager_button"
+                        android:nextFocusRight="@id/loading_progress_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp" />
@@ -281,6 +285,8 @@
                     android:nextFocusUp="@id/webview_optimize_switch"
                     android:nextFocusDown="@id/multitap_switch"
                     android:nextFocusForward="@id/multitap_switch"
+                    android:nextFocusLeft="@id/webview_optimize_switch"
+                    android:nextFocusRight="@id/multitap_switch"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp" />
@@ -338,6 +344,8 @@
                     android:nextFocusUp="@id/loading_progress_switch"
                     android:nextFocusDown="@id/check_update_button"
                     android:nextFocusForward="@id/check_update_button"
+                    android:nextFocusLeft="@id/loading_progress_switch"
+                    android:nextFocusRight="@id/check_update_button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp" />
@@ -416,6 +424,8 @@
                     android:nextFocusUp="@id/multitap_switch"
                     android:nextFocusDown="@id/apply_button"
                     android:nextFocusForward="@id/apply_button"
+                    android:nextFocusLeft="@id/multitap_switch"
+                    android:nextFocusRight="@id/apply_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
@@ -513,6 +523,8 @@
             android:nextFocusUp="@id/check_update_button"
             android:nextFocusDown="@id/webview_manager_button"
             android:nextFocusForward="@id/webview_manager_button"
+            android:nextFocusLeft="@id/check_update_button"
+            android:nextFocusRight="@id/webview_manager_button"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:text="Apply &amp; restart app"

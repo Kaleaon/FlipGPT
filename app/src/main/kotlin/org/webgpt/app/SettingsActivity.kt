@@ -73,12 +73,33 @@ class SettingsActivity : Activity() {
         UpdateChecker.findDownloadedApk(this)?.delete()
     }
 
-    /** RIGHT softkey (and the End key) = Back, same as the main screen. */
+    /**
+     * RIGHT softkey (and the End key) = Back, same as the main screen.
+     * Left/Right on a focused switch turns it off/on (the direction
+     * the thumb would move); pressing toward the state it is already
+     * in falls through to the layout's pinned Left/Right focus chain,
+     * so the same keys also move between controls, wrapping at the
+     * ends like Up/Down. Done explicitly: MaterialSwitch does not
+     * promise the framework Switch key behaviour.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT ||
             event.keyCode == KeyEvent.KEYCODE_ENDCALL) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) finish()
             return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        ) {
+            val switch = currentFocus as? MaterialSwitch
+            if (switch != null) {
+                val wantChecked = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                if (switch.isChecked != wantChecked) {
+                    switch.isChecked = wantChecked
+                    return true
+                }
+            }
         }
         return super.dispatchKeyEvent(event)
     }
