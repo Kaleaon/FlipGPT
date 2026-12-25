@@ -1380,6 +1380,56 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Jump to the next/previous heading inside the conversation.
+     * Next/Previous message moves turn by turn, but one long reply
+     * with sections still meant paging through every screenful to
+     * reach the next section. The helper lands the orange highlight
+     * on the heading and reports its position and text, so the toast
+     * names the section landed on.
+     */
+    private fun jumpHeading(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpHeading(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_heading_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_heading_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_heading_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_heading_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_heading_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_heading_typing))
+                else -> toast(activity.getString(R.string.keypad_heading_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1579,6 +1629,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_top),
             activity.getString(R.string.keypad_menu_next_message),
             activity.getString(R.string.keypad_menu_previous_message),
+            activity.getString(R.string.keypad_menu_next_heading),
+            activity.getString(R.string.keypad_menu_previous_heading),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -1666,37 +1718,39 @@ internal class KeypadLayer(
                     16 -> eval("scrollEdge(-1)")
                     17 -> jumpMessage(1)
                     18 -> jumpMessage(-1)
-                    19 -> targetView()?.reload()
-                    20 -> goForward()
-                    21 -> cycleTextSize()
-                    22 -> toggleKeepScreenOn()
-                    23 -> toggleBuzzOnReply()
-                    24 -> toggleBigHighlight()
-                    25 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    26 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    27 -> shareChatText()
-                    28 -> saveChatText()
-                    29 -> copyMessage()
-                    30 -> copyCodeBlock()
-                    31 -> copyTable()
-                    32 -> copyHighlightedLink()
-                    33 -> readMessage()
-                    34 -> regenerateReply()
-                    35 -> continueReply()
-                    36 -> replyVersion()
-                    37 -> rateReply()
-                    38 -> editMessage()
-                    39 -> clearTypedText()
-                    40 -> deleteLastWord()
-                    41 -> copyTypedText()
-                    42 -> cutTypedText()
-                    43 -> undoTyping()
-                    44 -> redoTyping()
-                    45 -> caretEdge()
-                    46 -> showFindDialog()
-                    47 -> imageActionsFromMenu()
-                    48 -> showSignInHelp()
-                    49 -> showHelp()
+                    19 -> jumpHeading(1)
+                    20 -> jumpHeading(-1)
+                    21 -> targetView()?.reload()
+                    22 -> goForward()
+                    23 -> cycleTextSize()
+                    24 -> toggleKeepScreenOn()
+                    25 -> toggleBuzzOnReply()
+                    26 -> toggleBigHighlight()
+                    27 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    28 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    29 -> shareChatText()
+                    30 -> saveChatText()
+                    31 -> copyMessage()
+                    32 -> copyCodeBlock()
+                    33 -> copyTable()
+                    34 -> copyHighlightedLink()
+                    35 -> readMessage()
+                    36 -> regenerateReply()
+                    37 -> continueReply()
+                    38 -> replyVersion()
+                    39 -> rateReply()
+                    40 -> editMessage()
+                    41 -> clearTypedText()
+                    42 -> deleteLastWord()
+                    43 -> copyTypedText()
+                    44 -> cutTypedText()
+                    45 -> undoTyping()
+                    46 -> redoTyping()
+                    47 -> caretEdge()
+                    48 -> showFindDialog()
+                    49 -> imageActionsFromMenu()
+                    50 -> showSignInHelp()
+                    51 -> showHelp()
                 }
             }
             .create()
@@ -2499,7 +2553,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 43;
+              var VERSION = 44;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -3330,6 +3384,42 @@ internal class KeypadLayer(
                 }
                 return false;
               }
+              // Land on an element's start: scrollIntoView aligns to
+              // the very top, under the page's sticky header, so nudge
+              // the chat's own scroller back until the start clears it.
+              // The scroller is the smallest scrollable box containing
+              // the target that actually moved. Orange owns the target.
+              function landOnStart(target) {
+                clearStrayFocus();
+                try {
+                  target.scrollIntoView(
+                    {block: 'start', inline: 'nearest',
+                     behavior: 'instant'});
+                } catch (e) {
+                  try {
+                    target.scrollIntoView(
+                      {block: 'start', inline: 'nearest'});
+                  } catch (e2) {}
+                }
+                var cands = scrollCandidates(null);
+                var scroller = null;
+                for (var c = 0; c < cands.length; c++) {
+                  var box = cands[c];
+                  if (box.scrollTop > 0 && box.contains &&
+                      box.contains(target) &&
+                      (!scroller ||
+                       box.clientWidth * box.clientHeight <
+                         scroller.clientWidth * scroller.clientHeight)) {
+                    scroller = box;
+                  }
+                }
+                if (scroller) {
+                  scroller.scrollTop =
+                    Math.max(0, scroller.scrollTop - 64);
+                }
+                clearRealFocus();
+                mark(target, true);
+              }
               // The page's search-chats box. Inside an open dialog any
               // search-ish field counts (its placeholder may just say
               // "Search"); loose in the page it must name chats/
@@ -3534,49 +3624,94 @@ internal class KeypadLayer(
                     }
                     if (!target) return 'last';
                   } else {
+                    // The highlighted message already sitting at the
+                    // anchor (the scroller could not nudge the full
+                    // header height, so it landed above it) must not
+                    // be picked again, or Previous would re-land on
+                    // it forever instead of stepping to its neighbour.
+                    var skip = -1;
+                    for (var s = 0; s < msgs.length; s++) {
+                      var stop = msgs[s].getBoundingClientRect().top;
+                      if (msgs[s] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s;
+                    }
                     for (var p = msgs.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
                       if (msgs[p].getBoundingClientRect().top <
                           anchor - 8) { target = msgs[p]; idx = p; break; }
                     }
                     if (!target) return 'first';
                   }
-                  clearStrayFocus();
-                  try {
-                    target.scrollIntoView(
-                      {block: 'start', inline: 'nearest',
-                       behavior: 'instant'});
-                  } catch (e) {
-                    try {
-                      target.scrollIntoView(
-                        {block: 'start', inline: 'nearest'});
-                    } catch (e2) {}
-                  }
-                  // scrollIntoView aligns to the very top, under the
-                  // sticky header; nudge the chat's own scroller back
-                  // so the message start clears it. The scroller is
-                  // the smallest scrollable box containing the
-                  // message that actually moved.
-                  var cands = scrollCandidates(null);
-                  var scroller = null;
-                  for (var c = 0; c < cands.length; c++) {
-                    var box = cands[c];
-                    if (box.scrollTop > 0 && box.contains &&
-                        box.contains(target) &&
-                        (!scroller ||
-                         box.clientWidth * box.clientHeight <
-                           scroller.clientWidth * scroller.clientHeight)) {
-                      scroller = box;
-                    }
-                  }
-                  if (scroller) {
-                    scroller.scrollTop =
-                      Math.max(0, scroller.scrollTop - 64);
-                  }
                   // Orange owns the whole message; Center/Right step
                   // into it from here (see activate/stepFocus).
-                  clearRealFocus();
-                  mark(target, true);
+                  landOnStart(target);
                   return (idx + 1) + '/' + msgs.length;
+                },
+                jumpHeading: function (dir) {
+                  // Section-to-section reading inside a long reply:
+                  // headings are the reply's own signposts, but
+                  // reaching the next one meant paging screen by
+                  // screen. Only headings inside a message count —
+                  // page chrome (sidebar, dialogs) is not a section
+                  // of the conversation. Same anchor rule as
+                  // jumpMessage: Previous mid-section first returns
+                  // to that section's heading.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] h1,' +
+                    '[data-message-author-role] h2,' +
+                    '[data-message-author-role] h3,' +
+                    '[data-message-author-role] h4,' +
+                    '[data-message-author-role] [role="heading"]');
+                  var heads = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    var text = (el.innerText || el.textContent || '')
+                      .replace(/\s+/g, ' ').trim();
+                    if (!text) continue;
+                    // A heading nested inside another matched heading
+                    // is the same signpost twice.
+                    var nested = false;
+                    for (var j = 0; j < heads.length; j++) {
+                      if (heads[j].contains && heads[j].contains(el)) {
+                        nested = true; break;
+                      }
+                    }
+                    if (!nested) heads.push(el);
+                  }
+                  if (!heads.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < heads.length; n++) {
+                      if (heads[n].getBoundingClientRect().top >
+                          anchor + 8) { target = heads[n]; idx = n; break; }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    // Same trap as jumpMessage: the highlighted
+                    // heading already at the anchor must not be
+                    // picked again by Previous.
+                    var skip = -1;
+                    for (var s = 0; s < heads.length; s++) {
+                      var stop = heads[s].getBoundingClientRect().top;
+                      if (heads[s] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s;
+                    }
+                    for (var p = heads.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (heads[p].getBoundingClientRect().top <
+                          anchor - 8) { target = heads[p]; idx = p; break; }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var title = (target.innerText || target.textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                  if (title.length > 80) title = title.slice(0, 80) + '...';
+                  return (idx + 1) + '/' + heads.length + '\n' + title;
                 },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
