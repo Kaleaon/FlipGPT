@@ -2604,6 +2604,13 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(
+                if (autoReadReplyEnabled()) {
+                    R.string.keypad_menu_auto_read_on
+                } else {
+                    R.string.keypad_menu_auto_read_off
+                }
+            ),
+            activity.getString(
                 if (bigHighlightEnabled()) {
                     R.string.keypad_menu_highlight_big
                 } else {
@@ -2764,51 +2771,52 @@ internal class KeypadLayer(
             43 -> cycleReadingSpeed()
             44 -> toggleKeepScreenOn()
             45 -> toggleBuzzOnReply()
-            46 -> toggleBigHighlight()
-            47 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            48 -> sharePage()
-            49 -> copyPageAddress()
-            50 -> openCopiedAddress()
-            51 -> showBookmarkedChats()
-            52 -> shareChatText()
-            53 -> saveChatText()
-            54 -> printChat()
-            55 -> openLastSavedFile()
-            56 -> shareLastSavedFile()
-            57 -> copyMessage()
-            58 -> copyCodeBlock()
-            59 -> copyTable()
-            60 -> copyList()
-            61 -> copyQuote()
-            62 -> copySection()
-            63 -> copyHighlightedLink()
-            64 -> shareHighlightedLink()
-            65 -> readMessage()
-            66 -> readSection()
-            67 -> readList()
-            68 -> readTable()
-            69 -> readQuote()
-            70 -> readCodeBlock()
-            71 -> regenerateReply()
-            72 -> continueReply()
-            73 -> replyVersion()
-            74 -> rateReply()
-            75 -> editMessage()
-            76 -> clearTypedText()
-            77 -> deleteLastWord()
-            78 -> copyTypedText()
-            79 -> cutTypedText()
-            80 -> showKeptDraftChoices()
-            81 -> undoTyping()
-            82 -> redoTyping()
-            83 -> caretEdge()
-            84 -> showFindDialog()
-            85 -> imageActionsFromMenu()
-            86 -> showSignInHelp()
-            87 -> showMenuSearch()
-            88 -> showMenuRecent()
-            89 -> showMenuAlphabetical()
-            90 -> showHelp()
+            46 -> toggleAutoReadReply()
+            47 -> toggleBigHighlight()
+            48 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            49 -> sharePage()
+            50 -> copyPageAddress()
+            51 -> openCopiedAddress()
+            52 -> showBookmarkedChats()
+            53 -> shareChatText()
+            54 -> saveChatText()
+            55 -> printChat()
+            56 -> openLastSavedFile()
+            57 -> shareLastSavedFile()
+            58 -> copyMessage()
+            59 -> copyCodeBlock()
+            60 -> copyTable()
+            61 -> copyList()
+            62 -> copyQuote()
+            63 -> copySection()
+            64 -> copyHighlightedLink()
+            65 -> shareHighlightedLink()
+            66 -> readMessage()
+            67 -> readSection()
+            68 -> readList()
+            69 -> readTable()
+            70 -> readQuote()
+            71 -> readCodeBlock()
+            72 -> regenerateReply()
+            73 -> continueReply()
+            74 -> replyVersion()
+            75 -> rateReply()
+            76 -> editMessage()
+            77 -> clearTypedText()
+            78 -> deleteLastWord()
+            79 -> copyTypedText()
+            80 -> cutTypedText()
+            81 -> showKeptDraftChoices()
+            82 -> undoTyping()
+            83 -> redoTyping()
+            84 -> caretEdge()
+            85 -> showFindDialog()
+            86 -> imageActionsFromMenu()
+            87 -> showSignInHelp()
+            88 -> showMenuSearch()
+            89 -> showMenuRecent()
+            90 -> showMenuAlphabetical()
+            91 -> showHelp()
         }
     }
 
@@ -4203,13 +4211,47 @@ internal class KeypadLayer(
     private fun toggleBuzzOnReply() {
         val next = !buzzOnReplyEnabled()
         activity.appPrefs.edit().putBoolean(App.PREF_BUZZ_ON_REPLY, next).apply()
-        if (!next) replyWatchState = ReplyWatch.State()
+        // The watch also serves auto-read; only a reply nobody is
+        // waiting on stops being tracked.
+        if (!next && !autoReadReplyEnabled()) {
+            replyWatchState = ReplyWatch.State()
+        }
         toast(
             activity.getString(
                 if (next) {
                     R.string.keypad_buzz_on_set
                 } else {
                     R.string.keypad_buzz_off_set
+                }
+            )
+        )
+    }
+
+    private fun autoReadReplyEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_AUTO_READ_REPLY, false)
+
+    /**
+     * Read replies aloud automatically: listening to an answer meant
+     * waiting for the buzz, opening the menu, and choosing Read
+     * message aloud — on a phone with no touch to check with, the
+     * reply can simply start speaking when it lands. Off by default
+     * (a phone that starts talking unasked is a surprise), persisted,
+     * and only while FlipGPT is in front. Turning it off mid-read
+     * does not cut the current reading; Stop reading does that.
+     */
+    private fun toggleAutoReadReply() {
+        val next = !autoReadReplyEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_AUTO_READ_REPLY, next).apply()
+        if (!next && !buzzOnReplyEnabled()) {
+            replyWatchState = ReplyWatch.State()
+        }
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_auto_read_on_set
+                } else {
+                    R.string.keypad_auto_read_off_set
                 }
             )
         )
@@ -4260,9 +4302,10 @@ internal class KeypadLayer(
     private fun pollReplyState() {
         if (!replyWatchRunning) return
         handler.postDelayed(replyWatchRunnable, REPLY_POLL_MS)
-        // The toggle is read every poll so turning it on in the menu
-        // takes effect without a relaunch; off means no page queries.
-        if (!buzzOnReplyEnabled()) {
+        // The toggles are read every poll so turning one on in the
+        // menu takes effect without a relaunch; both off means no
+        // page queries at all.
+        if (!buzzOnReplyEnabled() && !autoReadReplyEnabled()) {
             replyWatchState = ReplyWatch.State()
             return
         }
@@ -4280,7 +4323,10 @@ internal class KeypadLayer(
                 nowMs = SystemClock.uptimeMillis(),
             )
             replyWatchState = result.state
-            if (result.buzz) buzzReplyFinished()
+            if (result.buzz) {
+                if (buzzOnReplyEnabled()) buzzReplyFinished()
+                if (autoReadReplyEnabled()) readFinishedReply()
+            }
         }
     }
 
@@ -4299,6 +4345,32 @@ internal class KeypadLayer(
             }
         }
         toast(activity.getString(R.string.keypad_reply_finished))
+    }
+
+    /**
+     * Speak the reply that just finished (auto-read). Always the
+     * newest answer — never a highlighted older message the cursor
+     * happens to sit in — and never over a reading already under
+     * way: that one was asked for, this one can be replayed from
+     * the menu.
+     */
+    private fun readFinishedReply() {
+        if (speaking || pendingRead != null) return
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.messageText(true);"
+        ) { value ->
+            if (!replyWatchRunning || !autoReadReplyEnabled()) {
+                return@evaluateJavascript
+            }
+            if (speaking || pendingRead != null) return@evaluateJavascript
+            val text = parsePickedMessage(value)?.second
+            if (!text.isNullOrEmpty() &&
+                ReadAloud.chunks(text).isNotEmpty()
+            ) {
+                speakReply(text)
+            }
+        }
     }
 
     private fun showSignInHelp() {
@@ -4343,13 +4415,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 87
+        const val MENU_SEARCH_INDEX = 88
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 88
+        const val MENU_RECENT_INDEX = 89
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 89
+        const val MENU_AZ_INDEX = 90
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4372,7 +4444,7 @@ internal class KeypadLayer(
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "scroll_amount", "reading_speed",
-            "keep_screen", "buzz", "highlight_size", "settings",
+            "keep_screen", "buzz", "auto_read", "highlight_size", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -4447,7 +4519,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 56;
+              var VERSION = 57;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -7829,12 +7901,14 @@ internal class KeypadLayer(
                   }
                   return out;
                 },
-                messageText: function () {
+                messageText: function (newestOnly) {
                   // Copy / read aloud target: the highlighted message
                   // when the orange cursor is on it (Next/Previous
                   // jump) or inside it (stepped to one of its
                   // buttons), else the newest assistant reply. The
                   // one-line header tells the app which was picked.
+                  // newestOnly (auto-read) skips the highlight: the
+                  // reply that just landed is the one to speak.
                   function pick(el, kind) {
                     var text = (el.innerText || el.textContent || '')
                       .trim();
@@ -7844,7 +7918,7 @@ internal class KeypadLayer(
                     }
                     return kind + '\n' + text;
                   }
-                  var cur = liveCursor();
+                  var cur = newestOnly ? null : liveCursor();
                   var node = cur;
                   while (node && node !== document.body) {
                     var role = node.getAttribute &&
