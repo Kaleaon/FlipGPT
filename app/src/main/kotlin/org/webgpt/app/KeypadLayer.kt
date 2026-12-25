@@ -892,6 +892,42 @@ internal class KeypadLayer(
     }
 
     /**
+     * Undo typing from the menu: a keypad has no Ctrl+Z, so one
+     * wrong Clear, Delete last word or paste had no way back. Asks
+     * the page editor itself to undo its last edit in the field
+     * being edited, else the composer, never behind an open page
+     * menu or modal. The helper answers the character count left
+     * plus one (so undoing back to an empty box still reads as
+     * done), 0 when the editor had nothing to undo, -2 behind a
+     * page menu. Choosing it again undoes the edit before that.
+     */
+    private fun undoTyping() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.undoTyping();"
+        ) { value ->
+            val count = value?.trim()?.toIntOrNull() ?: -1
+            when {
+                count > 0 -> {
+                    showKeyboard()
+                    toast(
+                        activity.getString(
+                            R.string.keypad_undo_done, count - 1
+                        )
+                    )
+                }
+                count == -2 -> toast(
+                    activity.getString(R.string.keypad_undo_menu_open)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_undo_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Attach a file or photo from the menu: clicks the page's own
      * attach/upload control, which raises the existing system file
      * chooser (or the page's attach menu, steppable with Left/Right).
@@ -1443,6 +1479,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_clear_draft),
             activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_copy_draft),
+            activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_find),
             activity.getString(R.string.keypad_menu_image),
             activity.getString(R.string.keypad_menu_signin),
@@ -1497,10 +1534,11 @@ internal class KeypadLayer(
                     39 -> clearTypedText()
                     40 -> deleteLastWord()
                     41 -> copyTypedText()
-                    42 -> showFindDialog()
-                    43 -> imageActionsFromMenu()
-                    44 -> showSignInHelp()
-                    45 -> showHelp()
+                    42 -> undoTyping()
+                    43 -> showFindDialog()
+                    44 -> imageActionsFromMenu()
+                    45 -> showSignInHelp()
+                    46 -> showHelp()
                 }
             }
             .create()
@@ -2303,7 +2341,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 40;
+              var VERSION = 41;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -2848,6 +2886,60 @@ internal class KeypadLayer(
                 }
                 return removed > 0 ? removed : 0;
               }
+              // Undo typing: no Ctrl+Z on a keypad, so ask the
+              // editor to take back its last edit. Same target
+              // rules as clearDraft. Answers characters left + 1
+              // when the editor undid something (an emptied box is
+              // still a real undo), 0 when it had nothing, -2
+              // behind an open page menu/modal. The text itself is
+              // compared, not just the length: undoing a paste of
+              // the same length as what it replaced still counts.
+              function draftRawText(el) {
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  return el.value || '';
+                }
+                var text = el.innerText;
+                if (text === undefined || text === null) {
+                  text = el.textContent || '';
+                }
+                return text;
+              }
+              function undoTyping() {
+                var el = draftTarget();
+                if (el === 'menu') return -2;
+                if (!el) return -1;
+                if (document.activeElement !== el) handOff(el);
+                if (document.activeElement !== el) return 0;
+                var tag = (el.tagName || '').toLowerCase();
+                if (tag !== 'input' && tag !== 'textarea') {
+                  // Keep the caret inside the box: an undo with the
+                  // selection out in the page could edit a reply.
+                  var sel = window.getSelection();
+                  var range = sel && sel.rangeCount ?
+                    sel.getRangeAt(0) : null;
+                  if (!range ||
+                      !el.contains(range.commonAncestorContainer)) {
+                    try {
+                      range = document.createRange();
+                      range.selectNodeContents(el);
+                      range.collapse(false);
+                      sel.removeAllRanges();
+                      sel.addRange(range);
+                    } catch (e) { return 0; }
+                  }
+                }
+                var before = draftRawText(el);
+                var done = false;
+                try {
+                  done = !!(document.execCommand &&
+                    document.execCommand('undo', false, null));
+                } catch (e) { done = false; }
+                var after = draftRawText(el);
+                if (!done && after === before) return 0;
+                if (after === before) return 0;
+                return draftTextLength(el) + 1;
+              }
               // The topmost open page menu/popover/modal, if any. These
               // are what Back must close before it pauses typing,
               // navigates, or exits; a non-modal dialog (a banner) is
@@ -3147,6 +3239,7 @@ internal class KeypadLayer(
                 draftText: draftText,
                 clearDraft: clearDraft,
                 deleteLastWord: deleteLastWord,
+                undoTyping: undoTyping,
                 replaceLast: function (s) {
                   deleteBackward();
                   return insertText(s);
