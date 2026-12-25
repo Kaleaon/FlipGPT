@@ -1731,6 +1731,60 @@ internal class KeypadLayer(
         }
     }
 
+    /**
+     * Mark the current reading place, or return to it. All the
+     * Next/Previous jumps make it easy to leave a spot in a long
+     * chat and hard to find it again a screenful at a time. The
+     * helper remembers the message at the reading line plus the
+     * chat scroller's position for this page only — a reload or
+     * another chat never reuses the mark — and returning restores
+     * that screenful with the orange highlight on the message.
+     */
+    private fun markPlace() {
+        placeAction("markPlace()", marked = true)
+    }
+
+    private fun returnToMarkedPlace() {
+        placeAction("returnToMarkedPlace()", marked = false)
+    }
+
+    private fun placeAction(call: String, marked: Boolean) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt." + call + ";"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val parts = result.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    if (index != null && total != null) {
+                        toast(
+                            activity.getString(
+                                if (marked) {
+                                    R.string.keypad_place_marked
+                                } else {
+                                    R.string.keypad_place_returned
+                                },
+                                index, total,
+                            )
+                        )
+                    }
+                }
+                result == "nomark" ->
+                    toast(activity.getString(R.string.keypad_place_no_mark))
+                result == "other" ->
+                    toast(activity.getString(R.string.keypad_place_other_chat))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_place_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_place_typing))
+                else -> toast(activity.getString(R.string.keypad_place_none))
+            }
+        }
+    }
+
     private fun focusComposer() {
         val webView = targetView() ?: return
         webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.focusComposer();") { value ->
@@ -1944,6 +1998,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_list),
             activity.getString(R.string.keypad_menu_next_quote),
             activity.getString(R.string.keypad_menu_previous_quote),
+            activity.getString(R.string.keypad_menu_mark_place),
+            activity.getString(R.string.keypad_menu_return_place),
             activity.getString(R.string.keypad_menu_reload),
             activity.getString(R.string.keypad_menu_forward),
             activity.getString(
@@ -2047,39 +2103,41 @@ internal class KeypadLayer(
                     30 -> jumpList(-1)
                     31 -> jumpQuote(1)
                     32 -> jumpQuote(-1)
-                    33 -> targetView()?.reload()
-                    34 -> goForward()
-                    35 -> cycleTextSize()
-                    36 -> toggleKeepScreenOn()
-                    37 -> toggleBuzzOnReply()
-                    38 -> toggleBigHighlight()
-                    39 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-                    40 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-                    41 -> shareChatText()
-                    42 -> saveChatText()
-                    43 -> copyMessage()
-                    44 -> copyCodeBlock()
-                    45 -> copyTable()
-                    46 -> copyList()
-                    47 -> copyQuote()
-                    48 -> copyHighlightedLink()
-                    49 -> readMessage()
-                    50 -> regenerateReply()
-                    51 -> continueReply()
-                    52 -> replyVersion()
-                    53 -> rateReply()
-                    54 -> editMessage()
-                    55 -> clearTypedText()
-                    56 -> deleteLastWord()
-                    57 -> copyTypedText()
-                    58 -> cutTypedText()
-                    59 -> undoTyping()
-                    60 -> redoTyping()
-                    61 -> caretEdge()
-                    62 -> showFindDialog()
-                    63 -> imageActionsFromMenu()
-                    64 -> showSignInHelp()
-                    65 -> showHelp()
+                    33 -> markPlace()
+                    34 -> returnToMarkedPlace()
+                    35 -> targetView()?.reload()
+                    36 -> goForward()
+                    37 -> cycleTextSize()
+                    38 -> toggleKeepScreenOn()
+                    39 -> toggleBuzzOnReply()
+                    40 -> toggleBigHighlight()
+                    41 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+                    42 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
+                    43 -> shareChatText()
+                    44 -> saveChatText()
+                    45 -> copyMessage()
+                    46 -> copyCodeBlock()
+                    47 -> copyTable()
+                    48 -> copyList()
+                    49 -> copyQuote()
+                    50 -> copyHighlightedLink()
+                    51 -> readMessage()
+                    52 -> regenerateReply()
+                    53 -> continueReply()
+                    54 -> replyVersion()
+                    55 -> rateReply()
+                    56 -> editMessage()
+                    57 -> clearTypedText()
+                    58 -> deleteLastWord()
+                    59 -> copyTypedText()
+                    60 -> cutTypedText()
+                    61 -> undoTyping()
+                    62 -> redoTyping()
+                    63 -> caretEdge()
+                    64 -> showFindDialog()
+                    65 -> imageActionsFromMenu()
+                    66 -> showSignInHelp()
+                    67 -> showHelp()
                 }
             }
             .create()
@@ -2942,10 +3000,11 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 50;
+              var VERSION = 51;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
+              var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
                 if (!s) {
@@ -3809,6 +3868,33 @@ internal class KeypadLayer(
                 clearRealFocus();
                 mark(target, true);
               }
+              // The chat's own scroller for a marked place: the
+              // smallest scrollable box containing the message, the
+              // same choice landOnStart makes, so marking and
+              // returning read and restore the same scroll position.
+              function placeScroller(target) {
+                var cands = scrollCandidates(null);
+                var best = null;
+                for (var c = 0; c < cands.length; c++) {
+                  var box = cands[c];
+                  if (box.contains && box.contains(target) &&
+                      (!best ||
+                       box.clientWidth * box.clientHeight <
+                         best.clientWidth * best.clientHeight)) {
+                    best = box;
+                  }
+                }
+                return best || cands[0] || null;
+              }
+              function placeMessages() {
+                var els = document.querySelectorAll(
+                  '[data-message-author-role]');
+                var msgs = [];
+                for (var i = 0; i < els.length; i++) {
+                  if (visible(els[i])) msgs.push(els[i]);
+                }
+                return msgs;
+              }
               // The page's search-chats box. Inside an open dialog any
               // search-ish field counts (its placeholder may just say
               // "Search"); loose in the page it must name chats/
@@ -4475,6 +4561,77 @@ internal class KeypadLayer(
                     title = title.slice(0, 60) + '...';
                   }
                   return (idx + 1) + '/' + quotes.length + '\n' + title;
+                },
+                markPlace: function () {
+                  // Remember this screenful before jumping away:
+                  // the message at the reading line (or the one the
+                  // orange cursor is on/inside) plus the chat
+                  // scroller's position, for this page only.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) {
+                    return 'editing';
+                  }
+                  var msgs = placeMessages();
+                  if (!msgs.length) return 'none';
+                  var idx = -1;
+                  if (cursor) {
+                    for (var i = 0; i < msgs.length; i++) {
+                      if (msgs[i] === cursor ||
+                          (msgs[i].contains &&
+                           msgs[i].contains(cursor))) {
+                        // Only while that message is on screen:
+                        // scrolling away leaves the cursor behind,
+                        // and marking must take the screenful being
+                        // read, not the stale highlight.
+                        var cr = msgs[i].getBoundingClientRect();
+                        if (cr.bottom > 72 &&
+                            cr.top < window.innerHeight) idx = i;
+                        break;
+                      }
+                    }
+                  }
+                  if (idx < 0) {
+                    for (var n = 0; n < msgs.length; n++) {
+                      var r = msgs[n].getBoundingClientRect();
+                      if (r.bottom > 72) { idx = n; break; }
+                    }
+                  }
+                  if (idx < 0) idx = msgs.length - 1;
+                  var scroller = placeScroller(msgs[idx]);
+                  markedPlace = {
+                    path: window.location.pathname,
+                    index: idx,
+                    top: scroller ? scroller.scrollTop : 0,
+                    height: scroller ? scroller.scrollHeight : 0
+                  };
+                  return (idx + 1) + '/' + msgs.length;
+                },
+                returnToMarkedPlace: function () {
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) {
+                    return 'editing';
+                  }
+                  if (!markedPlace) return 'nomark';
+                  if (markedPlace.path !==
+                      window.location.pathname) return 'other';
+                  var msgs = placeMessages();
+                  if (!msgs.length) return 'none';
+                  var idx = Math.min(
+                    markedPlace.index, msgs.length - 1);
+                  var scroller = placeScroller(msgs[idx]);
+                  if (scroller && markedPlace.height > 0) {
+                    // The thread may have grown since marking (a
+                    // new reply below); scale by height so the same
+                    // screenful lands, not the same pixel count.
+                    scroller.scrollTop = markedPlace.top *
+                      (scroller.scrollHeight / markedPlace.height);
+                    clearStrayFocus();
+                    clearRealFocus();
+                    mark(msgs[idx], true);
+                  } else {
+                    landOnStart(msgs[idx]);
+                  }
+                  return (idx + 1) + '/' + msgs.length;
                 },
                 setHighlightSize: function (big) {
                   highlightBig = !!big;
