@@ -2492,6 +2492,7 @@ internal class KeypadLayer(
             ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
+            activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
             activity.getString(R.string.keypad_menu_copy_reply),
@@ -2636,42 +2637,43 @@ internal class KeypadLayer(
             44 -> toggleBuzzOnReply()
             45 -> toggleBigHighlight()
             46 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            47 -> activity.shareText(null, activity.webViewOrNull?.url ?: SiteConfig.HOME_URL)
-            48 -> shareChatText()
-            49 -> saveChatText()
-            50 -> copyMessage()
-            51 -> copyCodeBlock()
-            52 -> copyTable()
-            53 -> copyList()
-            54 -> copyQuote()
-            55 -> copySection()
-            56 -> copyHighlightedLink()
-            57 -> shareHighlightedLink()
-            58 -> readMessage()
-            59 -> readSection()
-            60 -> readList()
-            61 -> readTable()
-            62 -> readQuote()
-            63 -> readCodeBlock()
-            64 -> regenerateReply()
-            65 -> continueReply()
-            66 -> replyVersion()
-            67 -> rateReply()
-            68 -> editMessage()
-            69 -> clearTypedText()
-            70 -> deleteLastWord()
-            71 -> copyTypedText()
-            72 -> cutTypedText()
-            73 -> showKeptDraftChoices()
-            74 -> undoTyping()
-            75 -> redoTyping()
-            76 -> caretEdge()
-            77 -> showFindDialog()
-            78 -> imageActionsFromMenu()
-            79 -> showSignInHelp()
-            80 -> showMenuRecent()
-            81 -> showMenuAlphabetical()
-            82 -> showHelp()
+            47 -> sharePage()
+            48 -> copyPageAddress()
+            49 -> shareChatText()
+            50 -> saveChatText()
+            51 -> copyMessage()
+            52 -> copyCodeBlock()
+            53 -> copyTable()
+            54 -> copyList()
+            55 -> copyQuote()
+            56 -> copySection()
+            57 -> copyHighlightedLink()
+            58 -> shareHighlightedLink()
+            59 -> readMessage()
+            60 -> readSection()
+            61 -> readList()
+            62 -> readTable()
+            63 -> readQuote()
+            64 -> readCodeBlock()
+            65 -> regenerateReply()
+            66 -> continueReply()
+            67 -> replyVersion()
+            68 -> rateReply()
+            69 -> editMessage()
+            70 -> clearTypedText()
+            71 -> deleteLastWord()
+            72 -> copyTypedText()
+            73 -> cutTypedText()
+            74 -> showKeptDraftChoices()
+            75 -> undoTyping()
+            76 -> redoTyping()
+            77 -> caretEdge()
+            78 -> showFindDialog()
+            79 -> imageActionsFromMenu()
+            80 -> showSignInHelp()
+            81 -> showMenuRecent()
+            82 -> showMenuAlphabetical()
+            83 -> showHelp()
         }
     }
 
@@ -2981,6 +2983,38 @@ internal class KeypadLayer(
                 )
             }
         }
+    }
+
+    /**
+     * Share this page's address, or copy it. Share page used to
+     * hand over whatever address the main view was on — including
+     * a sign-in page, whose address can carry one-time parameters
+     * nobody should receive — and copying the chat's own address
+     * (to paste into another app) was impossible: Copy highlighted
+     * link only takes a link in a reply, and there is no address
+     * bar to long-press. Both now take only a usable chat address
+     * (OfflineRetry's rule: https on the site host, never /auth/),
+     * from the main view even while a sign-in popup is open.
+     */
+    private fun sharePage() {
+        val url = OfflineRetry.usableChatUrl(activity.webViewOrNull?.url)
+        if (url == null) {
+            toast(activity.getString(R.string.keypad_no_address_share))
+        } else {
+            activity.shareText(null, url)
+        }
+    }
+
+    private fun copyPageAddress() {
+        val url = OfflineRetry.usableChatUrl(activity.webViewOrNull?.url)
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+            as? ClipboardManager
+        if (url == null || clipboard == null) {
+            toast(activity.getString(R.string.keypad_no_address_copy))
+            return
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("FlipGPT chat", url))
+        toast(activity.getString(R.string.keypad_address_copied))
     }
 
     /**
@@ -3804,10 +3838,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 80
+        const val MENU_RECENT_INDEX = 81
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 81
+        const val MENU_AZ_INDEX = 82
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -3831,7 +3865,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
-            "share", "share_chat", "save_chat", "copy_reply",
+            "share", "copy_address", "share_chat", "save_chat", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code",
