@@ -176,10 +176,10 @@ internal class KeypadLayer(
                 }
             }
             KeyEvent.KEYCODE_DPAD_UP -> if (allowDpad(event, scroll = true)) {
-                commitPending(); unlessEditing(event) { eval("scrollPage(-1)") }
+                commitPending(); unlessEditing(event) { eval("scrollPage(-1, ${scrollAmountPercent()})") }
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> if (allowDpad(event, scroll = true)) {
-                commitPending(); unlessEditing(event) { eval("scrollPage(1)") }
+                commitPending(); unlessEditing(event) { eval("scrollPage(1, ${scrollAmountPercent()})") }
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> if (allowDpad(event, scroll = false)) {
                 commitPending(); unlessEditing(event) { eval("stepFocus(-1)") }
@@ -196,10 +196,10 @@ internal class KeypadLayer(
             // back untouched, so Tab still moves between sign-in
             // fields and Home/End still move the caret.
             KeyEvent.KEYCODE_PAGE_UP -> if (allowDpad(event, scroll = true)) {
-                commitPending(); unlessEditing(event) { eval("scrollPage(-1)") }
+                commitPending(); unlessEditing(event) { eval("scrollPage(-1, ${scrollAmountPercent()})") }
             }
             KeyEvent.KEYCODE_PAGE_DOWN -> if (allowDpad(event, scroll = true)) {
-                commitPending(); unlessEditing(event) { eval("scrollPage(1)") }
+                commitPending(); unlessEditing(event) { eval("scrollPage(1, ${scrollAmountPercent()})") }
             }
             KeyEvent.KEYCODE_MOVE_HOME -> {
                 if (event.repeatCount == 0) {
@@ -1635,7 +1635,7 @@ internal class KeypadLayer(
 
     /**
      * Jump to the start of the next/previous message in the chat.
-     * Up/Down pages 65% of the screen at a time and the menu could
+     * Up/Down pages part of the screen at a time and the menu could
      * jump to the two ends, but reading a long thread message by
      * message meant paging through every screenful of a long reply
      * to reach the next turn. The helper lands the orange highlight
@@ -2467,6 +2467,10 @@ internal class KeypadLayer(
                 ),
             ),
             activity.getString(
+                R.string.keypad_menu_scroll_amount,
+                scrollAmountPercent(),
+            ),
+            activity.getString(
                 R.string.keypad_menu_reading_speed,
                 ReadAloud.sanitizeRatePercent(
                     activity.appPrefs.getInt(
@@ -2616,7 +2620,7 @@ internal class KeypadLayer(
             14 -> chatOptions()
             15 -> highlightedChatOptions()
             16 -> accountMenu()
-            // Long threads: Up/Down pages 65% at a time, so the
+            // Long threads: Up/Down pages part of a screen at a time, so the
             // ends of a chat need a one-step jump from the menu.
             17 -> eval("scrollEdge(1)")
             18 -> eval("scrollEdge(-1)")
@@ -2643,53 +2647,54 @@ internal class KeypadLayer(
             39 -> goForward()
             40 -> stopLoadingPage()
             41 -> cycleTextSize()
-            42 -> cycleReadingSpeed()
-            43 -> toggleKeepScreenOn()
-            44 -> toggleBuzzOnReply()
-            45 -> toggleBigHighlight()
-            46 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            47 -> sharePage()
-            48 -> copyPageAddress()
-            49 -> openCopiedAddress()
-            50 -> showBookmarkedChats()
-            51 -> shareChatText()
-            52 -> saveChatText()
-            53 -> printChat()
-            54 -> openLastSavedFile()
-            55 -> shareLastSavedFile()
-            56 -> copyMessage()
-            57 -> copyCodeBlock()
-            58 -> copyTable()
-            59 -> copyList()
-            60 -> copyQuote()
-            61 -> copySection()
-            62 -> copyHighlightedLink()
-            63 -> shareHighlightedLink()
-            64 -> readMessage()
-            65 -> readSection()
-            66 -> readList()
-            67 -> readTable()
-            68 -> readQuote()
-            69 -> readCodeBlock()
-            70 -> regenerateReply()
-            71 -> continueReply()
-            72 -> replyVersion()
-            73 -> rateReply()
-            74 -> editMessage()
-            75 -> clearTypedText()
-            76 -> deleteLastWord()
-            77 -> copyTypedText()
-            78 -> cutTypedText()
-            79 -> showKeptDraftChoices()
-            80 -> undoTyping()
-            81 -> redoTyping()
-            82 -> caretEdge()
-            83 -> showFindDialog()
-            84 -> imageActionsFromMenu()
-            85 -> showSignInHelp()
-            86 -> showMenuRecent()
-            87 -> showMenuAlphabetical()
-            88 -> showHelp()
+            42 -> cycleScrollAmount()
+            43 -> cycleReadingSpeed()
+            44 -> toggleKeepScreenOn()
+            45 -> toggleBuzzOnReply()
+            46 -> toggleBigHighlight()
+            47 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            48 -> sharePage()
+            49 -> copyPageAddress()
+            50 -> openCopiedAddress()
+            51 -> showBookmarkedChats()
+            52 -> shareChatText()
+            53 -> saveChatText()
+            54 -> printChat()
+            55 -> openLastSavedFile()
+            56 -> shareLastSavedFile()
+            57 -> copyMessage()
+            58 -> copyCodeBlock()
+            59 -> copyTable()
+            60 -> copyList()
+            61 -> copyQuote()
+            62 -> copySection()
+            63 -> copyHighlightedLink()
+            64 -> shareHighlightedLink()
+            65 -> readMessage()
+            66 -> readSection()
+            67 -> readList()
+            68 -> readTable()
+            69 -> readQuote()
+            70 -> readCodeBlock()
+            71 -> regenerateReply()
+            72 -> continueReply()
+            73 -> replyVersion()
+            74 -> rateReply()
+            75 -> editMessage()
+            76 -> clearTypedText()
+            77 -> deleteLastWord()
+            78 -> copyTypedText()
+            79 -> cutTypedText()
+            80 -> showKeptDraftChoices()
+            81 -> undoTyping()
+            82 -> redoTyping()
+            83 -> caretEdge()
+            84 -> showFindDialog()
+            85 -> imageActionsFromMenu()
+            86 -> showSignInHelp()
+            87 -> showMenuRecent()
+            88 -> showMenuAlphabetical()
+            89 -> showHelp()
         }
     }
 
@@ -4016,6 +4021,24 @@ internal class KeypadLayer(
         toast(activity.getString(R.string.keypad_text_size_set, next))
     }
 
+    /** Chosen Up/Down step, as a percent of the visible height. */
+    private fun scrollAmountPercent(): Int = ScrollAmount.sanitize(
+        activity.appPrefs.getInt(App.PREF_SCROLL_AMOUNT, ScrollAmount.DEFAULT)
+    )
+
+    /**
+     * Scroll amount: one Up/Down press used to move a fixed 65% of
+     * the screen, which loses the place in a dense reply and still
+     * takes press after press in a long chat. Cycles 25-100 percent
+     * of the visible height, persisted; read on every press, so it
+     * applies to the main page and any open popup at once.
+     */
+    private fun cycleScrollAmount() {
+        val next = ScrollAmount.next(scrollAmountPercent())
+        activity.appPrefs.edit().putInt(App.PREF_SCROLL_AMOUNT, next).apply()
+        toast(activity.getString(R.string.keypad_scroll_amount_set, next))
+    }
+
     /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
@@ -4206,10 +4229,10 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 86
+        const val MENU_RECENT_INDEX = 87
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 87
+        const val MENU_AZ_INDEX = 88
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4231,7 +4254,7 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
-            "reload", "forward", "stop_loading", "text_size", "reading_speed",
+            "reload", "forward", "stop_loading", "text_size", "scroll_amount", "reading_speed",
             "keep_screen", "buzz", "highlight_size", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
@@ -4307,7 +4330,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 55;
+              var VERSION = 56;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -5121,7 +5144,12 @@ internal class KeypadLayer(
                 });
                 return cands;
               }
-              function scrollWithin(scope, dir, edge) {
+              function scrollWithin(scope, dir, edge, percent) {
+                // Percent of the visible height one press moves;
+                // anything unusable keeps the old fixed 65% step.
+                var step = (typeof percent === 'number' &&
+                  isFinite(percent) && percent >= 10 &&
+                  percent <= 100) ? percent / 100 : 0.65;
                 var cands = scrollCandidates(scope);
                 for (var j = 0; j < cands.length; j++) {
                   var c = cands[j];
@@ -5131,7 +5159,8 @@ internal class KeypadLayer(
                     if (dir > 0 && c.scrollTop >= max - 2) continue;
                     if (dir < 0 && c.scrollTop <= 2) continue;
                     c.scrollTop = Math.max(0, Math.min(max,
-                      c.scrollTop + dir * Math.round(c.clientHeight * 0.65)));
+                      c.scrollTop + dir * Math.round(c.clientHeight *
+                      step)));
                   } else {
                     c.scrollTop = dir > 0 ? max : 0;
                   }
@@ -5340,7 +5369,7 @@ internal class KeypadLayer(
                   deleteBackward();
                   return insertText(s);
                 },
-                scrollPage: function (dir) {
+                scrollPage: function (dir, percent) {
                   // Up/Down is the natural direction for a vertical
                   // page menu/modal, and it was the last leak out of
                   // one: it scrolled the chat behind the menu while
@@ -5352,10 +5381,10 @@ internal class KeypadLayer(
                   if (menu) {
                     if (focusables(menu).length) return stepFocus(dir);
                     clearStrayFocus();
-                    return scrollWithin(menu, dir, false);
+                    return scrollWithin(menu, dir, false, percent);
                   }
                   clearStrayFocus();
-                  return scrollWithin(null, dir, false);
+                  return scrollWithin(null, dir, false, percent);
                 },
                 scrollEdge: function (dir) {
                   // Jump to latest/top must not scroll the page
@@ -5453,7 +5482,7 @@ internal class KeypadLayer(
                 },
                 jumpMessage: function (dir) {
                   // Message-to-message reading: land on the start of
-                  // the next/previous turn instead of paging 65% of
+                  // the next/previous turn instead of paging part of
                   // a screen at a time through a long reply. A page
                   // menu/modal or typing owns the screen first —
                   // jumping must never scroll the chat behind either.
