@@ -319,6 +319,9 @@ internal class KeypadLayer(
     private fun outlineMessagesEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_OUTLINE_MESSAGES, false)
 
+    private fun biggerCodeTextEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_BIGGER_CODE_TEXT, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -362,7 +365,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setSpaceParagraphs(" +
             spaceParagraphsEnabled() + ");" +
             "\nwindow.__flipgpt.setOutlineMessages(" +
-            outlineMessagesEnabled() + ");"
+            outlineMessagesEnabled() + ");" +
+            "\nwindow.__flipgpt.setBiggerCodeText(" +
+            biggerCodeTextEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3059,6 +3064,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_outline_messages_off
                 }
             ),
+            activity.getString(
+                if (biggerCodeTextEnabled()) {
+                    R.string.keypad_menu_bigger_code_on
+                } else {
+                    R.string.keypad_menu_bigger_code_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3257,13 +3269,14 @@ internal class KeypadLayer(
             72 -> toggleFitPictures()
             73 -> toggleSpaceParagraphs()
             74 -> toggleOutlineMessages()
-            75 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            75 -> toggleBiggerCodeText()
+            76 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            76 -> activity.startActivity(
+            77 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3271,7 +3284,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            77 -> activity.startActivity(
+            78 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3280,64 +3293,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            78 -> confirmRestart()
+            79 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            79 -> confirmClearPageCache()
+            80 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            80 -> confirmClearHistory()
+            81 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            81 -> confirmSignOut()
-            82 -> sharePage()
-            83 -> copyPageAddress()
-            84 -> openCopiedAddress()
-            85 -> showBookmarkedChats()
-            86 -> shareChatText()
-            87 -> saveChatText()
-            88 -> saveMessageText()
-            89 -> printChat()
-            90 -> openLastSavedFile()
-            91 -> shareLastSavedFile()
-            92 -> copyMessage()
-            93 -> copyCodeBlock()
-            94 -> copyTable()
-            95 -> copyList()
-            96 -> copyQuote()
-            97 -> copySection()
-            98 -> copyHighlightedLink()
-            99 -> shareHighlightedLink()
-            100 -> readMessage()
-            101 -> readSection()
-            102 -> readList()
-            103 -> readTable()
-            104 -> readQuote()
-            105 -> readCodeBlock()
-            106 -> pauseOrResumeReading()
-            107 -> skipReading()
-            108 -> regenerateReply()
-            109 -> continueReply()
-            110 -> replyVersion()
-            111 -> rateReply()
-            112 -> editMessage()
-            113 -> clearTypedText()
-            114 -> deleteLastWord()
-            115 -> copyTypedText()
-            116 -> cutTypedText()
-            117 -> showKeptDraftChoices()
-            118 -> undoTyping()
-            119 -> redoTyping()
-            120 -> caretEdge()
-            121 -> showFindDialog()
-            122 -> imageActionsFromMenu()
-            123 -> showSignInHelp()
-            124 -> showMenuSearch()
-            125 -> showMenuRecent()
-            126 -> showMenuAlphabetical()
-            127 -> showHelp()
+            82 -> confirmSignOut()
+            83 -> sharePage()
+            84 -> copyPageAddress()
+            85 -> openCopiedAddress()
+            86 -> showBookmarkedChats()
+            87 -> shareChatText()
+            88 -> saveChatText()
+            89 -> saveMessageText()
+            90 -> printChat()
+            91 -> openLastSavedFile()
+            92 -> shareLastSavedFile()
+            93 -> copyMessage()
+            94 -> copyCodeBlock()
+            95 -> copyTable()
+            96 -> copyList()
+            97 -> copyQuote()
+            98 -> copySection()
+            99 -> copyHighlightedLink()
+            100 -> shareHighlightedLink()
+            101 -> readMessage()
+            102 -> readSection()
+            103 -> readList()
+            104 -> readTable()
+            105 -> readQuote()
+            106 -> readCodeBlock()
+            107 -> pauseOrResumeReading()
+            108 -> skipReading()
+            109 -> regenerateReply()
+            110 -> continueReply()
+            111 -> replyVersion()
+            112 -> rateReply()
+            113 -> editMessage()
+            114 -> clearTypedText()
+            115 -> deleteLastWord()
+            116 -> copyTypedText()
+            117 -> cutTypedText()
+            118 -> showKeptDraftChoices()
+            119 -> undoTyping()
+            120 -> redoTyping()
+            121 -> caretEdge()
+            122 -> showFindDialog()
+            123 -> imageActionsFromMenu()
+            124 -> showSignInHelp()
+            125 -> showMenuSearch()
+            126 -> showMenuRecent()
+            127 -> showMenuAlphabetical()
+            128 -> showHelp()
         }
     }
 
@@ -5875,6 +5888,33 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Bigger code text: code in a reply is drawn smaller than the
+     * words around it, and on the narrow screen that is the hardest
+     * text in the chat to read. On grows message code blocks only,
+     * leaving prose at its size; copying a block still takes the
+     * original text. Off by default, persisted; helperJs()
+     * reapplies it on every key action, and this applies it to the
+     * main page and any open popup right away.
+     */
+    private fun toggleBiggerCodeText() {
+        val next = !biggerCodeTextEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_BIGGER_CODE_TEXT, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_bigger_code_on_set
+                } else {
+                    R.string.keypad_bigger_code_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -6005,13 +6045,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 124
+        const val MENU_SEARCH_INDEX = 125
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 125
+        const val MENU_RECENT_INDEX = 126
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 126
+        const val MENU_AZ_INDEX = 127
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -6036,7 +6076,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -6111,7 +6151,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 69;
+              var VERSION = 70;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6125,6 +6165,7 @@ internal class KeypadLayer(
               var fitPictures = false;
               var spaceParagraphs = false;
               var outlineMessages = false;
+              var biggerCodeText = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -6255,7 +6296,18 @@ internal class KeypadLayer(
                   'outline:1px solid rgba(128,128,128,0.55) ' +
                   '!important;' +
                   'outline-offset:4px !important;' +
-                  'border-radius:8px !important;}' : '');
+                  'border-radius:8px !important;}' : '') +
+                  (biggerCodeText ?
+                  // Message code only: drawn larger than the
+                  // page sets it, prose untouched. The inner
+                  // code inherits, so the growth happens once,
+                  // not twice. Copying still takes the
+                  // original text.
+                  '[data-message-author-role] pre{' +
+                  'font-size:1.2em !important;' +
+                  'line-height:1.5 !important;}' +
+                  '[data-message-author-role] pre code{' +
+                  'font-size:inherit !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -8057,6 +8109,11 @@ internal class KeypadLayer(
                   outlineMessages = !!on;
                   ensureStyle();
                   return outlineMessages;
+                },
+                setBiggerCodeText: function (on) {
+                  biggerCodeText = !!on;
+                  ensureStyle();
+                  return biggerCodeText;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
