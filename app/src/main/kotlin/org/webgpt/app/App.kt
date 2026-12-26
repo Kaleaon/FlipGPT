@@ -69,5 +69,6 @@ class App : Application() {
         const val PREF_REOPEN_LAST_CHAT = "reopen_last_chat"
         const val PREF_LAST_SAVED_FILE = "last_saved_file"
         const val PREF_VOLUME_SCROLL = "volume_keys_scroll"
+        const val PREF_LOAD_IMAGES = "load_page_images"
     }
 }

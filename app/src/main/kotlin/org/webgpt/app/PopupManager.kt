@@ -69,6 +69,11 @@ internal class PopupManager(private val activity: MainActivity) {
             javaScriptCanOpenWindowsAutomatically = true
             userAgentString = mainView.settings.userAgentString
             textZoom = mainView.settings.textZoom
+            // Same Load page images choice as the main page, so a
+            // sign-in popup does not quietly fetch what the menu
+            // turned off.
+            loadsImagesAutomatically = mainView.settings.loadsImagesAutomatically
+            blockNetworkImage = mainView.settings.blockNetworkImage
             builtInZoomControls = true
             setSupportZoom(true)
             displayZoomControls = false

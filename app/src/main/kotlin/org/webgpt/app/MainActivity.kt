@@ -407,7 +407,13 @@ class MainActivity : Activity() {
             // only sweeps share/camera files in cacheDir.
             domStorageEnabled = true
             databaseEnabled = true
-            blockNetworkImage = false
+            // Load page images (menu toggle): off is the data saver
+            // for a keypad phone on a slow or metered connection --
+            // text arrives without waiting on every picture. On by
+            // default so generated images and attachments just show.
+            val loadImages = appPrefs.getBoolean(App.PREF_LOAD_IMAGES, true)
+            loadsImagesAutomatically = loadImages
+            blockNetworkImage = !loadImages
 
             // Explicit security posture instead of platform defaults, which shift
             // with targetSdk: no local file or content access from the page, Safe
