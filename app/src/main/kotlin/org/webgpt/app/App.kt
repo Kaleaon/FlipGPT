@@ -114,5 +114,7 @@ class App : Application() {
             "roomier_table_rows_in_messages"
         const val PREF_SPACE_LIST_ITEMS =
             "space_list_items_in_messages"
+        const val PREF_INDENT_NESTED_LISTS =
+            "indent_nested_lists_in_messages"
     }
 }
