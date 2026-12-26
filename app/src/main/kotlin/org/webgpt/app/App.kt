@@ -88,5 +88,6 @@ class App : Application() {
         const val PREF_BIGGER_CODE_TEXT = "bigger_code_text"
         const val PREF_WIDEN_MESSAGES = "widen_messages_to_screen"
         const val PREF_FOLD_LONG_WORDS = "fold_long_words_in_messages"
+        const val PREF_HIDE_PAGE_HEADER = "hide_page_header"
     }
 }
