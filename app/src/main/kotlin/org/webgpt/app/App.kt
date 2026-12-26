@@ -76,5 +76,6 @@ class App : Application() {
         const val PREF_HIDE_STATUS_BAR = "hide_status_bar"
         const val PREF_LOCK_UPRIGHT = "lock_upright"
         const val PREF_HIDE_SCROLL_BARS = "hide_scroll_bars"
+        const val PREF_CALM_MOTION = "calm_page_motion"
     }
 }

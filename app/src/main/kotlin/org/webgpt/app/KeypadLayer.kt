@@ -290,6 +290,9 @@ internal class KeypadLayer(
     private fun bigHighlightEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_BIG_HIGHLIGHT, false)
 
+    private fun calmMotionEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_CALM_MOTION, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -308,15 +311,17 @@ internal class KeypadLayer(
         )
 
     /**
-     * Helper script plus the remembered highlight size and color.
-     * Appending them to every evaluation is what makes them survive page reloads,
-     * SPA navigations and fresh popups: a newly installed helper
-     * starts normal, then this line immediately sets it right, and
-     * on an already-installed helper it is a cheap style rewrite.
+     * Helper script plus the remembered highlight size, color and
+     * calm-motion choice. Appending them to every evaluation is
+     * what makes them survive page reloads, SPA navigations and
+     * fresh popups: a newly installed helper starts normal, then
+     * these lines immediately set it right, and on an
+     * already-installed helper they are a cheap style rewrite.
      */
     private fun helperJs(): String =
         HELPER_JS + "\nwindow.__flipgpt.setHighlightStyle(" +
-            bigHighlightEnabled() + ", '" + highlightColor().hex + "');"
+            bigHighlightEnabled() + ", '" + highlightColor().hex + "');" +
+            "\nwindow.__flipgpt.setCalmMotion(" + calmMotionEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -2950,6 +2955,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_hide_scroll_bars_off
                 }
             ),
+            activity.getString(
+                if (calmMotionEnabled()) {
+                    R.string.keypad_menu_calm_motion_on
+                } else {
+                    R.string.keypad_menu_calm_motion_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3139,13 +3151,14 @@ internal class KeypadLayer(
             63 -> toggleHideStatusBar()
             64 -> toggleLockUpright()
             65 -> toggleHideScrollBars()
-            66 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            66 -> toggleCalmMotion()
+            67 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            67 -> activity.startActivity(
+            68 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3153,7 +3166,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            68 -> activity.startActivity(
+            69 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3162,64 +3175,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            69 -> confirmRestart()
+            70 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            70 -> confirmClearPageCache()
+            71 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            71 -> confirmClearHistory()
+            72 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            72 -> confirmSignOut()
-            73 -> sharePage()
-            74 -> copyPageAddress()
-            75 -> openCopiedAddress()
-            76 -> showBookmarkedChats()
-            77 -> shareChatText()
-            78 -> saveChatText()
-            79 -> saveMessageText()
-            80 -> printChat()
-            81 -> openLastSavedFile()
-            82 -> shareLastSavedFile()
-            83 -> copyMessage()
-            84 -> copyCodeBlock()
-            85 -> copyTable()
-            86 -> copyList()
-            87 -> copyQuote()
-            88 -> copySection()
-            89 -> copyHighlightedLink()
-            90 -> shareHighlightedLink()
-            91 -> readMessage()
-            92 -> readSection()
-            93 -> readList()
-            94 -> readTable()
-            95 -> readQuote()
-            96 -> readCodeBlock()
-            97 -> pauseOrResumeReading()
-            98 -> skipReading()
-            99 -> regenerateReply()
-            100 -> continueReply()
-            101 -> replyVersion()
-            102 -> rateReply()
-            103 -> editMessage()
-            104 -> clearTypedText()
-            105 -> deleteLastWord()
-            106 -> copyTypedText()
-            107 -> cutTypedText()
-            108 -> showKeptDraftChoices()
-            109 -> undoTyping()
-            110 -> redoTyping()
-            111 -> caretEdge()
-            112 -> showFindDialog()
-            113 -> imageActionsFromMenu()
-            114 -> showSignInHelp()
-            115 -> showMenuSearch()
-            116 -> showMenuRecent()
-            117 -> showMenuAlphabetical()
-            118 -> showHelp()
+            73 -> confirmSignOut()
+            74 -> sharePage()
+            75 -> copyPageAddress()
+            76 -> openCopiedAddress()
+            77 -> showBookmarkedChats()
+            78 -> shareChatText()
+            79 -> saveChatText()
+            80 -> saveMessageText()
+            81 -> printChat()
+            82 -> openLastSavedFile()
+            83 -> shareLastSavedFile()
+            84 -> copyMessage()
+            85 -> copyCodeBlock()
+            86 -> copyTable()
+            87 -> copyList()
+            88 -> copyQuote()
+            89 -> copySection()
+            90 -> copyHighlightedLink()
+            91 -> shareHighlightedLink()
+            92 -> readMessage()
+            93 -> readSection()
+            94 -> readList()
+            95 -> readTable()
+            96 -> readQuote()
+            97 -> readCodeBlock()
+            98 -> pauseOrResumeReading()
+            99 -> skipReading()
+            100 -> regenerateReply()
+            101 -> continueReply()
+            102 -> replyVersion()
+            103 -> rateReply()
+            104 -> editMessage()
+            105 -> clearTypedText()
+            106 -> deleteLastWord()
+            107 -> copyTypedText()
+            108 -> cutTypedText()
+            109 -> showKeptDraftChoices()
+            110 -> undoTyping()
+            111 -> redoTyping()
+            112 -> caretEdge()
+            113 -> showFindDialog()
+            114 -> imageActionsFromMenu()
+            115 -> showSignInHelp()
+            116 -> showMenuSearch()
+            117 -> showMenuRecent()
+            118 -> showMenuAlphabetical()
+            119 -> showHelp()
         }
     }
 
@@ -5502,6 +5515,36 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Calm page motion: the page slides drawers, fades menus and
+     * smooth-scrolls jumps, so on the small screen the highlight
+     * can land while everything under it is still moving — and a
+     * low-end phone spends its strength animating instead of
+     * answering keys. On stills page animation and transitions
+     * (near-instant, so page code waiting for an animation to end
+     * still hears it end) and makes jumps land at once. Off by
+     * default, persisted; helperJs() reapplies it on every key
+     * action, and this applies it to the main page and any open
+     * popup right away. A reply still streams in as it is written;
+     * only the decoration stops moving.
+     */
+    private fun toggleCalmMotion() {
+        val next = !calmMotionEnabled()
+        activity.appPrefs.edit().putBoolean(App.PREF_CALM_MOTION, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_calm_motion_on_set
+                } else {
+                    R.string.keypad_calm_motion_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -5632,13 +5675,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 115
+        const val MENU_SEARCH_INDEX = 116
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 116
+        const val MENU_RECENT_INDEX = 117
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 117
+        const val MENU_AZ_INDEX = 118
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5663,7 +5706,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -5738,11 +5781,12 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 60;
+              var VERSION = 61;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
               var highlightColor = '#F09609';
+              var calmMotion = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -5753,13 +5797,23 @@ internal class KeypadLayer(
                 }
                 // Rewritten on every call so setHighlightStyle restyles
                 // a cursor already on screen; same text when unchanged.
-                s.textContent = highlightBig ?
+                s.textContent = (highlightBig ?
                   '.flipgpt-key-focus{outline:6px solid ' + highlightColor +
                   ' !important;outline-offset:3px !important;' +
                   'border-radius:4px !important;}' :
                   '.flipgpt-key-focus{outline:3px solid ' + highlightColor +
                   ' !important;outline-offset:2px !important;' +
-                  'border-radius:4px !important;}';
+                  'border-radius:4px !important;}') +
+                  (calmMotion ?
+                  // Near-instant, not none: page code that waits for
+                  // an animation or transition to end still gets its
+                  // end event, so drawers and menus finish opening
+                  // instead of hanging half-shown.
+                  '*,*::before,*::after{' +
+                  'animation-duration:0.01ms !important;' +
+                  'animation-iteration-count:1 !important;' +
+                  'transition-duration:0.01ms !important;' +
+                  'scroll-behavior:auto !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -7512,6 +7566,11 @@ internal class KeypadLayer(
                     landOnStart(msgs[idx]);
                   }
                   return (idx + 1) + '/' + msgs.length;
+                },
+                setCalmMotion: function (on) {
+                  calmMotion = !!on;
+                  ensureStyle();
+                  return calmMotion;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
