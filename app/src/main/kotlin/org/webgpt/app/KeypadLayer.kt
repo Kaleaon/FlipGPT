@@ -2891,6 +2891,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_loading_progress_off
                 }
             ),
+            activity.getString(
+                if (webViewOptimizeEnabled()) {
+                    R.string.keypad_menu_webview_optimize_on
+                } else {
+                    R.string.keypad_menu_webview_optimize_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
@@ -3066,53 +3073,54 @@ internal class KeypadLayer(
             55 -> toggleMultiTap()
             56 -> toggleReopenLastChat()
             57 -> toggleLoadingProgress()
-            58 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            59 -> sharePage()
-            60 -> copyPageAddress()
-            61 -> openCopiedAddress()
-            62 -> showBookmarkedChats()
-            63 -> shareChatText()
-            64 -> saveChatText()
-            65 -> saveMessageText()
-            66 -> printChat()
-            67 -> openLastSavedFile()
-            68 -> shareLastSavedFile()
-            69 -> copyMessage()
-            70 -> copyCodeBlock()
-            71 -> copyTable()
-            72 -> copyList()
-            73 -> copyQuote()
-            74 -> copySection()
-            75 -> copyHighlightedLink()
-            76 -> shareHighlightedLink()
-            77 -> readMessage()
-            78 -> readSection()
-            79 -> readList()
-            80 -> readTable()
-            81 -> readQuote()
-            82 -> readCodeBlock()
-            83 -> pauseOrResumeReading()
-            84 -> skipReading()
-            85 -> regenerateReply()
-            86 -> continueReply()
-            87 -> replyVersion()
-            88 -> rateReply()
-            89 -> editMessage()
-            90 -> clearTypedText()
-            91 -> deleteLastWord()
-            92 -> copyTypedText()
-            93 -> cutTypedText()
-            94 -> showKeptDraftChoices()
-            95 -> undoTyping()
-            96 -> redoTyping()
-            97 -> caretEdge()
-            98 -> showFindDialog()
-            99 -> imageActionsFromMenu()
-            100 -> showSignInHelp()
-            101 -> showMenuSearch()
-            102 -> showMenuRecent()
-            103 -> showMenuAlphabetical()
-            104 -> showHelp()
+            58 -> toggleWebViewOptimize()
+            59 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            60 -> sharePage()
+            61 -> copyPageAddress()
+            62 -> openCopiedAddress()
+            63 -> showBookmarkedChats()
+            64 -> shareChatText()
+            65 -> saveChatText()
+            66 -> saveMessageText()
+            67 -> printChat()
+            68 -> openLastSavedFile()
+            69 -> shareLastSavedFile()
+            70 -> copyMessage()
+            71 -> copyCodeBlock()
+            72 -> copyTable()
+            73 -> copyList()
+            74 -> copyQuote()
+            75 -> copySection()
+            76 -> copyHighlightedLink()
+            77 -> shareHighlightedLink()
+            78 -> readMessage()
+            79 -> readSection()
+            80 -> readList()
+            81 -> readTable()
+            82 -> readQuote()
+            83 -> readCodeBlock()
+            84 -> pauseOrResumeReading()
+            85 -> skipReading()
+            86 -> regenerateReply()
+            87 -> continueReply()
+            88 -> replyVersion()
+            89 -> rateReply()
+            90 -> editMessage()
+            91 -> clearTypedText()
+            92 -> deleteLastWord()
+            93 -> copyTypedText()
+            94 -> cutTypedText()
+            95 -> showKeptDraftChoices()
+            96 -> undoTyping()
+            97 -> redoTyping()
+            98 -> caretEdge()
+            99 -> showFindDialog()
+            100 -> imageActionsFromMenu()
+            101 -> showSignInHelp()
+            102 -> showMenuSearch()
+            103 -> showMenuRecent()
+            104 -> showMenuAlphabetical()
+            105 -> showHelp()
         }
     }
 
@@ -4819,6 +4827,34 @@ internal class KeypadLayer(
         )
     }
 
+    private fun webViewOptimizeEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_WEBVIEW_OPTIMIZE, false)
+
+    /**
+     * Optimize WebView: the last Settings switch with no menu
+     * entry, so flipping it meant leaving the chat for Settings.
+     * The menu toggle writes the same preference the Settings
+     * switch reads, so the two never disagree. Unlike its
+     * neighbours it cannot apply at once: App installs the
+     * optimize hook only while the process starts, before any
+     * WebView exists, so the toast says it takes effect the next
+     * time FlipGPT starts (or via Settings, Apply & restart).
+     */
+    private fun toggleWebViewOptimize() {
+        val next = !webViewOptimizeEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_WEBVIEW_OPTIMIZE, next).apply()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_webview_optimize_on_set
+                } else {
+                    R.string.keypad_webview_optimize_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
@@ -5134,13 +5170,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 101
+        const val MENU_SEARCH_INDEX = 102
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 102
+        const val MENU_RECENT_INDEX = 103
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 103
+        const val MENU_AZ_INDEX = 104
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5165,7 +5201,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "settings",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
