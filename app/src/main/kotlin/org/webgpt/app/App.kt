@@ -146,5 +146,7 @@ class App : Application() {
             "line_above_quotes_in_messages"
         const val PREF_ROUND_CORNERS_QUOTES =
             "round_corners_quotes_in_messages"
+        const val PREF_SHADOW_UNDER_QUOTES =
+            "shadow_under_quotes_in_messages"
     }
 }
