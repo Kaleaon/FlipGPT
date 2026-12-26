@@ -124,5 +124,7 @@ class App : Application() {
             "rule_between_list_items_in_messages"
         const val PREF_BAR_BESIDE_QUOTES =
             "bar_beside_quotes_in_messages"
+        const val PREF_SHADE_QUOTES =
+            "shade_quotes_in_messages"
     }
 }
