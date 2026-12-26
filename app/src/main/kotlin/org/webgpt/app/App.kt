@@ -84,5 +84,6 @@ class App : Application() {
         const val PREF_FIT_TABLES = "fit_tables_to_screen"
         const val PREF_FIT_PICTURES = "fit_pictures_to_screen"
         const val PREF_SPACE_PARAGRAPHS = "space_paragraphs_apart"
+        const val PREF_OUTLINE_MESSAGES = "outline_each_message"
     }
 }
