@@ -92,5 +92,6 @@ class App : Application() {
         const val PREF_DIM_PICTURES = "dim_pictures_in_messages"
         const val PREF_SHADE_REPLIES = "shade_replies_in_chat"
         const val PREF_BIGGER_HEADINGS = "bigger_headings_in_messages"
+        const val PREF_SHADE_TABLE_HEADINGS = "shade_table_headings_in_messages"
     }
 }
