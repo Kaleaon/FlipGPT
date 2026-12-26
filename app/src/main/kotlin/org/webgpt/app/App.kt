@@ -118,5 +118,7 @@ class App : Application() {
             "indent_nested_lists_in_messages"
         const val PREF_STRIPE_LIST_ITEMS =
             "stripe_list_items_in_messages"
+        const val PREF_BIGGER_LIST_MARKERS =
+            "bigger_list_markers_in_messages"
     }
 }
