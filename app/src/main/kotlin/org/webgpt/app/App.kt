@@ -80,5 +80,6 @@ class App : Application() {
         const val PREF_LINE_SPACING = "line_spacing"
         const val PREF_UNDERLINE_LINKS = "underline_links"
         const val PREF_WRAP_CODE_LINES = "wrap_code_lines"
+        const val PREF_BOLD_MESSAGE_TEXT = "bold_message_text"
     }
 }
