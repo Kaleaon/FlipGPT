@@ -108,6 +108,8 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        private const val TAG = "SettingsActivity"
+
         /** Menu entry asks Settings to run the update check on arrival. */
         const val EXTRA_CHECK_UPDATES = "check_updates"
     }
@@ -340,7 +342,4 @@ class SettingsActivity : Activity() {
             "0"
         }
 
-    private companion object {
-        const val TAG = "SettingsActivity"
-    }
 }
