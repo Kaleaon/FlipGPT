@@ -157,7 +157,7 @@ internal class KeypadLayer(
             handleTextKey(event)
             return true
         }
-        // Volume keys scroll only when Settings opted in, and never
+        // Volume keys scroll only when opted in (menu or Settings), and never
         // while Read aloud is speaking — then they must stay volume
         // keys, so the voice can be turned up or down. Otherwise
         // they fall through untouched and Android adjusts volume.
@@ -169,9 +169,7 @@ internal class KeypadLayer(
         ) {
             val readingAloud = speaking || pausedReading || pendingRead != null
             if (!VolumeScroll.shouldScroll(
-                    activity.appPrefs.getBoolean(
-                        App.PREF_VOLUME_SCROLL, false
-                    ),
+                    volumeScrollEnabled(),
                     readingAloud,
                 )
             ) {
@@ -2808,6 +2806,13 @@ internal class KeypadLayer(
                 scrollAmountPercent(),
             ),
             activity.getString(
+                if (volumeScrollEnabled()) {
+                    R.string.keypad_menu_volume_scroll_on
+                } else {
+                    R.string.keypad_menu_volume_scroll_off
+                }
+            ),
+            activity.getString(
                 R.string.keypad_menu_reading_speed,
                 ReadAloud.sanitizeRatePercent(
                     activity.appPrefs.getInt(
@@ -3028,61 +3033,62 @@ internal class KeypadLayer(
             43 -> cycleTextSize()
             44 -> cyclePageZoom()
             45 -> cycleScrollAmount()
-            46 -> cycleReadingSpeed()
-            47 -> cycleReadingPitch()
-            48 -> toggleKeepScreenOn()
-            49 -> cycleScreenBrightness()
-            50 -> toggleBuzzOnReply()
-            51 -> toggleAutoReadReply()
-            52 -> toggleBigHighlight()
-            53 -> cycleHighlightColor()
-            54 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            55 -> sharePage()
-            56 -> copyPageAddress()
-            57 -> openCopiedAddress()
-            58 -> showBookmarkedChats()
-            59 -> shareChatText()
-            60 -> saveChatText()
-            61 -> saveMessageText()
-            62 -> printChat()
-            63 -> openLastSavedFile()
-            64 -> shareLastSavedFile()
-            65 -> copyMessage()
-            66 -> copyCodeBlock()
-            67 -> copyTable()
-            68 -> copyList()
-            69 -> copyQuote()
-            70 -> copySection()
-            71 -> copyHighlightedLink()
-            72 -> shareHighlightedLink()
-            73 -> readMessage()
-            74 -> readSection()
-            75 -> readList()
-            76 -> readTable()
-            77 -> readQuote()
-            78 -> readCodeBlock()
-            79 -> pauseOrResumeReading()
-            80 -> skipReading()
-            81 -> regenerateReply()
-            82 -> continueReply()
-            83 -> replyVersion()
-            84 -> rateReply()
-            85 -> editMessage()
-            86 -> clearTypedText()
-            87 -> deleteLastWord()
-            88 -> copyTypedText()
-            89 -> cutTypedText()
-            90 -> showKeptDraftChoices()
-            91 -> undoTyping()
-            92 -> redoTyping()
-            93 -> caretEdge()
-            94 -> showFindDialog()
-            95 -> imageActionsFromMenu()
-            96 -> showSignInHelp()
-            97 -> showMenuSearch()
-            98 -> showMenuRecent()
-            99 -> showMenuAlphabetical()
-            100 -> showHelp()
+            46 -> toggleVolumeScroll()
+            47 -> cycleReadingSpeed()
+            48 -> cycleReadingPitch()
+            49 -> toggleKeepScreenOn()
+            50 -> cycleScreenBrightness()
+            51 -> toggleBuzzOnReply()
+            52 -> toggleAutoReadReply()
+            53 -> toggleBigHighlight()
+            54 -> cycleHighlightColor()
+            55 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            56 -> sharePage()
+            57 -> copyPageAddress()
+            58 -> openCopiedAddress()
+            59 -> showBookmarkedChats()
+            60 -> shareChatText()
+            61 -> saveChatText()
+            62 -> saveMessageText()
+            63 -> printChat()
+            64 -> openLastSavedFile()
+            65 -> shareLastSavedFile()
+            66 -> copyMessage()
+            67 -> copyCodeBlock()
+            68 -> copyTable()
+            69 -> copyList()
+            70 -> copyQuote()
+            71 -> copySection()
+            72 -> copyHighlightedLink()
+            73 -> shareHighlightedLink()
+            74 -> readMessage()
+            75 -> readSection()
+            76 -> readList()
+            77 -> readTable()
+            78 -> readQuote()
+            79 -> readCodeBlock()
+            80 -> pauseOrResumeReading()
+            81 -> skipReading()
+            82 -> regenerateReply()
+            83 -> continueReply()
+            84 -> replyVersion()
+            85 -> rateReply()
+            86 -> editMessage()
+            87 -> clearTypedText()
+            88 -> deleteLastWord()
+            89 -> copyTypedText()
+            90 -> cutTypedText()
+            91 -> showKeptDraftChoices()
+            92 -> undoTyping()
+            93 -> redoTyping()
+            94 -> caretEdge()
+            95 -> showFindDialog()
+            96 -> imageActionsFromMenu()
+            97 -> showSignInHelp()
+            98 -> showMenuSearch()
+            99 -> showMenuRecent()
+            100 -> showMenuAlphabetical()
+            101 -> showHelp()
         }
     }
 
@@ -4668,6 +4674,33 @@ internal class KeypadLayer(
         toast(activity.getString(R.string.keypad_scroll_amount_set, next))
     }
 
+    private fun volumeScrollEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_VOLUME_SCROLL, false)
+
+    /**
+     * Volume keys scroll: the side rocker is the easiest reading
+     * control on a flip phone, but it is also the only volume
+     * control, so it stays opt-in. It lived only in Settings while
+     * every sibling reading choice (Scroll amount, text size) is in
+     * this menu; the menu toggle writes the same preference the
+     * Settings switch reads, so the two never disagree. While Read
+     * aloud speaks the keys stay volume either way (see handle()).
+     */
+    private fun toggleVolumeScroll() {
+        val next = !volumeScrollEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_VOLUME_SCROLL, next).apply()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_volume_scroll_on_set
+                } else {
+                    R.string.keypad_volume_scroll_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
@@ -4983,13 +5016,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 97
+        const val MENU_SEARCH_INDEX = 98
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 98
+        const val MENU_RECENT_INDEX = 99
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 99
+        const val MENU_AZ_INDEX = 100
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5012,7 +5045,7 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
-            "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed", "reading_pitch",
+            "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
