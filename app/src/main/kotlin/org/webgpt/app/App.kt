@@ -140,5 +140,7 @@ class App : Application() {
             "pad_inside_quotes_in_messages"
         const val PREF_OUTLINE_QUOTES =
             "outline_quotes_in_messages"
+        const val PREF_LINE_UNDER_QUOTES =
+            "line_under_quotes_in_messages"
     }
 }
