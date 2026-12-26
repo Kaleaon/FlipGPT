@@ -110,5 +110,7 @@ class App : Application() {
             "tabular_table_numbers_in_messages"
         const val PREF_LEFT_ALIGN_TABLE_CELLS =
             "left_align_table_cells_in_messages"
+        const val PREF_ROOMIER_TABLE_ROWS =
+            "roomier_table_rows_in_messages"
     }
 }
