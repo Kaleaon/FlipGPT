@@ -293,6 +293,11 @@ internal class KeypadLayer(
     private fun calmMotionEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_CALM_MOTION, false)
 
+    private fun lineSpacing(): Int =
+        LineSpacing.sanitize(
+            activity.appPrefs.getInt(App.PREF_LINE_SPACING, LineSpacing.DEFAULT)
+        )
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -311,8 +316,8 @@ internal class KeypadLayer(
         )
 
     /**
-     * Helper script plus the remembered highlight size, color and
-     * calm-motion choice. Appending them to every evaluation is
+     * Helper script plus the remembered highlight size, color,
+     * calm-motion and line-spacing choices. Appending them to every evaluation is
      * what makes them survive page reloads, SPA navigations and
      * fresh popups: a newly installed helper starts normal, then
      * these lines immediately set it right, and on an
@@ -321,7 +326,8 @@ internal class KeypadLayer(
     private fun helperJs(): String =
         HELPER_JS + "\nwindow.__flipgpt.setHighlightStyle(" +
             bigHighlightEnabled() + ", '" + highlightColor().hex + "');" +
-            "\nwindow.__flipgpt.setCalmMotion(" + calmMotionEnabled() + ");"
+            "\nwindow.__flipgpt.setCalmMotion(" + calmMotionEnabled() + ");" +
+            "\nwindow.__flipgpt.setLineSpacing(" + lineSpacing() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -2962,6 +2968,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_calm_motion_off
                 }
             ),
+            if (lineSpacing() == LineSpacing.DEFAULT) {
+                activity.getString(R.string.keypad_menu_line_spacing_page)
+            } else {
+                activity.getString(
+                    R.string.keypad_menu_line_spacing, lineSpacing()
+                )
+            },
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3152,13 +3165,14 @@ internal class KeypadLayer(
             64 -> toggleLockUpright()
             65 -> toggleHideScrollBars()
             66 -> toggleCalmMotion()
-            67 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            67 -> cycleLineSpacing()
+            68 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            68 -> activity.startActivity(
+            69 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3166,7 +3180,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            69 -> activity.startActivity(
+            70 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3175,64 +3189,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            70 -> confirmRestart()
+            71 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            71 -> confirmClearPageCache()
+            72 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            72 -> confirmClearHistory()
+            73 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            73 -> confirmSignOut()
-            74 -> sharePage()
-            75 -> copyPageAddress()
-            76 -> openCopiedAddress()
-            77 -> showBookmarkedChats()
-            78 -> shareChatText()
-            79 -> saveChatText()
-            80 -> saveMessageText()
-            81 -> printChat()
-            82 -> openLastSavedFile()
-            83 -> shareLastSavedFile()
-            84 -> copyMessage()
-            85 -> copyCodeBlock()
-            86 -> copyTable()
-            87 -> copyList()
-            88 -> copyQuote()
-            89 -> copySection()
-            90 -> copyHighlightedLink()
-            91 -> shareHighlightedLink()
-            92 -> readMessage()
-            93 -> readSection()
-            94 -> readList()
-            95 -> readTable()
-            96 -> readQuote()
-            97 -> readCodeBlock()
-            98 -> pauseOrResumeReading()
-            99 -> skipReading()
-            100 -> regenerateReply()
-            101 -> continueReply()
-            102 -> replyVersion()
-            103 -> rateReply()
-            104 -> editMessage()
-            105 -> clearTypedText()
-            106 -> deleteLastWord()
-            107 -> copyTypedText()
-            108 -> cutTypedText()
-            109 -> showKeptDraftChoices()
-            110 -> undoTyping()
-            111 -> redoTyping()
-            112 -> caretEdge()
-            113 -> showFindDialog()
-            114 -> imageActionsFromMenu()
-            115 -> showSignInHelp()
-            116 -> showMenuSearch()
-            117 -> showMenuRecent()
-            118 -> showMenuAlphabetical()
-            119 -> showHelp()
+            74 -> confirmSignOut()
+            75 -> sharePage()
+            76 -> copyPageAddress()
+            77 -> openCopiedAddress()
+            78 -> showBookmarkedChats()
+            79 -> shareChatText()
+            80 -> saveChatText()
+            81 -> saveMessageText()
+            82 -> printChat()
+            83 -> openLastSavedFile()
+            84 -> shareLastSavedFile()
+            85 -> copyMessage()
+            86 -> copyCodeBlock()
+            87 -> copyTable()
+            88 -> copyList()
+            89 -> copyQuote()
+            90 -> copySection()
+            91 -> copyHighlightedLink()
+            92 -> shareHighlightedLink()
+            93 -> readMessage()
+            94 -> readSection()
+            95 -> readList()
+            96 -> readTable()
+            97 -> readQuote()
+            98 -> readCodeBlock()
+            99 -> pauseOrResumeReading()
+            100 -> skipReading()
+            101 -> regenerateReply()
+            102 -> continueReply()
+            103 -> replyVersion()
+            104 -> rateReply()
+            105 -> editMessage()
+            106 -> clearTypedText()
+            107 -> deleteLastWord()
+            108 -> copyTypedText()
+            109 -> cutTypedText()
+            110 -> showKeptDraftChoices()
+            111 -> undoTyping()
+            112 -> redoTyping()
+            113 -> caretEdge()
+            114 -> showFindDialog()
+            115 -> imageActionsFromMenu()
+            116 -> showSignInHelp()
+            117 -> showMenuSearch()
+            118 -> showMenuRecent()
+            119 -> showMenuAlphabetical()
+            120 -> showHelp()
         }
     }
 
@@ -5545,6 +5559,31 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Roomy line spacing: message lines sit close together, and on
+     * the narrow screen a long reply is a wall of text that is easy
+     * to lose your place in while paging by keypress. Choosing this
+     * spreads message paragraphs, list items and quotes to 160%,
+     * then 190%, then back to the page spacing. Code blocks keep
+     * their own spacing (they are not in the style rule), buttons
+     * and menus are untouched, and helperJs() reapplies the choice
+     * on every key action so reloads and popups keep it.
+     */
+    private fun cycleLineSpacing() {
+        val next = LineSpacing.next(lineSpacing())
+        activity.appPrefs.edit().putInt(App.PREF_LINE_SPACING, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            if (next == LineSpacing.DEFAULT) {
+                activity.getString(R.string.keypad_line_spacing_page_set)
+            } else {
+                activity.getString(R.string.keypad_line_spacing_set, next)
+            }
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -5675,13 +5714,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 116
+        const val MENU_SEARCH_INDEX = 117
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 117
+        const val MENU_RECENT_INDEX = 118
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 118
+        const val MENU_AZ_INDEX = 119
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5706,7 +5745,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -5781,12 +5820,13 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 61;
+              var VERSION = 62;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
               var highlightColor = '#F09609';
               var calmMotion = false;
+              var lineSpacing = 0;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -5813,7 +5853,17 @@ internal class KeypadLayer(
                   'animation-duration:0.01ms !important;' +
                   'animation-iteration-count:1 !important;' +
                   'transition-duration:0.01ms !important;' +
-                  'scroll-behavior:auto !important;}' : '');
+                  'scroll-behavior:auto !important;}' : '') +
+                  (lineSpacing ?
+                  // Message text only: paragraphs, list items and
+                  // quotes spread out; code blocks, buttons and
+                  // menus keep the page spacing, so controls do
+                  // not grow and code stays aligned.
+                  '[data-message-author-role] p,' +
+                  '[data-message-author-role] li,' +
+                  '[data-message-author-role] blockquote{' +
+                  'line-height:' + (lineSpacing / 100) +
+                  ' !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -7571,6 +7621,15 @@ internal class KeypadLayer(
                   calmMotion = !!on;
                   ensureStyle();
                   return calmMotion;
+                },
+                setLineSpacing: function (percent) {
+                  // Whitelist only, same as the highlight color:
+                  // the value comes from a fixed in-app list.
+                  if ([0, 160, 190].indexOf(percent) >= 0) {
+                    lineSpacing = percent;
+                  }
+                  ensureStyle();
+                  return lineSpacing;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
