@@ -2884,6 +2884,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_reopen_last_off
                 }
             ),
+            activity.getString(
+                if (loadingProgressEnabled()) {
+                    R.string.keypad_menu_loading_progress_on
+                } else {
+                    R.string.keypad_menu_loading_progress_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
@@ -3058,53 +3065,54 @@ internal class KeypadLayer(
             54 -> cycleHighlightColor()
             55 -> toggleMultiTap()
             56 -> toggleReopenLastChat()
-            57 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            58 -> sharePage()
-            59 -> copyPageAddress()
-            60 -> openCopiedAddress()
-            61 -> showBookmarkedChats()
-            62 -> shareChatText()
-            63 -> saveChatText()
-            64 -> saveMessageText()
-            65 -> printChat()
-            66 -> openLastSavedFile()
-            67 -> shareLastSavedFile()
-            68 -> copyMessage()
-            69 -> copyCodeBlock()
-            70 -> copyTable()
-            71 -> copyList()
-            72 -> copyQuote()
-            73 -> copySection()
-            74 -> copyHighlightedLink()
-            75 -> shareHighlightedLink()
-            76 -> readMessage()
-            77 -> readSection()
-            78 -> readList()
-            79 -> readTable()
-            80 -> readQuote()
-            81 -> readCodeBlock()
-            82 -> pauseOrResumeReading()
-            83 -> skipReading()
-            84 -> regenerateReply()
-            85 -> continueReply()
-            86 -> replyVersion()
-            87 -> rateReply()
-            88 -> editMessage()
-            89 -> clearTypedText()
-            90 -> deleteLastWord()
-            91 -> copyTypedText()
-            92 -> cutTypedText()
-            93 -> showKeptDraftChoices()
-            94 -> undoTyping()
-            95 -> redoTyping()
-            96 -> caretEdge()
-            97 -> showFindDialog()
-            98 -> imageActionsFromMenu()
-            99 -> showSignInHelp()
-            100 -> showMenuSearch()
-            101 -> showMenuRecent()
-            102 -> showMenuAlphabetical()
-            103 -> showHelp()
+            57 -> toggleLoadingProgress()
+            58 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            59 -> sharePage()
+            60 -> copyPageAddress()
+            61 -> openCopiedAddress()
+            62 -> showBookmarkedChats()
+            63 -> shareChatText()
+            64 -> saveChatText()
+            65 -> saveMessageText()
+            66 -> printChat()
+            67 -> openLastSavedFile()
+            68 -> shareLastSavedFile()
+            69 -> copyMessage()
+            70 -> copyCodeBlock()
+            71 -> copyTable()
+            72 -> copyList()
+            73 -> copyQuote()
+            74 -> copySection()
+            75 -> copyHighlightedLink()
+            76 -> shareHighlightedLink()
+            77 -> readMessage()
+            78 -> readSection()
+            79 -> readList()
+            80 -> readTable()
+            81 -> readQuote()
+            82 -> readCodeBlock()
+            83 -> pauseOrResumeReading()
+            84 -> skipReading()
+            85 -> regenerateReply()
+            86 -> continueReply()
+            87 -> replyVersion()
+            88 -> rateReply()
+            89 -> editMessage()
+            90 -> clearTypedText()
+            91 -> deleteLastWord()
+            92 -> copyTypedText()
+            93 -> cutTypedText()
+            94 -> showKeptDraftChoices()
+            95 -> undoTyping()
+            96 -> redoTyping()
+            97 -> caretEdge()
+            98 -> showFindDialog()
+            99 -> imageActionsFromMenu()
+            100 -> showSignInHelp()
+            101 -> showMenuSearch()
+            102 -> showMenuRecent()
+            103 -> showMenuAlphabetical()
+            104 -> showHelp()
         }
     }
 
@@ -4783,6 +4791,34 @@ internal class KeypadLayer(
         )
     }
 
+    private fun loadingProgressEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_LOADING_PROGRESS, false)
+
+    /**
+     * Loading progress bar: whether a bar shows how far a page
+     * load has got lived only in Settings, yet on a slow
+     * connection it is the difference between waiting on a load
+     * and wondering whether anything is happening. The menu
+     * toggle writes the same preference the Settings switch
+     * reads, so the two never disagree. LoadingScreen re-reads
+     * it whenever the loading overlay appears, so the choice
+     * applies on the next load with no restart.
+     */
+    private fun toggleLoadingProgress() {
+        val next = !loadingProgressEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_LOADING_PROGRESS, next).apply()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_loading_progress_on_set
+                } else {
+                    R.string.keypad_loading_progress_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
@@ -5098,13 +5134,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 100
+        const val MENU_SEARCH_INDEX = 101
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 101
+        const val MENU_RECENT_INDEX = 102
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 102
+        const val MENU_AZ_INDEX = 103
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5129,7 +5165,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "settings",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
