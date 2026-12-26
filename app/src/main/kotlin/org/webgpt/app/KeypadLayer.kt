@@ -2899,6 +2899,7 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(R.string.keypad_menu_settings),
+            activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_open_address),
@@ -3075,52 +3076,61 @@ internal class KeypadLayer(
             57 -> toggleLoadingProgress()
             58 -> toggleWebViewOptimize()
             59 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            60 -> sharePage()
-            61 -> copyPageAddress()
-            62 -> openCopiedAddress()
-            63 -> showBookmarkedChats()
-            64 -> shareChatText()
-            65 -> saveChatText()
-            66 -> saveMessageText()
-            67 -> printChat()
-            68 -> openLastSavedFile()
-            69 -> shareLastSavedFile()
-            70 -> copyMessage()
-            71 -> copyCodeBlock()
-            72 -> copyTable()
-            73 -> copyList()
-            74 -> copyQuote()
-            75 -> copySection()
-            76 -> copyHighlightedLink()
-            77 -> shareHighlightedLink()
-            78 -> readMessage()
-            79 -> readSection()
-            80 -> readList()
-            81 -> readTable()
-            82 -> readQuote()
-            83 -> readCodeBlock()
-            84 -> pauseOrResumeReading()
-            85 -> skipReading()
-            86 -> regenerateReply()
-            87 -> continueReply()
-            88 -> replyVersion()
-            89 -> rateReply()
-            90 -> editMessage()
-            91 -> clearTypedText()
-            92 -> deleteLastWord()
-            93 -> copyTypedText()
-            94 -> cutTypedText()
-            95 -> showKeptDraftChoices()
-            96 -> undoTyping()
-            97 -> redoTyping()
-            98 -> caretEdge()
-            99 -> showFindDialog()
-            100 -> imageActionsFromMenu()
-            101 -> showSignInHelp()
-            102 -> showMenuSearch()
-            103 -> showMenuRecent()
-            104 -> showMenuAlphabetical()
-            105 -> showHelp()
+            // Update check lives in Settings (its dialogs and
+            // install flow are already D-pad handled there), but
+            // reaching it meant opening Settings and stepping
+            // down to the button; this entry lands there with
+            // the check already running.
+            60 -> activity.startActivity(
+                Intent(activity, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
+            )
+            61 -> sharePage()
+            62 -> copyPageAddress()
+            63 -> openCopiedAddress()
+            64 -> showBookmarkedChats()
+            65 -> shareChatText()
+            66 -> saveChatText()
+            67 -> saveMessageText()
+            68 -> printChat()
+            69 -> openLastSavedFile()
+            70 -> shareLastSavedFile()
+            71 -> copyMessage()
+            72 -> copyCodeBlock()
+            73 -> copyTable()
+            74 -> copyList()
+            75 -> copyQuote()
+            76 -> copySection()
+            77 -> copyHighlightedLink()
+            78 -> shareHighlightedLink()
+            79 -> readMessage()
+            80 -> readSection()
+            81 -> readList()
+            82 -> readTable()
+            83 -> readQuote()
+            84 -> readCodeBlock()
+            85 -> pauseOrResumeReading()
+            86 -> skipReading()
+            87 -> regenerateReply()
+            88 -> continueReply()
+            89 -> replyVersion()
+            90 -> rateReply()
+            91 -> editMessage()
+            92 -> clearTypedText()
+            93 -> deleteLastWord()
+            94 -> copyTypedText()
+            95 -> cutTypedText()
+            96 -> showKeptDraftChoices()
+            97 -> undoTyping()
+            98 -> redoTyping()
+            99 -> caretEdge()
+            100 -> showFindDialog()
+            101 -> imageActionsFromMenu()
+            102 -> showSignInHelp()
+            103 -> showMenuSearch()
+            104 -> showMenuRecent()
+            105 -> showMenuAlphabetical()
+            106 -> showHelp()
         }
     }
 
@@ -5170,13 +5180,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 102
+        const val MENU_SEARCH_INDEX = 103
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 103
+        const val MENU_RECENT_INDEX = 104
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 104
+        const val MENU_AZ_INDEX = 105
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5201,7 +5211,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",

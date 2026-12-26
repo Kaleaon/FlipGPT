@@ -92,6 +92,24 @@ class SettingsActivity : Activity() {
 
         // Remove any APK left over from the old in-app update flow.
         UpdateChecker.findDownloadedApk(this)?.delete()
+
+        // Arrived from the menu's Check for updates entry: land on
+        // the update button with the check already running, instead
+        // of making the user step down the screen to it. Only on a
+        // fresh create, so a recreation does not re-check.
+        if (savedInstanceState == null &&
+            intent.getBooleanExtra(EXTRA_CHECK_UPDATES, false)
+        ) {
+            checkUpdateButton.post {
+                checkUpdateButton.requestFocus()
+                checkForUpdates()
+            }
+        }
+    }
+
+    companion object {
+        /** Menu entry asks Settings to run the update check on arrival. */
+        const val EXTRA_CHECK_UPDATES = "check_updates"
     }
 
     /**
