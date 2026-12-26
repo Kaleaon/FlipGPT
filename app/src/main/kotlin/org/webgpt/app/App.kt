@@ -99,5 +99,7 @@ class App : Application() {
         const val PREF_PAD_TABLE_CELLS = "pad_table_cells_in_messages"
         const val PREF_STICKY_TABLE_FIRST_COLUMN =
             "sticky_table_first_column_in_messages"
+        const val PREF_TOP_ALIGN_TABLE_CELLS =
+            "top_align_table_cells_in_messages"
     }
 }
