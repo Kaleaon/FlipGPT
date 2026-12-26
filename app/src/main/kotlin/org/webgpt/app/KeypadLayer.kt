@@ -331,6 +331,9 @@ internal class KeypadLayer(
     private fun hidePageHeaderEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_HIDE_PAGE_HEADER, false)
 
+    private fun dimPicturesEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_DIM_PICTURES, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -382,7 +385,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setFoldLongWords(" +
             foldLongWordsEnabled() + ");" +
             "\nwindow.__flipgpt.setHidePageHeader(" +
-            hidePageHeaderEnabled() + ");"
+            hidePageHeaderEnabled() + ");" +
+            "\nwindow.__flipgpt.setDimPictures(" +
+            dimPicturesEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3107,6 +3112,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_hide_header_off
                 }
             ),
+            activity.getString(
+                if (dimPicturesEnabled()) {
+                    R.string.keypad_menu_dim_pictures_on
+                } else {
+                    R.string.keypad_menu_dim_pictures_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3309,13 +3321,14 @@ internal class KeypadLayer(
             76 -> toggleWidenMessages()
             77 -> toggleFoldLongWords()
             78 -> toggleHidePageHeader()
-            79 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            79 -> toggleDimPictures()
+            80 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            80 -> activity.startActivity(
+            81 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3323,7 +3336,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            81 -> activity.startActivity(
+            82 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3332,64 +3345,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            82 -> confirmRestart()
+            83 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            83 -> confirmClearPageCache()
+            84 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            84 -> confirmClearHistory()
+            85 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            85 -> confirmSignOut()
-            86 -> sharePage()
-            87 -> copyPageAddress()
-            88 -> openCopiedAddress()
-            89 -> showBookmarkedChats()
-            90 -> shareChatText()
-            91 -> saveChatText()
-            92 -> saveMessageText()
-            93 -> printChat()
-            94 -> openLastSavedFile()
-            95 -> shareLastSavedFile()
-            96 -> copyMessage()
-            97 -> copyCodeBlock()
-            98 -> copyTable()
-            99 -> copyList()
-            100 -> copyQuote()
-            101 -> copySection()
-            102 -> copyHighlightedLink()
-            103 -> shareHighlightedLink()
-            104 -> readMessage()
-            105 -> readSection()
-            106 -> readList()
-            107 -> readTable()
-            108 -> readQuote()
-            109 -> readCodeBlock()
-            110 -> pauseOrResumeReading()
-            111 -> skipReading()
-            112 -> regenerateReply()
-            113 -> continueReply()
-            114 -> replyVersion()
-            115 -> rateReply()
-            116 -> editMessage()
-            117 -> clearTypedText()
-            118 -> deleteLastWord()
-            119 -> copyTypedText()
-            120 -> cutTypedText()
-            121 -> showKeptDraftChoices()
-            122 -> undoTyping()
-            123 -> redoTyping()
-            124 -> caretEdge()
-            125 -> showFindDialog()
-            126 -> imageActionsFromMenu()
-            127 -> showSignInHelp()
-            128 -> showMenuSearch()
-            129 -> showMenuRecent()
-            130 -> showMenuAlphabetical()
-            131 -> showHelp()
+            86 -> confirmSignOut()
+            87 -> sharePage()
+            88 -> copyPageAddress()
+            89 -> openCopiedAddress()
+            90 -> showBookmarkedChats()
+            91 -> shareChatText()
+            92 -> saveChatText()
+            93 -> saveMessageText()
+            94 -> printChat()
+            95 -> openLastSavedFile()
+            96 -> shareLastSavedFile()
+            97 -> copyMessage()
+            98 -> copyCodeBlock()
+            99 -> copyTable()
+            100 -> copyList()
+            101 -> copyQuote()
+            102 -> copySection()
+            103 -> copyHighlightedLink()
+            104 -> shareHighlightedLink()
+            105 -> readMessage()
+            106 -> readSection()
+            107 -> readList()
+            108 -> readTable()
+            109 -> readQuote()
+            110 -> readCodeBlock()
+            111 -> pauseOrResumeReading()
+            112 -> skipReading()
+            113 -> regenerateReply()
+            114 -> continueReply()
+            115 -> replyVersion()
+            116 -> rateReply()
+            117 -> editMessage()
+            118 -> clearTypedText()
+            119 -> deleteLastWord()
+            120 -> copyTypedText()
+            121 -> cutTypedText()
+            122 -> showKeptDraftChoices()
+            123 -> undoTyping()
+            124 -> redoTyping()
+            125 -> caretEdge()
+            126 -> showFindDialog()
+            127 -> imageActionsFromMenu()
+            128 -> showSignInHelp()
+            129 -> showMenuSearch()
+            130 -> showMenuRecent()
+            131 -> showMenuAlphabetical()
+            132 -> showHelp()
         }
     }
 
@@ -6039,6 +6052,34 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Dim pictures in messages: a bright picture or video in a
+     * reply glares on the 480x800 screen at night, and dimming
+     * the whole screen also dims the words. This dims message
+     * media only. Off by default, persisted; helperJs()
+     * reapplies it on every key action, and this applies it to
+     * the main page and any open popup right away. Choosing it
+     * again brings full brightness back; saving a picture
+     * still takes the original file.
+     */
+    private fun toggleDimPictures() {
+        val next = !dimPicturesEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_DIM_PICTURES, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_dim_pictures_on_set
+                } else {
+                    R.string.keypad_dim_pictures_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -6169,13 +6210,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 128
+        const val MENU_SEARCH_INDEX = 129
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 129
+        const val MENU_RECENT_INDEX = 130
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 130
+        const val MENU_AZ_INDEX = 131
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -6200,7 +6241,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -6275,7 +6316,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 73;
+              var VERSION = 74;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6293,6 +6334,7 @@ internal class KeypadLayer(
               var widenMessages = false;
               var foldLongWords = false;
               var hidePageHeader = false;
+              var dimPictures = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -6480,7 +6522,17 @@ internal class KeypadLayer(
                   // those actions, so hiding it gives the chat
                   // the whole height while reading. Choosing
                   // the menu entry again brings it back.
-                  'header{display:none !important;}' : '');
+                  'header{display:none !important;}' : '') +
+                  (dimPictures ?
+                  // A bright picture or video in a reply can
+                  // glare on the small screen at night; dim
+                  // message media only, words untouched.
+                  // Saving a picture still takes the original
+                  // file. Choosing it again restores brightness.
+                  '[data-message-author-role] img,' +
+                  '[data-message-author-role] video,' +
+                  '[data-message-author-role] canvas{' +
+                  'filter:brightness(0.7) !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -8302,6 +8354,11 @@ internal class KeypadLayer(
                   hidePageHeader = !!on;
                   ensureStyle();
                   return hidePageHeader;
+                },
+                setDimPictures: function (on) {
+                  dimPictures = !!on;
+                  ensureStyle();
+                  return dimPictures;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
