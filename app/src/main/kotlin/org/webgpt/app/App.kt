@@ -126,5 +126,7 @@ class App : Application() {
             "bar_beside_quotes_in_messages"
         const val PREF_SHADE_QUOTES =
             "shade_quotes_in_messages"
+        const val PREF_ITALIC_QUOTES =
+            "italic_quotes_in_messages"
     }
 }
