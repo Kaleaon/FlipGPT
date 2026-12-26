@@ -2832,6 +2832,14 @@ internal class KeypadLayer(
                     R.string.keypad_menu_keep_screen_off
                 }
             ),
+            if (activity.screenBrightnessLevel() == ScreenBrightness.DEFAULT) {
+                activity.getString(R.string.keypad_menu_brightness_phone)
+            } else {
+                activity.getString(
+                    R.string.keypad_menu_brightness,
+                    activity.screenBrightnessLevel(),
+                )
+            },
             activity.getString(
                 if (buzzOnReplyEnabled()) {
                     R.string.keypad_menu_buzz_on
@@ -3023,57 +3031,58 @@ internal class KeypadLayer(
             46 -> cycleReadingSpeed()
             47 -> cycleReadingPitch()
             48 -> toggleKeepScreenOn()
-            49 -> toggleBuzzOnReply()
-            50 -> toggleAutoReadReply()
-            51 -> toggleBigHighlight()
-            52 -> cycleHighlightColor()
-            53 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            54 -> sharePage()
-            55 -> copyPageAddress()
-            56 -> openCopiedAddress()
-            57 -> showBookmarkedChats()
-            58 -> shareChatText()
-            59 -> saveChatText()
-            60 -> saveMessageText()
-            61 -> printChat()
-            62 -> openLastSavedFile()
-            63 -> shareLastSavedFile()
-            64 -> copyMessage()
-            65 -> copyCodeBlock()
-            66 -> copyTable()
-            67 -> copyList()
-            68 -> copyQuote()
-            69 -> copySection()
-            70 -> copyHighlightedLink()
-            71 -> shareHighlightedLink()
-            72 -> readMessage()
-            73 -> readSection()
-            74 -> readList()
-            75 -> readTable()
-            76 -> readQuote()
-            77 -> readCodeBlock()
-            78 -> pauseOrResumeReading()
-            79 -> skipReading()
-            80 -> regenerateReply()
-            81 -> continueReply()
-            82 -> replyVersion()
-            83 -> rateReply()
-            84 -> editMessage()
-            85 -> clearTypedText()
-            86 -> deleteLastWord()
-            87 -> copyTypedText()
-            88 -> cutTypedText()
-            89 -> showKeptDraftChoices()
-            90 -> undoTyping()
-            91 -> redoTyping()
-            92 -> caretEdge()
-            93 -> showFindDialog()
-            94 -> imageActionsFromMenu()
-            95 -> showSignInHelp()
-            96 -> showMenuSearch()
-            97 -> showMenuRecent()
-            98 -> showMenuAlphabetical()
-            99 -> showHelp()
+            49 -> cycleScreenBrightness()
+            50 -> toggleBuzzOnReply()
+            51 -> toggleAutoReadReply()
+            52 -> toggleBigHighlight()
+            53 -> cycleHighlightColor()
+            54 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            55 -> sharePage()
+            56 -> copyPageAddress()
+            57 -> openCopiedAddress()
+            58 -> showBookmarkedChats()
+            59 -> shareChatText()
+            60 -> saveChatText()
+            61 -> saveMessageText()
+            62 -> printChat()
+            63 -> openLastSavedFile()
+            64 -> shareLastSavedFile()
+            65 -> copyMessage()
+            66 -> copyCodeBlock()
+            67 -> copyTable()
+            68 -> copyList()
+            69 -> copyQuote()
+            70 -> copySection()
+            71 -> copyHighlightedLink()
+            72 -> shareHighlightedLink()
+            73 -> readMessage()
+            74 -> readSection()
+            75 -> readList()
+            76 -> readTable()
+            77 -> readQuote()
+            78 -> readCodeBlock()
+            79 -> pauseOrResumeReading()
+            80 -> skipReading()
+            81 -> regenerateReply()
+            82 -> continueReply()
+            83 -> replyVersion()
+            84 -> rateReply()
+            85 -> editMessage()
+            86 -> clearTypedText()
+            87 -> deleteLastWord()
+            88 -> copyTypedText()
+            89 -> cutTypedText()
+            90 -> showKeptDraftChoices()
+            91 -> undoTyping()
+            92 -> redoTyping()
+            93 -> caretEdge()
+            94 -> showFindDialog()
+            95 -> imageActionsFromMenu()
+            96 -> showSignInHelp()
+            97 -> showMenuSearch()
+            98 -> showMenuRecent()
+            99 -> showMenuAlphabetical()
+            100 -> showHelp()
         }
     }
 
@@ -4715,6 +4724,25 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Screen brightness: the phone slider is a touch control, so
+     * this menu step cycles a window-only override (phone setting,
+     * then 25-100 percent) for night reading or bright light.
+     * Persisted, applied at once and on launch, and only while
+     * FlipGPT is in front — the phone setting itself never moves.
+     */
+    private fun cycleScreenBrightness() {
+        val next = ScreenBrightness.next(activity.screenBrightnessLevel())
+        activity.setScreenBrightness(next)
+        toast(
+            if (next == ScreenBrightness.DEFAULT) {
+                activity.getString(R.string.keypad_brightness_phone_set)
+            } else {
+                activity.getString(R.string.keypad_brightness_set, next)
+            }
+        )
+    }
+
     private fun buzzOnReplyEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_BUZZ_ON_REPLY, true)
 
@@ -4955,13 +4983,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 96
+        const val MENU_SEARCH_INDEX = 97
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 97
+        const val MENU_RECENT_INDEX = 98
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 98
+        const val MENU_AZ_INDEX = 99
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4985,7 +5013,7 @@ internal class KeypadLayer(
             "next_list", "previous_list", "next_quote",
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed", "reading_pitch",
-            "keep_screen", "buzz", "auto_read", "highlight_size",
+            "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",

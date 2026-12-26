@@ -55,6 +55,7 @@ class App : Application() {
         const val PREF_PAGE_ZOOM = "page_zoom"
         const val PREF_SCROLL_AMOUNT = "scroll_amount"
         const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
+        const val PREF_SCREEN_BRIGHTNESS = "screen_brightness"
         const val PREF_BUZZ_ON_REPLY = "buzz_on_reply"
         const val PREF_AUTO_READ_REPLY = "auto_read_reply"
         const val PREF_BIG_HIGHLIGHT = "big_highlight"

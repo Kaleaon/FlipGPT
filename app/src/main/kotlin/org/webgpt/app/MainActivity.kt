@@ -94,6 +94,7 @@ class MainActivity : Activity() {
 
         setContentView(R.layout.activity_main)
         applyKeepScreenOn()
+        applyScreenBrightness()
 
         webView = findViewById(R.id.activity_main_webview)
         rootLayout = webView.parent as ViewGroup
@@ -163,6 +164,31 @@ class MainActivity : Activity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    /**
+     * Screen brightness (menu step): the phone slider is a touch
+     * control, so the menu cycles a window-only override instead.
+     * It holds only while FlipGPT is in front and never changes the
+     * phone's own brightness setting; the lowest step hands the
+     * screen back to that setting.
+     */
+    internal fun screenBrightnessLevel(): Int = ScreenBrightness.sanitize(
+        appPrefs.getInt(App.PREF_SCREEN_BRIGHTNESS, ScreenBrightness.DEFAULT)
+    )
+
+    internal fun setScreenBrightness(level: Int) {
+        appPrefs.edit()
+            .putInt(App.PREF_SCREEN_BRIGHTNESS, ScreenBrightness.sanitize(level))
+            .apply()
+        applyScreenBrightness()
+    }
+
+    private fun applyScreenBrightness() {
+        val params = window.attributes
+        params.screenBrightness =
+            ScreenBrightness.windowValue(screenBrightnessLevel())
+        window.attributes = params
     }
 
     /**
