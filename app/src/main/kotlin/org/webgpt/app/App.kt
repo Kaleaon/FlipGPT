@@ -122,5 +122,7 @@ class App : Application() {
             "bigger_list_markers_in_messages"
         const val PREF_RULE_BETWEEN_LIST_ITEMS =
             "rule_between_list_items_in_messages"
+        const val PREF_BAR_BESIDE_QUOTES =
+            "bar_beside_quotes_in_messages"
     }
 }
