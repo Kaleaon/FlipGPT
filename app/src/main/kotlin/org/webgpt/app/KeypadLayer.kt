@@ -337,6 +337,9 @@ internal class KeypadLayer(
     private fun shadeRepliesEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_SHADE_REPLIES, false)
 
+    private fun biggerHeadingsEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_BIGGER_HEADINGS, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -392,7 +395,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setDimPictures(" +
             dimPicturesEnabled() + ");" +
             "\nwindow.__flipgpt.setShadeReplies(" +
-            shadeRepliesEnabled() + ");"
+            shadeRepliesEnabled() + ");" +
+            "\nwindow.__flipgpt.setBiggerHeadings(" +
+            biggerHeadingsEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3131,6 +3136,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_shade_replies_off
                 }
             ),
+            activity.getString(
+                if (biggerHeadingsEnabled()) {
+                    R.string.keypad_menu_bigger_headings_on
+                } else {
+                    R.string.keypad_menu_bigger_headings_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3335,13 +3347,14 @@ internal class KeypadLayer(
             78 -> toggleHidePageHeader()
             79 -> toggleDimPictures()
             80 -> toggleShadeReplies()
-            81 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            81 -> toggleBiggerHeadings()
+            82 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            82 -> activity.startActivity(
+            83 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3349,7 +3362,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            83 -> activity.startActivity(
+            84 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3358,64 +3371,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            84 -> confirmRestart()
+            85 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            85 -> confirmClearPageCache()
+            86 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            86 -> confirmClearHistory()
+            87 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            87 -> confirmSignOut()
-            88 -> sharePage()
-            89 -> copyPageAddress()
-            90 -> openCopiedAddress()
-            91 -> showBookmarkedChats()
-            92 -> shareChatText()
-            93 -> saveChatText()
-            94 -> saveMessageText()
-            95 -> printChat()
-            96 -> openLastSavedFile()
-            97 -> shareLastSavedFile()
-            98 -> copyMessage()
-            99 -> copyCodeBlock()
-            100 -> copyTable()
-            101 -> copyList()
-            102 -> copyQuote()
-            103 -> copySection()
-            104 -> copyHighlightedLink()
-            105 -> shareHighlightedLink()
-            106 -> readMessage()
-            107 -> readSection()
-            108 -> readList()
-            109 -> readTable()
-            110 -> readQuote()
-            111 -> readCodeBlock()
-            112 -> pauseOrResumeReading()
-            113 -> skipReading()
-            114 -> regenerateReply()
-            115 -> continueReply()
-            116 -> replyVersion()
-            117 -> rateReply()
-            118 -> editMessage()
-            119 -> clearTypedText()
-            120 -> deleteLastWord()
-            121 -> copyTypedText()
-            122 -> cutTypedText()
-            123 -> showKeptDraftChoices()
-            124 -> undoTyping()
-            125 -> redoTyping()
-            126 -> caretEdge()
-            127 -> showFindDialog()
-            128 -> imageActionsFromMenu()
-            129 -> showSignInHelp()
-            130 -> showMenuSearch()
-            131 -> showMenuRecent()
-            132 -> showMenuAlphabetical()
-            133 -> showHelp()
+            88 -> confirmSignOut()
+            89 -> sharePage()
+            90 -> copyPageAddress()
+            91 -> openCopiedAddress()
+            92 -> showBookmarkedChats()
+            93 -> shareChatText()
+            94 -> saveChatText()
+            95 -> saveMessageText()
+            96 -> printChat()
+            97 -> openLastSavedFile()
+            98 -> shareLastSavedFile()
+            99 -> copyMessage()
+            100 -> copyCodeBlock()
+            101 -> copyTable()
+            102 -> copyList()
+            103 -> copyQuote()
+            104 -> copySection()
+            105 -> copyHighlightedLink()
+            106 -> shareHighlightedLink()
+            107 -> readMessage()
+            108 -> readSection()
+            109 -> readList()
+            110 -> readTable()
+            111 -> readQuote()
+            112 -> readCodeBlock()
+            113 -> pauseOrResumeReading()
+            114 -> skipReading()
+            115 -> regenerateReply()
+            116 -> continueReply()
+            117 -> replyVersion()
+            118 -> rateReply()
+            119 -> editMessage()
+            120 -> clearTypedText()
+            121 -> deleteLastWord()
+            122 -> copyTypedText()
+            123 -> cutTypedText()
+            124 -> showKeptDraftChoices()
+            125 -> undoTyping()
+            126 -> redoTyping()
+            127 -> caretEdge()
+            128 -> showFindDialog()
+            129 -> imageActionsFromMenu()
+            130 -> showSignInHelp()
+            131 -> showMenuSearch()
+            132 -> showMenuRecent()
+            133 -> showMenuAlphabetical()
+            134 -> showHelp()
         }
     }
 
@@ -6121,6 +6134,33 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Bigger headings in messages: headings in a reply are barely
+     * larger than the words around them on the 480x800 screen, so
+     * scanning a long answer by its headings while paging is hard.
+     * On grows message headings only; body text and code keep
+     * their size. Off by default, persisted; helperJs() reapplies
+     * it on every key action, and this applies it to the main page
+     * and any open popup right away.
+     */
+    private fun toggleBiggerHeadings() {
+        val next = !biggerHeadingsEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_BIGGER_HEADINGS, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_bigger_headings_on_set
+                } else {
+                    R.string.keypad_bigger_headings_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -6251,13 +6291,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 130
+        const val MENU_SEARCH_INDEX = 131
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 131
+        const val MENU_RECENT_INDEX = 132
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 132
+        const val MENU_AZ_INDEX = 133
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -6282,7 +6322,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -6357,7 +6397,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 75;
+              var VERSION = 76;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6377,6 +6417,7 @@ internal class KeypadLayer(
               var hidePageHeader = false;
               var dimPictures = false;
               var shadeReplies = false;
+              var biggerHeadings = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -6585,7 +6626,27 @@ internal class KeypadLayer(
                   '[data-message-author-role="assistant"]{' +
                   'background-color:rgba(128,128,128,0.16) ' +
                   '!important;' +
-                  'border-radius:8px !important;}' : '');
+                  'border-radius:8px !important;}' : '') +
+                  (biggerHeadings ?
+                  // Headings in a reply are barely larger
+                  // than the words around them on the small
+                  // screen, so scanning a long answer by its
+                  // headings is hard. Grow headings only;
+                  // body text and code keep their size.
+                  '[data-message-author-role] h1{' +
+                  'font-size:1.5em !important;' +
+                  'line-height:1.25 !important;}' +
+                  '[data-message-author-role] h2{' +
+                  'font-size:1.35em !important;' +
+                  'line-height:1.25 !important;}' +
+                  '[data-message-author-role] h3{' +
+                  'font-size:1.25em !important;' +
+                  'line-height:1.25 !important;}' +
+                  '[data-message-author-role] h4,' +
+                  '[data-message-author-role] h5,' +
+                  '[data-message-author-role] h6{' +
+                  'font-size:1.15em !important;' +
+                  'line-height:1.25 !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -8417,6 +8478,11 @@ internal class KeypadLayer(
                   shadeReplies = !!on;
                   ensureStyle();
                   return shadeReplies;
+                },
+                setBiggerHeadings: function (on) {
+                  biggerHeadings = !!on;
+                  ensureStyle();
+                  return biggerHeadings;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
