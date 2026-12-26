@@ -2902,6 +2902,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
             activity.getString(R.string.keypad_menu_restart),
+            activity.getString(R.string.keypad_menu_clear_cache),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_open_address),
@@ -3101,52 +3102,56 @@ internal class KeypadLayer(
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
             62 -> confirmRestart()
-            63 -> sharePage()
-            64 -> copyPageAddress()
-            65 -> openCopiedAddress()
-            66 -> showBookmarkedChats()
-            67 -> shareChatText()
-            68 -> saveChatText()
-            69 -> saveMessageText()
-            70 -> printChat()
-            71 -> openLastSavedFile()
-            72 -> shareLastSavedFile()
-            73 -> copyMessage()
-            74 -> copyCodeBlock()
-            75 -> copyTable()
-            76 -> copyList()
-            77 -> copyQuote()
-            78 -> copySection()
-            79 -> copyHighlightedLink()
-            80 -> shareHighlightedLink()
-            81 -> readMessage()
-            82 -> readSection()
-            83 -> readList()
-            84 -> readTable()
-            85 -> readQuote()
-            86 -> readCodeBlock()
-            87 -> pauseOrResumeReading()
-            88 -> skipReading()
-            89 -> regenerateReply()
-            90 -> continueReply()
-            91 -> replyVersion()
-            92 -> rateReply()
-            93 -> editMessage()
-            94 -> clearTypedText()
-            95 -> deleteLastWord()
-            96 -> copyTypedText()
-            97 -> cutTypedText()
-            98 -> showKeptDraftChoices()
-            99 -> undoTyping()
-            100 -> redoTyping()
-            101 -> caretEdge()
-            102 -> showFindDialog()
-            103 -> imageActionsFromMenu()
-            104 -> showSignInHelp()
-            105 -> showMenuSearch()
-            106 -> showMenuRecent()
-            107 -> showMenuAlphabetical()
-            108 -> showHelp()
+            // Clearing the page cache is the next step when a
+            // restart still serves a stale or broken page; it
+            // asks first and keeps the sign-in.
+            63 -> confirmClearPageCache()
+            64 -> sharePage()
+            65 -> copyPageAddress()
+            66 -> openCopiedAddress()
+            67 -> showBookmarkedChats()
+            68 -> shareChatText()
+            69 -> saveChatText()
+            70 -> saveMessageText()
+            71 -> printChat()
+            72 -> openLastSavedFile()
+            73 -> shareLastSavedFile()
+            74 -> copyMessage()
+            75 -> copyCodeBlock()
+            76 -> copyTable()
+            77 -> copyList()
+            78 -> copyQuote()
+            79 -> copySection()
+            80 -> copyHighlightedLink()
+            81 -> shareHighlightedLink()
+            82 -> readMessage()
+            83 -> readSection()
+            84 -> readList()
+            85 -> readTable()
+            86 -> readQuote()
+            87 -> readCodeBlock()
+            88 -> pauseOrResumeReading()
+            89 -> skipReading()
+            90 -> regenerateReply()
+            91 -> continueReply()
+            92 -> replyVersion()
+            93 -> rateReply()
+            94 -> editMessage()
+            95 -> clearTypedText()
+            96 -> deleteLastWord()
+            97 -> copyTypedText()
+            98 -> cutTypedText()
+            99 -> showKeptDraftChoices()
+            100 -> undoTyping()
+            101 -> redoTyping()
+            102 -> caretEdge()
+            103 -> showFindDialog()
+            104 -> imageActionsFromMenu()
+            105 -> showSignInHelp()
+            106 -> showMenuSearch()
+            107 -> showMenuRecent()
+            108 -> showMenuAlphabetical()
+            109 -> showHelp()
         }
     }
 
@@ -4908,6 +4913,43 @@ internal class KeypadLayer(
     }
 
     /**
+     * Clear page cache: Reload and Restart both keep the
+     * WebView's saved copies of page files, so a stale or
+     * half-broken page can come straight back — and the
+     * touchscreen way out (Android Settings, Apps, Storage,
+     * Clear cache) is no keypad path at all. This throws the
+     * saved copies away and reloads, so the page is fetched
+     * fresh. Cookies and site storage are untouched, so the
+     * sign-in, chats and settings stay. Asks first with Cancel
+     * focused (the reload drops a paused draft and interrupts
+     * a generating reply, and the first load can be slower),
+     * and refuses while typing, like Forward.
+     */
+    private fun confirmClearPageCache() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                toast(activity.getString(R.string.keypad_clear_cache_typing))
+            } else {
+                val dialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.keypad_clear_cache_title)
+                    .setMessage(R.string.keypad_clear_cache_body)
+                    .setPositiveButton(R.string.keypad_clear_cache_confirm) { _, _ ->
+                        commitPending()
+                        webView.clearCache(true)
+                        webView.reload()
+                        toast(activity.getString(R.string.keypad_clear_cache_done))
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .create()
+                dialog.rightSoftkeyIsBack()
+                dialog.show()
+                dialog.focusNegativeButton()
+            }
+        }
+    }
+
+    /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
      * there is no slider to drag on a keypad. Cycles 75-150 percent,
@@ -5222,13 +5264,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 105
+        const val MENU_SEARCH_INDEX = 106
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 106
+        const val MENU_RECENT_INDEX = 107
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 107
+        const val MENU_AZ_INDEX = 108
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5253,7 +5295,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
