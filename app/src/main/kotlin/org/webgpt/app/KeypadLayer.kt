@@ -2870,6 +2870,13 @@ internal class KeypadLayer(
                 R.string.keypad_menu_highlight_color,
                 highlightColorName(highlightColor()),
             ),
+            activity.getString(
+                if (multiTapEnabled()) {
+                    R.string.keypad_menu_multitap_on
+                } else {
+                    R.string.keypad_menu_multitap_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
@@ -3042,53 +3049,54 @@ internal class KeypadLayer(
             52 -> toggleAutoReadReply()
             53 -> toggleBigHighlight()
             54 -> cycleHighlightColor()
-            55 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            56 -> sharePage()
-            57 -> copyPageAddress()
-            58 -> openCopiedAddress()
-            59 -> showBookmarkedChats()
-            60 -> shareChatText()
-            61 -> saveChatText()
-            62 -> saveMessageText()
-            63 -> printChat()
-            64 -> openLastSavedFile()
-            65 -> shareLastSavedFile()
-            66 -> copyMessage()
-            67 -> copyCodeBlock()
-            68 -> copyTable()
-            69 -> copyList()
-            70 -> copyQuote()
-            71 -> copySection()
-            72 -> copyHighlightedLink()
-            73 -> shareHighlightedLink()
-            74 -> readMessage()
-            75 -> readSection()
-            76 -> readList()
-            77 -> readTable()
-            78 -> readQuote()
-            79 -> readCodeBlock()
-            80 -> pauseOrResumeReading()
-            81 -> skipReading()
-            82 -> regenerateReply()
-            83 -> continueReply()
-            84 -> replyVersion()
-            85 -> rateReply()
-            86 -> editMessage()
-            87 -> clearTypedText()
-            88 -> deleteLastWord()
-            89 -> copyTypedText()
-            90 -> cutTypedText()
-            91 -> showKeptDraftChoices()
-            92 -> undoTyping()
-            93 -> redoTyping()
-            94 -> caretEdge()
-            95 -> showFindDialog()
-            96 -> imageActionsFromMenu()
-            97 -> showSignInHelp()
-            98 -> showMenuSearch()
-            99 -> showMenuRecent()
-            100 -> showMenuAlphabetical()
-            101 -> showHelp()
+            55 -> toggleMultiTap()
+            56 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            57 -> sharePage()
+            58 -> copyPageAddress()
+            59 -> openCopiedAddress()
+            60 -> showBookmarkedChats()
+            61 -> shareChatText()
+            62 -> saveChatText()
+            63 -> saveMessageText()
+            64 -> printChat()
+            65 -> openLastSavedFile()
+            66 -> shareLastSavedFile()
+            67 -> copyMessage()
+            68 -> copyCodeBlock()
+            69 -> copyTable()
+            70 -> copyList()
+            71 -> copyQuote()
+            72 -> copySection()
+            73 -> copyHighlightedLink()
+            74 -> shareHighlightedLink()
+            75 -> readMessage()
+            76 -> readSection()
+            77 -> readList()
+            78 -> readTable()
+            79 -> readQuote()
+            80 -> readCodeBlock()
+            81 -> pauseOrResumeReading()
+            82 -> skipReading()
+            83 -> regenerateReply()
+            84 -> continueReply()
+            85 -> replyVersion()
+            86 -> rateReply()
+            87 -> editMessage()
+            88 -> clearTypedText()
+            89 -> deleteLastWord()
+            90 -> copyTypedText()
+            91 -> cutTypedText()
+            92 -> showKeptDraftChoices()
+            93 -> undoTyping()
+            94 -> redoTyping()
+            95 -> caretEdge()
+            96 -> showFindDialog()
+            97 -> imageActionsFromMenu()
+            98 -> showSignInHelp()
+            99 -> showMenuSearch()
+            100 -> showMenuRecent()
+            101 -> showMenuAlphabetical()
+            102 -> showHelp()
         }
     }
 
@@ -4702,6 +4710,34 @@ internal class KeypadLayer(
     }
 
     /**
+     * Multi-tap typing: whether number keys give letters or raw
+     * digits is the first thing to check when typing looks wrong,
+     * yet the switch lived only in Settings, away from the chat
+     * where the problem shows. The menu toggle writes the same
+     * preference the Settings switch reads, so the two never
+     * disagree, and it is read on every key press, so it applies
+     * at once in the message box and the Find box. Any pending
+     * multi-tap cycle is committed first: the character is already
+     * in the page, and a stale pending key must not replace it
+     * after the mode is switched off and back on.
+     */
+    private fun toggleMultiTap() {
+        commitPending()
+        val next = !multiTapEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_MULTITAP, next).apply()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_multitap_on_set
+                } else {
+                    R.string.keypad_multitap_off_set
+                }
+            )
+        )
+    }
+
+    /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
      * there is no slider to drag on a keypad. Cycles 75-150 percent,
@@ -5016,13 +5052,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 98
+        const val MENU_SEARCH_INDEX = 99
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 99
+        const val MENU_RECENT_INDEX = 100
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 100
+        const val MENU_AZ_INDEX = 101
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5047,7 +5083,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "settings",
+            "highlight_color", "multitap", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
