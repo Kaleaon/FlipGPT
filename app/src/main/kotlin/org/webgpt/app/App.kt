@@ -82,5 +82,6 @@ class App : Application() {
         const val PREF_WRAP_CODE_LINES = "wrap_code_lines"
         const val PREF_BOLD_MESSAGE_TEXT = "bold_message_text"
         const val PREF_FIT_TABLES = "fit_tables_to_screen"
+        const val PREF_FIT_PICTURES = "fit_pictures_to_screen"
     }
 }
