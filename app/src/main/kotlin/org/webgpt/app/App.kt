@@ -79,5 +79,6 @@ class App : Application() {
         const val PREF_CALM_MOTION = "calm_page_motion"
         const val PREF_LINE_SPACING = "line_spacing"
         const val PREF_UNDERLINE_LINKS = "underline_links"
+        const val PREF_WRAP_CODE_LINES = "wrap_code_lines"
     }
 }
