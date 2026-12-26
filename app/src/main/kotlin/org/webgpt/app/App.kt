@@ -101,5 +101,7 @@ class App : Application() {
             "sticky_table_first_column_in_messages"
         const val PREF_TOP_ALIGN_TABLE_CELLS =
             "top_align_table_cells_in_messages"
+        const val PREF_BOLD_TABLE_FIRST_COLUMN =
+            "bold_table_first_column_in_messages"
     }
 }
