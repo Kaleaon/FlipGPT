@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         applyKeepScreenOn()
         applyScreenBrightness()
+        applyHideStatusBar()
 
         webView = findViewById(R.id.activity_main_webview)
         rootLayout = webView.parent as ViewGroup
@@ -197,6 +198,29 @@ class MainActivity : Activity() {
         params.screenBrightness =
             ScreenBrightness.windowValue(screenBrightnessLevel())
         window.attributes = params
+    }
+
+    /**
+     * Hide status bar (menu toggle): the clock/battery bar takes a
+     * strip of an already small 480x800 screen, and every line of a
+     * reply matters when scrolling is by keypress. Off by default;
+     * when on, the flag holds only while this window is in front,
+     * and the left-softkey menu still opens to turn it back off.
+     */
+    internal fun hideStatusBarEnabled(): Boolean =
+        appPrefs.getBoolean(App.PREF_HIDE_STATUS_BAR, false)
+
+    internal fun setHideStatusBar(enabled: Boolean) {
+        appPrefs.edit().putBoolean(App.PREF_HIDE_STATUS_BAR, enabled).apply()
+        applyHideStatusBar()
+    }
+
+    private fun applyHideStatusBar() {
+        if (hideStatusBarEnabled()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
     }
 
     /**
