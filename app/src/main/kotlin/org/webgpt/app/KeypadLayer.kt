@@ -307,6 +307,9 @@ internal class KeypadLayer(
     private fun boldMessageTextEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_BOLD_MESSAGE_TEXT, false)
 
+    private fun fitTablesEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_FIT_TABLES, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -342,7 +345,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setWrapCodeLines(" +
             wrapCodeLinesEnabled() + ");" +
             "\nwindow.__flipgpt.setBoldMessageText(" +
-            boldMessageTextEnabled() + ");"
+            boldMessageTextEnabled() + ");" +
+            "\nwindow.__flipgpt.setFitTables(" +
+            fitTablesEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3011,6 +3016,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_bold_text_off
                 }
             ),
+            activity.getString(
+                if (fitTablesEnabled()) {
+                    R.string.keypad_menu_fit_tables_on
+                } else {
+                    R.string.keypad_menu_fit_tables_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3205,13 +3217,14 @@ internal class KeypadLayer(
             68 -> toggleUnderlineLinks()
             69 -> toggleWrapCodeLines()
             70 -> toggleBoldMessageText()
-            71 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            71 -> toggleFitTables()
+            72 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            72 -> activity.startActivity(
+            73 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3219,7 +3232,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            73 -> activity.startActivity(
+            74 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3228,64 +3241,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            74 -> confirmRestart()
+            75 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            75 -> confirmClearPageCache()
+            76 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            76 -> confirmClearHistory()
+            77 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            77 -> confirmSignOut()
-            78 -> sharePage()
-            79 -> copyPageAddress()
-            80 -> openCopiedAddress()
-            81 -> showBookmarkedChats()
-            82 -> shareChatText()
-            83 -> saveChatText()
-            84 -> saveMessageText()
-            85 -> printChat()
-            86 -> openLastSavedFile()
-            87 -> shareLastSavedFile()
-            88 -> copyMessage()
-            89 -> copyCodeBlock()
-            90 -> copyTable()
-            91 -> copyList()
-            92 -> copyQuote()
-            93 -> copySection()
-            94 -> copyHighlightedLink()
-            95 -> shareHighlightedLink()
-            96 -> readMessage()
-            97 -> readSection()
-            98 -> readList()
-            99 -> readTable()
-            100 -> readQuote()
-            101 -> readCodeBlock()
-            102 -> pauseOrResumeReading()
-            103 -> skipReading()
-            104 -> regenerateReply()
-            105 -> continueReply()
-            106 -> replyVersion()
-            107 -> rateReply()
-            108 -> editMessage()
-            109 -> clearTypedText()
-            110 -> deleteLastWord()
-            111 -> copyTypedText()
-            112 -> cutTypedText()
-            113 -> showKeptDraftChoices()
-            114 -> undoTyping()
-            115 -> redoTyping()
-            116 -> caretEdge()
-            117 -> showFindDialog()
-            118 -> imageActionsFromMenu()
-            119 -> showSignInHelp()
-            120 -> showMenuSearch()
-            121 -> showMenuRecent()
-            122 -> showMenuAlphabetical()
-            123 -> showHelp()
+            78 -> confirmSignOut()
+            79 -> sharePage()
+            80 -> copyPageAddress()
+            81 -> openCopiedAddress()
+            82 -> showBookmarkedChats()
+            83 -> shareChatText()
+            84 -> saveChatText()
+            85 -> saveMessageText()
+            86 -> printChat()
+            87 -> openLastSavedFile()
+            88 -> shareLastSavedFile()
+            89 -> copyMessage()
+            90 -> copyCodeBlock()
+            91 -> copyTable()
+            92 -> copyList()
+            93 -> copyQuote()
+            94 -> copySection()
+            95 -> copyHighlightedLink()
+            96 -> shareHighlightedLink()
+            97 -> readMessage()
+            98 -> readSection()
+            99 -> readList()
+            100 -> readTable()
+            101 -> readQuote()
+            102 -> readCodeBlock()
+            103 -> pauseOrResumeReading()
+            104 -> skipReading()
+            105 -> regenerateReply()
+            106 -> continueReply()
+            107 -> replyVersion()
+            108 -> rateReply()
+            109 -> editMessage()
+            110 -> clearTypedText()
+            111 -> deleteLastWord()
+            112 -> copyTypedText()
+            113 -> cutTypedText()
+            114 -> showKeptDraftChoices()
+            115 -> undoTyping()
+            116 -> redoTyping()
+            117 -> caretEdge()
+            118 -> showFindDialog()
+            119 -> imageActionsFromMenu()
+            120 -> showSignInHelp()
+            121 -> showMenuSearch()
+            122 -> showMenuRecent()
+            123 -> showMenuAlphabetical()
+            124 -> showHelp()
         }
     }
 
@@ -5708,6 +5721,35 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Fit tables to screen: a wide table runs off the 480-wide
+     * screen and sideways scrolling is a touch gesture this phone
+     * does not have, so the right-hand columns are simply
+     * unreachable. On squeezes message tables to the screen width
+     * and folds long cell words instead; off restores the page
+     * layout. Copying a table still takes the original text.
+     * Off by default, persisted; helperJs() reapplies it on every
+     * key action, and this applies it to the main page and any
+     * open popup right away.
+     */
+    private fun toggleFitTables() {
+        val next = !fitTablesEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_FIT_TABLES, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_fit_tables_on_set
+                } else {
+                    R.string.keypad_fit_tables_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -5838,13 +5880,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 120
+        const val MENU_SEARCH_INDEX = 121
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 121
+        const val MENU_RECENT_INDEX = 122
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 122
+        const val MENU_AZ_INDEX = 123
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5869,7 +5911,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -5944,7 +5986,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 65;
+              var VERSION = 66;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -5954,6 +5996,7 @@ internal class KeypadLayer(
               var underlineLinks = false;
               var wrapCodeLines = false;
               var boldMessageText = false;
+              var fitTables = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -6023,7 +6066,21 @@ internal class KeypadLayer(
                   '[data-message-author-role] li,' +
                   '[data-message-author-role] blockquote,' +
                   '[data-message-author-role] td{' +
-                  'font-weight:600 !important;}' : '');
+                  'font-weight:600 !important;}' : '') +
+                  (fitTables ?
+                  // Message tables only: squeezed to the screen
+                  // width with fixed layout so every column is
+                  // on screen, long cell words folded instead
+                  // of pushing a column off the edge where no
+                  // key could scroll sideways to it.
+                  '[data-message-author-role] table{' +
+                  'table-layout:fixed !important;' +
+                  'width:100% !important;' +
+                  'max-width:100% !important;}' +
+                  '[data-message-author-role] td,' +
+                  '[data-message-author-role] th{' +
+                  'overflow-wrap:anywhere !important;' +
+                  'word-break:break-word !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -7805,6 +7862,11 @@ internal class KeypadLayer(
                   boldMessageText = !!on;
                   ensureStyle();
                   return boldMessageText;
+                },
+                setFitTables: function (on) {
+                  fitTables = !!on;
+                  ensureStyle();
+                  return fitTables;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
