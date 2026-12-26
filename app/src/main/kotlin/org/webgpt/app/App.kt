@@ -106,5 +106,7 @@ class App : Application() {
         const val PREF_BIGGER_TABLE_TEXT = "bigger_table_text_in_messages"
         const val PREF_ONE_LINE_TABLE_CELLS =
             "one_line_table_cells_in_messages"
+        const val PREF_TABULAR_TABLE_NUMBERS =
+            "tabular_table_numbers_in_messages"
     }
 }
