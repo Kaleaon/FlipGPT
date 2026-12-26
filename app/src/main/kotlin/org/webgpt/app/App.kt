@@ -74,5 +74,6 @@ class App : Application() {
         const val PREF_SAVED_COPIES_FIRST = "saved_copies_first"
         const val PREF_DESKTOP_SITE = "desktop_site"
         const val PREF_HIDE_STATUS_BAR = "hide_status_bar"
+        const val PREF_LOCK_UPRIGHT = "lock_upright"
     }
 }

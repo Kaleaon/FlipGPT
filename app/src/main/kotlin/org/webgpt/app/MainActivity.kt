@@ -6,6 +6,7 @@ import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -104,6 +105,7 @@ class MainActivity : Activity() {
         applyKeepScreenOn()
         applyScreenBrightness()
         applyHideStatusBar()
+        applyLockUpright()
 
         webView = findViewById(R.id.activity_main_webview)
         rootLayout = webView.parent as ViewGroup
@@ -220,6 +222,30 @@ class MainActivity : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+    }
+
+    /**
+     * Lock screen upright (menu toggle): a page that rotates when
+     * the phone tilts puts the chat sideways while the D-pad stays
+     * where it is, so Up no longer means up on screen. Off by
+     * default (the screen follows the phone as before); when on,
+     * FlipGPT stays portrait, matching the keypad. Turning it off
+     * hands rotation back to the phone setting.
+     */
+    internal fun lockUprightEnabled(): Boolean =
+        appPrefs.getBoolean(App.PREF_LOCK_UPRIGHT, false)
+
+    internal fun setLockUpright(enabled: Boolean) {
+        appPrefs.edit().putBoolean(App.PREF_LOCK_UPRIGHT, enabled).apply()
+        applyLockUpright()
+    }
+
+    private fun applyLockUpright() {
+        requestedOrientation = if (lockUprightEnabled()) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 

@@ -2936,6 +2936,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_hide_status_bar_off
                 }
             ),
+            activity.getString(
+                if (activity.lockUprightEnabled()) {
+                    R.string.keypad_menu_lock_upright_on
+                } else {
+                    R.string.keypad_menu_lock_upright_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3123,13 +3130,14 @@ internal class KeypadLayer(
             61 -> toggleSavedCopiesFirst()
             62 -> toggleDesktopSite()
             63 -> toggleHideStatusBar()
-            64 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            64 -> toggleLockUpright()
+            65 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            65 -> activity.startActivity(
+            66 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3137,7 +3145,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            66 -> activity.startActivity(
+            67 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3146,64 +3154,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            67 -> confirmRestart()
+            68 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            68 -> confirmClearPageCache()
+            69 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            69 -> confirmClearHistory()
+            70 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            70 -> confirmSignOut()
-            71 -> sharePage()
-            72 -> copyPageAddress()
-            73 -> openCopiedAddress()
-            74 -> showBookmarkedChats()
-            75 -> shareChatText()
-            76 -> saveChatText()
-            77 -> saveMessageText()
-            78 -> printChat()
-            79 -> openLastSavedFile()
-            80 -> shareLastSavedFile()
-            81 -> copyMessage()
-            82 -> copyCodeBlock()
-            83 -> copyTable()
-            84 -> copyList()
-            85 -> copyQuote()
-            86 -> copySection()
-            87 -> copyHighlightedLink()
-            88 -> shareHighlightedLink()
-            89 -> readMessage()
-            90 -> readSection()
-            91 -> readList()
-            92 -> readTable()
-            93 -> readQuote()
-            94 -> readCodeBlock()
-            95 -> pauseOrResumeReading()
-            96 -> skipReading()
-            97 -> regenerateReply()
-            98 -> continueReply()
-            99 -> replyVersion()
-            100 -> rateReply()
-            101 -> editMessage()
-            102 -> clearTypedText()
-            103 -> deleteLastWord()
-            104 -> copyTypedText()
-            105 -> cutTypedText()
-            106 -> showKeptDraftChoices()
-            107 -> undoTyping()
-            108 -> redoTyping()
-            109 -> caretEdge()
-            110 -> showFindDialog()
-            111 -> imageActionsFromMenu()
-            112 -> showSignInHelp()
-            113 -> showMenuSearch()
-            114 -> showMenuRecent()
-            115 -> showMenuAlphabetical()
-            116 -> showHelp()
+            71 -> confirmSignOut()
+            72 -> sharePage()
+            73 -> copyPageAddress()
+            74 -> openCopiedAddress()
+            75 -> showBookmarkedChats()
+            76 -> shareChatText()
+            77 -> saveChatText()
+            78 -> saveMessageText()
+            79 -> printChat()
+            80 -> openLastSavedFile()
+            81 -> shareLastSavedFile()
+            82 -> copyMessage()
+            83 -> copyCodeBlock()
+            84 -> copyTable()
+            85 -> copyList()
+            86 -> copyQuote()
+            87 -> copySection()
+            88 -> copyHighlightedLink()
+            89 -> shareHighlightedLink()
+            90 -> readMessage()
+            91 -> readSection()
+            92 -> readList()
+            93 -> readTable()
+            94 -> readQuote()
+            95 -> readCodeBlock()
+            96 -> pauseOrResumeReading()
+            97 -> skipReading()
+            98 -> regenerateReply()
+            99 -> continueReply()
+            100 -> replyVersion()
+            101 -> rateReply()
+            102 -> editMessage()
+            103 -> clearTypedText()
+            104 -> deleteLastWord()
+            105 -> copyTypedText()
+            106 -> cutTypedText()
+            107 -> showKeptDraftChoices()
+            108 -> undoTyping()
+            109 -> redoTyping()
+            110 -> caretEdge()
+            111 -> showFindDialog()
+            112 -> imageActionsFromMenu()
+            113 -> showSignInHelp()
+            114 -> showMenuSearch()
+            115 -> showMenuRecent()
+            116 -> showMenuAlphabetical()
+            117 -> showHelp()
         }
     }
 
@@ -5102,6 +5110,28 @@ internal class KeypadLayer(
     }
 
     /**
+     * Lock screen upright: a rotated page leaves the chat sideways
+     * while the D-pad stays put, so Up stops meaning up. On keeps
+     * FlipGPT portrait (MainActivity holds the orientation and
+     * applies the remembered choice at launch); choosing it again
+     * lets the screen follow the phone. Off by default, matching
+     * how the app behaved before the toggle existed.
+     */
+    private fun toggleLockUpright() {
+        val next = !activity.lockUprightEnabled()
+        activity.setLockUpright(next)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_lock_upright_on_set
+                } else {
+                    R.string.keypad_lock_upright_off_set
+                }
+            )
+        )
+    }
+
+    /**
      * Restart FlipGPT: Apply & restart was the last Settings
      * action with no menu entry, yet a restart is exactly what
      * the Optimize WebView toggle above Settings in this menu
@@ -5570,13 +5600,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 113
+        const val MENU_SEARCH_INDEX = 114
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 114
+        const val MENU_RECENT_INDEX = 115
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 115
+        const val MENU_AZ_INDEX = 116
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5601,7 +5631,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
