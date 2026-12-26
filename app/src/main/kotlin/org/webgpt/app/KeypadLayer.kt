@@ -2903,6 +2903,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_webview_provider),
             activity.getString(R.string.keypad_menu_restart),
             activity.getString(R.string.keypad_menu_clear_cache),
+            activity.getString(R.string.keypad_menu_clear_history),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_open_address),
@@ -3106,52 +3107,56 @@ internal class KeypadLayer(
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
             63 -> confirmClearPageCache()
-            64 -> sharePage()
-            65 -> copyPageAddress()
-            66 -> openCopiedAddress()
-            67 -> showBookmarkedChats()
-            68 -> shareChatText()
-            69 -> saveChatText()
-            70 -> saveMessageText()
-            71 -> printChat()
-            72 -> openLastSavedFile()
-            73 -> shareLastSavedFile()
-            74 -> copyMessage()
-            75 -> copyCodeBlock()
-            76 -> copyTable()
-            77 -> copyList()
-            78 -> copyQuote()
-            79 -> copySection()
-            80 -> copyHighlightedLink()
-            81 -> shareHighlightedLink()
-            82 -> readMessage()
-            83 -> readSection()
-            84 -> readList()
-            85 -> readTable()
-            86 -> readQuote()
-            87 -> readCodeBlock()
-            88 -> pauseOrResumeReading()
-            89 -> skipReading()
-            90 -> regenerateReply()
-            91 -> continueReply()
-            92 -> replyVersion()
-            93 -> rateReply()
-            94 -> editMessage()
-            95 -> clearTypedText()
-            96 -> deleteLastWord()
-            97 -> copyTypedText()
-            98 -> cutTypedText()
-            99 -> showKeptDraftChoices()
-            100 -> undoTyping()
-            101 -> redoTyping()
-            102 -> caretEdge()
-            103 -> showFindDialog()
-            104 -> imageActionsFromMenu()
-            105 -> showSignInHelp()
-            106 -> showMenuSearch()
-            107 -> showMenuRecent()
-            108 -> showMenuAlphabetical()
-            109 -> showHelp()
+            // Forgetting the trail is the privacy neighbour of
+            // clearing the cache: Back can no longer walk
+            // through earlier chats, sign-in kept.
+            64 -> confirmClearHistory()
+            65 -> sharePage()
+            66 -> copyPageAddress()
+            67 -> openCopiedAddress()
+            68 -> showBookmarkedChats()
+            69 -> shareChatText()
+            70 -> saveChatText()
+            71 -> saveMessageText()
+            72 -> printChat()
+            73 -> openLastSavedFile()
+            74 -> shareLastSavedFile()
+            75 -> copyMessage()
+            76 -> copyCodeBlock()
+            77 -> copyTable()
+            78 -> copyList()
+            79 -> copyQuote()
+            80 -> copySection()
+            81 -> copyHighlightedLink()
+            82 -> shareHighlightedLink()
+            83 -> readMessage()
+            84 -> readSection()
+            85 -> readList()
+            86 -> readTable()
+            87 -> readQuote()
+            88 -> readCodeBlock()
+            89 -> pauseOrResumeReading()
+            90 -> skipReading()
+            91 -> regenerateReply()
+            92 -> continueReply()
+            93 -> replyVersion()
+            94 -> rateReply()
+            95 -> editMessage()
+            96 -> clearTypedText()
+            97 -> deleteLastWord()
+            98 -> copyTypedText()
+            99 -> cutTypedText()
+            100 -> showKeptDraftChoices()
+            101 -> undoTyping()
+            102 -> redoTyping()
+            103 -> caretEdge()
+            104 -> showFindDialog()
+            105 -> imageActionsFromMenu()
+            106 -> showSignInHelp()
+            107 -> showMenuSearch()
+            108 -> showMenuRecent()
+            109 -> showMenuAlphabetical()
+            110 -> showHelp()
         }
     }
 
@@ -4950,6 +4955,35 @@ internal class KeypadLayer(
     }
 
     /**
+     * Forget browsing history: the right softkey walks the
+     * WebView's back trail, so every chat visited this session
+     * stays one Back press away from whoever holds the phone —
+     * and there was no keypad way to drop that trail short of
+     * closing the app. This clears the back/forward list of the
+     * main page and of any open popup; the page on screen stays
+     * open and nothing is reloaded, so a draft and a generating
+     * reply are untouched. Cookies and site storage are not
+     * touched either: sign-in, chats, bookmarks and settings
+     * stay, and nothing is deleted from the account. Asks first
+     * with Cancel focused, since the trail cannot be got back.
+     */
+    private fun confirmClearHistory() {
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_clear_history_title)
+            .setMessage(R.string.keypad_clear_history_body)
+            .setPositiveButton(R.string.keypad_clear_history_confirm) { _, _ ->
+                activity.webViewOrNull?.clearHistory()
+                activity.popups.topPopup()?.clearHistory()
+                toast(activity.getString(R.string.keypad_clear_history_done))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        dialog.focusNegativeButton()
+    }
+
+    /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
      * there is no slider to drag on a keypad. Cycles 75-150 percent,
@@ -5264,13 +5298,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 106
+        const val MENU_SEARCH_INDEX = 107
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 107
+        const val MENU_RECENT_INDEX = 108
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 108
+        const val MENU_AZ_INDEX = 109
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5295,7 +5329,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
