@@ -433,6 +433,11 @@ internal class KeypadLayer(
             App.PREF_ITALIC_QUOTES, false
         )
 
+    private fun biggerQuotesEnabled(): Boolean =
+        activity.appPrefs.getBoolean(
+            App.PREF_BIGGER_QUOTES, false
+        )
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -532,7 +537,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setShadeQuotes(" +
             shadeQuotesEnabled() + ");" +
             "\nwindow.__flipgpt.setItalicQuotes(" +
-            italicQuotesEnabled() + ");"
+            italicQuotesEnabled() + ");" +
+            "\nwindow.__flipgpt.setBiggerQuotes(" +
+            biggerQuotesEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3425,6 +3432,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_italic_quotes_off
                 }
             ),
+            activity.getString(
+                if (biggerQuotesEnabled()) {
+                    R.string.keypad_menu_bigger_quotes_on
+                } else {
+                    R.string.keypad_menu_bigger_quotes_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3651,13 +3665,14 @@ internal class KeypadLayer(
             100 -> toggleBarBesideQuotes()
             101 -> toggleShadeQuotes()
             102 -> toggleItalicQuotes()
-            103 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            103 -> toggleBiggerQuotes()
+            104 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            104 -> activity.startActivity(
+            105 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3665,7 +3680,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            105 -> activity.startActivity(
+            106 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3674,64 +3689,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            106 -> confirmRestart()
+            107 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            107 -> confirmClearPageCache()
+            108 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            108 -> confirmClearHistory()
+            109 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            109 -> confirmSignOut()
-            110 -> sharePage()
-            111 -> copyPageAddress()
-            112 -> openCopiedAddress()
-            113 -> showBookmarkedChats()
-            114 -> shareChatText()
-            115 -> saveChatText()
-            116 -> saveMessageText()
-            117 -> printChat()
-            118 -> openLastSavedFile()
-            119 -> shareLastSavedFile()
-            120 -> copyMessage()
-            121 -> copyCodeBlock()
-            122 -> copyTable()
-            123 -> copyList()
-            124 -> copyQuote()
-            125 -> copySection()
-            126 -> copyHighlightedLink()
-            127 -> shareHighlightedLink()
-            128 -> readMessage()
-            129 -> readSection()
-            130 -> readList()
-            131 -> readTable()
-            132 -> readQuote()
-            133 -> readCodeBlock()
-            134 -> pauseOrResumeReading()
-            135 -> skipReading()
-            136 -> regenerateReply()
-            137 -> continueReply()
-            138 -> replyVersion()
-            139 -> rateReply()
-            140 -> editMessage()
-            141 -> clearTypedText()
-            142 -> deleteLastWord()
-            143 -> copyTypedText()
-            144 -> cutTypedText()
-            145 -> showKeptDraftChoices()
-            146 -> undoTyping()
-            147 -> redoTyping()
-            148 -> caretEdge()
-            149 -> showFindDialog()
-            150 -> imageActionsFromMenu()
-            151 -> showSignInHelp()
-            152 -> showMenuSearch()
-            153 -> showMenuRecent()
-            154 -> showMenuAlphabetical()
-            155 -> showHelp()
+            110 -> confirmSignOut()
+            111 -> sharePage()
+            112 -> copyPageAddress()
+            113 -> openCopiedAddress()
+            114 -> showBookmarkedChats()
+            115 -> shareChatText()
+            116 -> saveChatText()
+            117 -> saveMessageText()
+            118 -> printChat()
+            119 -> openLastSavedFile()
+            120 -> shareLastSavedFile()
+            121 -> copyMessage()
+            122 -> copyCodeBlock()
+            123 -> copyTable()
+            124 -> copyList()
+            125 -> copyQuote()
+            126 -> copySection()
+            127 -> copyHighlightedLink()
+            128 -> shareHighlightedLink()
+            129 -> readMessage()
+            130 -> readSection()
+            131 -> readList()
+            132 -> readTable()
+            133 -> readQuote()
+            134 -> readCodeBlock()
+            135 -> pauseOrResumeReading()
+            136 -> skipReading()
+            137 -> regenerateReply()
+            138 -> continueReply()
+            139 -> replyVersion()
+            140 -> rateReply()
+            141 -> editMessage()
+            142 -> clearTypedText()
+            143 -> deleteLastWord()
+            144 -> copyTypedText()
+            145 -> cutTypedText()
+            146 -> showKeptDraftChoices()
+            147 -> undoTyping()
+            148 -> redoTyping()
+            149 -> caretEdge()
+            150 -> showFindDialog()
+            151 -> imageActionsFromMenu()
+            152 -> showSignInHelp()
+            153 -> showMenuSearch()
+            154 -> showMenuRecent()
+            155 -> showMenuAlphabetical()
+            156 -> showHelp()
         }
     }
 
@@ -7049,6 +7064,33 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Bigger quotes: quoted words can sit at the same size as
+     * the answer around them on the narrow screen. On sets
+     * each quote in a message in larger type so it stands
+     * out while paging. Off by default, persisted;
+     * helperJs() reapplies it on every key action, and this
+     * applies it to the main page and any open popup now.
+     */
+    private fun toggleBiggerQuotes() {
+        val next = !biggerQuotesEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_BIGGER_QUOTES, next)
+            .apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_bigger_quotes_on_set
+                } else {
+                    R.string.keypad_bigger_quotes_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -7179,13 +7221,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 152
+        const val MENU_SEARCH_INDEX = 153
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 153
+        const val MENU_RECENT_INDEX = 154
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 154
+        const val MENU_AZ_INDEX = 155
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -7210,7 +7252,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -7285,7 +7327,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 96;
+              var VERSION = 97;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -7327,6 +7369,7 @@ internal class KeypadLayer(
               var barBesideQuotes = false;
               var shadeQuotes = false;
               var italicQuotes = false;
+              var biggerQuotes = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -7758,7 +7801,15 @@ internal class KeypadLayer(
                   // from the answer around it while paging.
                   // Copying still takes original text.
                   '[data-message-author-role] blockquote{' +
-                  'font-style:italic !important;}' : '');
+                  'font-style:italic !important;}' : '') +
+                  (biggerQuotes ?
+                  // Larger type for each quoted passage in
+                  // a reply, so quoted words stand out from
+                  // the answer around them while paging.
+                  // Copying still takes the original text.
+                  '[data-message-author-role] blockquote{' +
+                  'font-size:1.12em !important;' +
+                  'line-height:1.5 !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -9700,6 +9751,11 @@ internal class KeypadLayer(
                   italicQuotes = !!on;
                   ensureStyle();
                   return italicQuotes;
+                },
+                setBiggerQuotes: function (on) {
+                  biggerQuotes = !!on;
+                  ensureStyle();
+                  return biggerQuotes;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
