@@ -134,5 +134,7 @@ class App : Application() {
             "space_around_quotes_in_messages"
         const val PREF_BOLD_QUOTES =
             "bold_quotes_in_messages"
+        const val PREF_INDENT_QUOTES =
+            "indent_quotes_in_messages"
     }
 }
