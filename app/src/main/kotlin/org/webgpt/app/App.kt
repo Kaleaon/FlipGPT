@@ -132,5 +132,7 @@ class App : Application() {
             "bigger_quotes_in_messages"
         const val PREF_SPACE_AROUND_QUOTES =
             "space_around_quotes_in_messages"
+        const val PREF_BOLD_QUOTES =
+            "bold_quotes_in_messages"
     }
 }
