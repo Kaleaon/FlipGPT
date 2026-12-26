@@ -250,6 +250,37 @@ class MainActivity : Activity() {
     }
 
     /**
+     * Hide page scroll bars (menu toggle): the bars overlay the
+     * edge of an already narrow 480-wide screen, covering the
+     * ends of lines and table columns, and on a keypad they
+     * cannot be dragged anyway -- D-pad scrolling and Where am
+     * I carry the position. Off by default, so the bars show as
+     * before; when on, they hide on the main page and any open
+     * popup, popups copy the choice at creation, and launch
+     * (and a renderer-crash replacement view) applies the
+     * remembered choice.
+     */
+    internal fun hideScrollBarsEnabled(): Boolean =
+        appPrefs.getBoolean(App.PREF_HIDE_SCROLL_BARS, false)
+
+    internal fun setHideScrollBars(enabled: Boolean) {
+        appPrefs.edit().putBoolean(App.PREF_HIDE_SCROLL_BARS, enabled).apply()
+        applyHideScrollBars()
+    }
+
+    private fun applyHideScrollBars() {
+        val show = !hideScrollBarsEnabled()
+        webViewOrNull?.let {
+            it.isVerticalScrollBarEnabled = show
+            it.isHorizontalScrollBarEnabled = show
+        }
+        popups.topPopup()?.let {
+            it.isVerticalScrollBarEnabled = show
+            it.isHorizontalScrollBarEnabled = show
+        }
+    }
+
+    /**
      * Android 12+ shows a system splash screen. Its exit is a 300 ms crossfade
      * into the loading screen, which is painted in the same background color, so
      * the only visible change is the logo fading in. Without a listener some OEMs
@@ -413,6 +444,7 @@ class MainActivity : Activity() {
      */
     private fun setupMainWebView() {
         configureWebView(webView.settings)
+        applyHideScrollBars()
         webClients.attachTo(webView)
         downloads.attachTo(webView)
         imageActions.attachTo(webView)

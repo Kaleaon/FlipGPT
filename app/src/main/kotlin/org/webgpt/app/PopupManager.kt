@@ -87,6 +87,11 @@ internal class PopupManager(private val activity: MainActivity) {
             allowFileAccess = false
             allowContentAccess = false
         }
+        // Same Hide page scroll bars choice as the main page.
+        popup.isVerticalScrollBarEnabled =
+            mainView.isVerticalScrollBarEnabled
+        popup.isHorizontalScrollBarEnabled =
+            mainView.isHorizontalScrollBarEnabled
         // Same remembered whole-page zoom as the main page.
         popup.setInitialScale(
             PageZoom.initialScale(
