@@ -1,7 +1,8 @@
 package org.webgpt.app
 
 /**
- * Filename for "Save chat as text file", kept pure for JVM tests.
+ * Filenames for "Save chat as text file" and "Save message as
+ * text file", kept pure for JVM tests.
  * Share chat as text hands the conversation to another app; saving
  * keeps a plain-text copy in the Download folder for offline reading
  * or moving off the phone later. The page title (the chat's name)
@@ -17,7 +18,17 @@ internal object ChatSave {
      * [stamp] is a pre-formatted local timestamp (yyyyMMdd-HHmmss)
      * from the caller, so this stays free of clocks and timezones.
      */
-    fun fileName(title: String?, stamp: String): String {
+    fun fileName(title: String?, stamp: String): String =
+        named("chat", title, stamp)
+
+    /**
+     * One saved message, named apart from a whole saved chat so the
+     * two never blur together in a Download listing.
+     */
+    fun messageFileName(title: String?, stamp: String): String =
+        named("message", title, stamp)
+
+    private fun named(kind: String, title: String?, stamp: String): String {
         val clean = title.orEmpty()
             .map { ch ->
                 when {
@@ -39,9 +50,9 @@ internal object ChatSave {
                 !it.equals("FlipGPT", ignoreCase = true)
         }
         return if (usable == null) {
-            "flipgpt-chat-$stamp.txt"
+            "flipgpt-$kind-$stamp.txt"
         } else {
-            "flipgpt-chat-$usable-$stamp.txt"
+            "flipgpt-$kind-$usable-$stamp.txt"
         }
     }
 }

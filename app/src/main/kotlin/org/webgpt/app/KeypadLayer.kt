@@ -2864,6 +2864,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_bookmarks),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
+            activity.getString(R.string.keypad_menu_save_message),
             activity.getString(R.string.keypad_menu_print_chat),
             activity.getString(R.string.keypad_menu_open_saved),
             activity.getString(R.string.keypad_menu_share_saved),
@@ -3033,45 +3034,46 @@ internal class KeypadLayer(
             57 -> showBookmarkedChats()
             58 -> shareChatText()
             59 -> saveChatText()
-            60 -> printChat()
-            61 -> openLastSavedFile()
-            62 -> shareLastSavedFile()
-            63 -> copyMessage()
-            64 -> copyCodeBlock()
-            65 -> copyTable()
-            66 -> copyList()
-            67 -> copyQuote()
-            68 -> copySection()
-            69 -> copyHighlightedLink()
-            70 -> shareHighlightedLink()
-            71 -> readMessage()
-            72 -> readSection()
-            73 -> readList()
-            74 -> readTable()
-            75 -> readQuote()
-            76 -> readCodeBlock()
-            77 -> pauseOrResumeReading()
-            78 -> skipReading()
-            79 -> regenerateReply()
-            80 -> continueReply()
-            81 -> replyVersion()
-            82 -> rateReply()
-            83 -> editMessage()
-            84 -> clearTypedText()
-            85 -> deleteLastWord()
-            86 -> copyTypedText()
-            87 -> cutTypedText()
-            88 -> showKeptDraftChoices()
-            89 -> undoTyping()
-            90 -> redoTyping()
-            91 -> caretEdge()
-            92 -> showFindDialog()
-            93 -> imageActionsFromMenu()
-            94 -> showSignInHelp()
-            95 -> showMenuSearch()
-            96 -> showMenuRecent()
-            97 -> showMenuAlphabetical()
-            98 -> showHelp()
+            60 -> saveMessageText()
+            61 -> printChat()
+            62 -> openLastSavedFile()
+            63 -> shareLastSavedFile()
+            64 -> copyMessage()
+            65 -> copyCodeBlock()
+            66 -> copyTable()
+            67 -> copyList()
+            68 -> copyQuote()
+            69 -> copySection()
+            70 -> copyHighlightedLink()
+            71 -> shareHighlightedLink()
+            72 -> readMessage()
+            73 -> readSection()
+            74 -> readList()
+            75 -> readTable()
+            76 -> readQuote()
+            77 -> readCodeBlock()
+            78 -> pauseOrResumeReading()
+            79 -> skipReading()
+            80 -> regenerateReply()
+            81 -> continueReply()
+            82 -> replyVersion()
+            83 -> rateReply()
+            84 -> editMessage()
+            85 -> clearTypedText()
+            86 -> deleteLastWord()
+            87 -> copyTypedText()
+            88 -> cutTypedText()
+            89 -> showKeptDraftChoices()
+            90 -> undoTyping()
+            91 -> redoTyping()
+            92 -> caretEdge()
+            93 -> showFindDialog()
+            94 -> imageActionsFromMenu()
+            95 -> showSignInHelp()
+            96 -> showMenuSearch()
+            97 -> showMenuRecent()
+            98 -> showMenuAlphabetical()
+            99 -> showHelp()
         }
     }
 
@@ -3188,6 +3190,31 @@ internal class KeypadLayer(
             } else {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                 activity.downloads.saveTextFile(ChatSave.fileName(title, stamp), text + "\n")
+            }
+        }
+    }
+
+    /**
+     * Save one message as a plain-text file in the Download folder:
+     * the highlighted message when the highlight sits on or inside
+     * one, else the newest answer — the same pick Copy message
+     * makes. Save chat as text file keeps the whole conversation;
+     * this keeps just the answer worth keeping, without copying it
+     * to the clipboard and pasting it into another app first. Only
+     * on this explicit menu choice.
+     */
+    private fun saveMessageText() {
+        val webView = activity.webViewOrNull ?: return
+        val title = webView.title
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.messageText();") { value ->
+            val picked = parsePickedMessage(value)
+            if (picked == null) {
+                toast(activity.getString(R.string.keypad_no_reply_save))
+            } else {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                activity.downloads.saveTextFile(
+                    ChatSave.messageFileName(title, stamp), picked.second + "\n"
+                )
             }
         }
     }
@@ -4928,13 +4955,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 95
+        const val MENU_SEARCH_INDEX = 96
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 96
+        const val MENU_RECENT_INDEX = 97
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 97
+        const val MENU_AZ_INDEX = 98
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -4960,7 +4987,7 @@ internal class KeypadLayer(
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "reading_speed", "reading_pitch",
             "keep_screen", "buzz", "auto_read", "highlight_size",
             "highlight_color", "settings",
-            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "print_chat", "open_saved", "share_saved", "copy_reply",
+            "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code", "pause_reading", "skip_reading",
