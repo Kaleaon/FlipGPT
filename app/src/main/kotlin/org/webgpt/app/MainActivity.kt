@@ -425,7 +425,13 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
 
             cacheMode = WebSettings.LOAD_DEFAULT
-            mediaPlaybackRequiresUserGesture = false
+            // Page media plays by itself (menu toggle): on by
+            // default, as before, so page voice and generated
+            // audio just play. Off asks the page to wait for a
+            // press before sound or video starts -- no surprise
+            // audio, and no data spent on media nobody asked for.
+            mediaPlaybackRequiresUserGesture =
+                !appPrefs.getBoolean(App.PREF_MEDIA_AUTOPLAY, true)
 
             // Needed so window.open() from sign-in and share menus reaches onCreateWindow.
             setSupportMultipleWindows(true)

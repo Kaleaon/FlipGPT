@@ -74,6 +74,10 @@ internal class PopupManager(private val activity: MainActivity) {
             // turned off.
             loadsImagesAutomatically = mainView.settings.loadsImagesAutomatically
             blockNetworkImage = mainView.settings.blockNetworkImage
+            // Same Page media choice as the main page, so a popup
+            // cannot start sound the menu turned off.
+            mediaPlaybackRequiresUserGesture =
+                mainView.settings.mediaPlaybackRequiresUserGesture
             builtInZoomControls = true
             setSupportZoom(true)
             displayZoomControls = false
