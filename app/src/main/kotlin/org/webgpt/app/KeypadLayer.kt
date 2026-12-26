@@ -3565,6 +3565,7 @@ internal class KeypadLayer(
                     R.string.keypad_menu_shadow_under_quotes_off
                 }
             ),
+            activity.getString(R.string.keypad_menu_reset_reading_tweaks),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3801,13 +3802,14 @@ internal class KeypadLayer(
             110 -> toggleLineAboveQuotes()
             111 -> toggleRoundCornersQuotes()
             112 -> toggleShadowUnderQuotes()
-            113 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            113 -> confirmResetReadingTweaks()
+            114 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            114 -> activity.startActivity(
+            115 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3815,7 +3817,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            115 -> activity.startActivity(
+            116 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3824,64 +3826,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            116 -> confirmRestart()
+            117 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            117 -> confirmClearPageCache()
+            118 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            118 -> confirmClearHistory()
+            119 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            119 -> confirmSignOut()
-            120 -> sharePage()
-            121 -> copyPageAddress()
-            122 -> openCopiedAddress()
-            123 -> showBookmarkedChats()
-            124 -> shareChatText()
-            125 -> saveChatText()
-            126 -> saveMessageText()
-            127 -> printChat()
-            128 -> openLastSavedFile()
-            129 -> shareLastSavedFile()
-            130 -> copyMessage()
-            131 -> copyCodeBlock()
-            132 -> copyTable()
-            133 -> copyList()
-            134 -> copyQuote()
-            135 -> copySection()
-            136 -> copyHighlightedLink()
-            137 -> shareHighlightedLink()
-            138 -> readMessage()
-            139 -> readSection()
-            140 -> readList()
-            141 -> readTable()
-            142 -> readQuote()
-            143 -> readCodeBlock()
-            144 -> pauseOrResumeReading()
-            145 -> skipReading()
-            146 -> regenerateReply()
-            147 -> continueReply()
-            148 -> replyVersion()
-            149 -> rateReply()
-            150 -> editMessage()
-            151 -> clearTypedText()
-            152 -> deleteLastWord()
-            153 -> copyTypedText()
-            154 -> cutTypedText()
-            155 -> showKeptDraftChoices()
-            156 -> undoTyping()
-            157 -> redoTyping()
-            158 -> caretEdge()
-            159 -> showFindDialog()
-            160 -> imageActionsFromMenu()
-            161 -> showSignInHelp()
-            162 -> showMenuSearch()
-            163 -> showMenuRecent()
-            164 -> showMenuAlphabetical()
-            165 -> showHelp()
+            120 -> confirmSignOut()
+            121 -> sharePage()
+            122 -> copyPageAddress()
+            123 -> openCopiedAddress()
+            124 -> showBookmarkedChats()
+            125 -> shareChatText()
+            126 -> saveChatText()
+            127 -> saveMessageText()
+            128 -> printChat()
+            129 -> openLastSavedFile()
+            130 -> shareLastSavedFile()
+            131 -> copyMessage()
+            132 -> copyCodeBlock()
+            133 -> copyTable()
+            134 -> copyList()
+            135 -> copyQuote()
+            136 -> copySection()
+            137 -> copyHighlightedLink()
+            138 -> shareHighlightedLink()
+            139 -> readMessage()
+            140 -> readSection()
+            141 -> readList()
+            142 -> readTable()
+            143 -> readQuote()
+            144 -> readCodeBlock()
+            145 -> pauseOrResumeReading()
+            146 -> skipReading()
+            147 -> regenerateReply()
+            148 -> continueReply()
+            149 -> replyVersion()
+            150 -> rateReply()
+            151 -> editMessage()
+            152 -> clearTypedText()
+            153 -> deleteLastWord()
+            154 -> copyTypedText()
+            155 -> cutTypedText()
+            156 -> showKeptDraftChoices()
+            157 -> undoTyping()
+            158 -> redoTyping()
+            159 -> caretEdge()
+            160 -> showFindDialog()
+            161 -> imageActionsFromMenu()
+            162 -> showSignInHelp()
+            163 -> showMenuSearch()
+            164 -> showMenuRecent()
+            165 -> showMenuAlphabetical()
+            166 -> showHelp()
         }
     }
 
@@ -7479,6 +7481,117 @@ internal class KeypadLayer(
         )
     }
 
+
+    /**
+     * Turn off all reading tweaks: the page-look toggles
+     * (hide scroll bars, calm motion, and the message, table,
+     * list and quote styling under them) each have their own
+     * menu entry, so undoing a pile of them meant hunting
+     * every one down. This asks first (Cancel focused, right
+     * softkey backs out), then turns them all off at once and
+     * puts line spacing back to its default, applying the
+     * plain page to the main view and any open popup now.
+     * Text size, page zoom and the highlight are left alone:
+     * those are how the phone stays readable, not decoration.
+     * When none are on it says so instead of asking.
+     */
+    private fun confirmResetReadingTweaks() {
+        val tweakPrefs = listOf(
+                App.PREF_HIDE_SCROLL_BARS,
+                App.PREF_CALM_MOTION,
+                App.PREF_UNDERLINE_LINKS,
+                App.PREF_WRAP_CODE_LINES,
+                App.PREF_BOLD_MESSAGE_TEXT,
+                App.PREF_FIT_TABLES,
+                App.PREF_FIT_PICTURES,
+                App.PREF_SPACE_PARAGRAPHS,
+                App.PREF_OUTLINE_MESSAGES,
+                App.PREF_BIGGER_CODE_TEXT,
+                App.PREF_WIDEN_MESSAGES,
+                App.PREF_FOLD_LONG_WORDS,
+                App.PREF_HIDE_PAGE_HEADER,
+                App.PREF_DIM_PICTURES,
+                App.PREF_SHADE_REPLIES,
+                App.PREF_BIGGER_HEADINGS,
+                App.PREF_SHADE_TABLE_HEADINGS,
+                App.PREF_STRIPE_TABLE_ROWS,
+                App.PREF_STICKY_TABLE_HEADINGS,
+                App.PREF_TABLE_GRID_LINES,
+                App.PREF_PAD_TABLE_CELLS,
+                App.PREF_STICKY_TABLE_FIRST_COLUMN,
+                App.PREF_TOP_ALIGN_TABLE_CELLS,
+                App.PREF_BOLD_TABLE_FIRST_COLUMN,
+                App.PREF_BIGGER_TABLE_TEXT,
+                App.PREF_ONE_LINE_TABLE_CELLS,
+                App.PREF_TABULAR_TABLE_NUMBERS,
+                App.PREF_LEFT_ALIGN_TABLE_CELLS,
+                App.PREF_ROOMIER_TABLE_ROWS,
+                App.PREF_SPACE_LIST_ITEMS,
+                App.PREF_INDENT_NESTED_LISTS,
+                App.PREF_STRIPE_LIST_ITEMS,
+                App.PREF_BIGGER_LIST_MARKERS,
+                App.PREF_RULE_BETWEEN_LIST_ITEMS,
+                App.PREF_BAR_BESIDE_QUOTES,
+                App.PREF_SHADE_QUOTES,
+                App.PREF_ITALIC_QUOTES,
+                App.PREF_BIGGER_QUOTES,
+                App.PREF_SPACE_AROUND_QUOTES,
+                App.PREF_BOLD_QUOTES,
+                App.PREF_INDENT_QUOTES,
+                App.PREF_PAD_INSIDE_QUOTES,
+                App.PREF_OUTLINE_QUOTES,
+                App.PREF_LINE_UNDER_QUOTES,
+                App.PREF_LINE_ABOVE_QUOTES,
+                App.PREF_ROUND_CORNERS_QUOTES,
+                App.PREF_SHADOW_UNDER_QUOTES
+        )
+        val onCount = tweakPrefs.count {
+            activity.appPrefs.getBoolean(it, false)
+        } + if (lineSpacing() == LineSpacing.DEFAULT) 0 else 1
+        if (onCount == 0) {
+            toast(
+                activity.getString(
+                    R.string.keypad_reset_reading_tweaks_none
+                )
+            )
+            return
+        }
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_reset_reading_tweaks_title)
+            .setMessage(
+                activity.getString(
+                    R.string.keypad_reset_reading_tweaks_body, onCount
+                )
+            )
+            .setPositiveButton(
+                R.string.keypad_reset_reading_tweaks_confirm
+            ) { _, _ ->
+                val editor = activity.appPrefs.edit()
+                tweakPrefs.forEach { editor.putBoolean(it, false) }
+                editor.putInt(
+                    App.PREF_LINE_SPACING, LineSpacing.DEFAULT
+                )
+                editor.apply()
+                // Scroll bars are a view setting, not page style:
+                // bring them back on the live views too.
+                activity.setHideScrollBars(false)
+                val call = helperJs()
+                activity.webViewOrNull?.evaluateJavascript(call, null)
+                activity.popups.topPopup()
+                    ?.evaluateJavascript(call, null)
+                toast(
+                    activity.getString(
+                        R.string.keypad_reset_reading_tweaks_done
+                    )
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        dialog.focusNegativeButton()
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -7631,7 +7744,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
