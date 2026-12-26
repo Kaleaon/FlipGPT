@@ -346,6 +346,9 @@ internal class KeypadLayer(
     private fun stripeTableRowsEnabled(): Boolean =
         activity.appPrefs.getBoolean(App.PREF_STRIPE_TABLE_ROWS, false)
 
+    private fun stickyTableHeadingsEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_STICKY_TABLE_HEADINGS, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -407,7 +410,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setShadeTableHeadings(" +
             shadeTableHeadingsEnabled() + ");" +
             "\nwindow.__flipgpt.setStripeTableRows(" +
-            stripeTableRowsEnabled() + ");"
+            stripeTableRowsEnabled() + ");" +
+            "\nwindow.__flipgpt.setStickyTableHeadings(" +
+            stickyTableHeadingsEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3167,6 +3172,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_stripe_table_rows_off
                 }
             ),
+            activity.getString(
+                if (stickyTableHeadingsEnabled()) {
+                    R.string.keypad_menu_sticky_table_headings_on
+                } else {
+                    R.string.keypad_menu_sticky_table_headings_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3374,13 +3386,14 @@ internal class KeypadLayer(
             81 -> toggleBiggerHeadings()
             82 -> toggleShadeTableHeadings()
             83 -> toggleStripeTableRows()
-            84 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            84 -> toggleStickyTableHeadings()
+            85 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            85 -> activity.startActivity(
+            86 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3388,7 +3401,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            86 -> activity.startActivity(
+            87 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3397,64 +3410,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            87 -> confirmRestart()
+            88 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            88 -> confirmClearPageCache()
+            89 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            89 -> confirmClearHistory()
+            90 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            90 -> confirmSignOut()
-            91 -> sharePage()
-            92 -> copyPageAddress()
-            93 -> openCopiedAddress()
-            94 -> showBookmarkedChats()
-            95 -> shareChatText()
-            96 -> saveChatText()
-            97 -> saveMessageText()
-            98 -> printChat()
-            99 -> openLastSavedFile()
-            100 -> shareLastSavedFile()
-            101 -> copyMessage()
-            102 -> copyCodeBlock()
-            103 -> copyTable()
-            104 -> copyList()
-            105 -> copyQuote()
-            106 -> copySection()
-            107 -> copyHighlightedLink()
-            108 -> shareHighlightedLink()
-            109 -> readMessage()
-            110 -> readSection()
-            111 -> readList()
-            112 -> readTable()
-            113 -> readQuote()
-            114 -> readCodeBlock()
-            115 -> pauseOrResumeReading()
-            116 -> skipReading()
-            117 -> regenerateReply()
-            118 -> continueReply()
-            119 -> replyVersion()
-            120 -> rateReply()
-            121 -> editMessage()
-            122 -> clearTypedText()
-            123 -> deleteLastWord()
-            124 -> copyTypedText()
-            125 -> cutTypedText()
-            126 -> showKeptDraftChoices()
-            127 -> undoTyping()
-            128 -> redoTyping()
-            129 -> caretEdge()
-            130 -> showFindDialog()
-            131 -> imageActionsFromMenu()
-            132 -> showSignInHelp()
-            133 -> showMenuSearch()
-            134 -> showMenuRecent()
-            135 -> showMenuAlphabetical()
-            136 -> showHelp()
+            91 -> confirmSignOut()
+            92 -> sharePage()
+            93 -> copyPageAddress()
+            94 -> openCopiedAddress()
+            95 -> showBookmarkedChats()
+            96 -> shareChatText()
+            97 -> saveChatText()
+            98 -> saveMessageText()
+            99 -> printChat()
+            100 -> openLastSavedFile()
+            101 -> shareLastSavedFile()
+            102 -> copyMessage()
+            103 -> copyCodeBlock()
+            104 -> copyTable()
+            105 -> copyList()
+            106 -> copyQuote()
+            107 -> copySection()
+            108 -> copyHighlightedLink()
+            109 -> shareHighlightedLink()
+            110 -> readMessage()
+            111 -> readSection()
+            112 -> readList()
+            113 -> readTable()
+            114 -> readQuote()
+            115 -> readCodeBlock()
+            116 -> pauseOrResumeReading()
+            117 -> skipReading()
+            118 -> regenerateReply()
+            119 -> continueReply()
+            120 -> replyVersion()
+            121 -> rateReply()
+            122 -> editMessage()
+            123 -> clearTypedText()
+            124 -> deleteLastWord()
+            125 -> copyTypedText()
+            126 -> cutTypedText()
+            127 -> showKeptDraftChoices()
+            128 -> undoTyping()
+            129 -> redoTyping()
+            130 -> caretEdge()
+            131 -> showFindDialog()
+            132 -> imageActionsFromMenu()
+            133 -> showSignInHelp()
+            134 -> showMenuSearch()
+            135 -> showMenuRecent()
+            136 -> showMenuAlphabetical()
+            137 -> showHelp()
         }
     }
 
@@ -6243,6 +6256,33 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Keep table headings in view: paging down a long table
+     * in a reply leaves its heading row screens above, so
+     * which column a value sits under is guesswork. On pins
+     * the heading row to the top of the table while it
+     * scrolls under it. Off by default, persisted;
+     * helperJs() reapplies it on every key action, and this
+     * applies it to the main page and any open popup now.
+     */
+    private fun toggleStickyTableHeadings() {
+        val next = !stickyTableHeadingsEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_STICKY_TABLE_HEADINGS, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_sticky_table_headings_on_set
+                } else {
+                    R.string.keypad_sticky_table_headings_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -6373,13 +6413,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 133
+        const val MENU_SEARCH_INDEX = 134
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 134
+        const val MENU_RECENT_INDEX = 135
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 135
+        const val MENU_AZ_INDEX = 136
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -6404,7 +6444,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -6479,7 +6519,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 78;
+              var VERSION = 79;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -6502,6 +6542,7 @@ internal class KeypadLayer(
               var biggerHeadings = false;
               var shadeTableHeadings = false;
               var stripeTableRows = false;
+              var stickyTableHeadings = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -6752,7 +6793,22 @@ internal class KeypadLayer(
                   '[data-message-author-role] tbody ' +
                   'tr:nth-child(even) td{' +
                   'background-color:rgba(128,128,128,0.12) ' +
-                  '!important;}' : '');
+                  '!important;}' : '') +
+                  (stickyTableHeadings ?
+                  // Pin a message table's heading row to
+                  // the top while its rows scroll under
+                  // it, so the column names stay in view
+                  // on a long table. The solid background
+                  // stops rows showing through the pinned
+                  // headings; Canvas follows the page
+                  // theme where the WebView knows it, the
+                  // grey is the fallback where it does not.
+                  '[data-message-author-role] thead th{' +
+                  'position:sticky !important;' +
+                  'top:0 !important;' +
+                  'z-index:1 !important;' +
+                  'background-color:#767676 !important;' +
+                  'background-color:Canvas !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -8599,6 +8655,11 @@ internal class KeypadLayer(
                   stripeTableRows = !!on;
                   ensureStyle();
                   return stripeTableRows;
+                },
+                setStickyTableHeadings: function (on) {
+                  stickyTableHeadings = !!on;
+                  ensureStyle();
+                  return stickyTableHeadings;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
