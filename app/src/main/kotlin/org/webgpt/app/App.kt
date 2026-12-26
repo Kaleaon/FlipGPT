@@ -78,5 +78,6 @@ class App : Application() {
         const val PREF_HIDE_SCROLL_BARS = "hide_scroll_bars"
         const val PREF_CALM_MOTION = "calm_page_motion"
         const val PREF_LINE_SPACING = "line_spacing"
+        const val PREF_UNDERLINE_LINKS = "underline_links"
     }
 }

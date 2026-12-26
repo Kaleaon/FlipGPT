@@ -298,6 +298,9 @@ internal class KeypadLayer(
             activity.appPrefs.getInt(App.PREF_LINE_SPACING, LineSpacing.DEFAULT)
         )
 
+    private fun underlineLinksEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_UNDERLINE_LINKS, false)
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -327,7 +330,9 @@ internal class KeypadLayer(
         HELPER_JS + "\nwindow.__flipgpt.setHighlightStyle(" +
             bigHighlightEnabled() + ", '" + highlightColor().hex + "');" +
             "\nwindow.__flipgpt.setCalmMotion(" + calmMotionEnabled() + ");" +
-            "\nwindow.__flipgpt.setLineSpacing(" + lineSpacing() + ");"
+            "\nwindow.__flipgpt.setLineSpacing(" + lineSpacing() + ");" +
+            "\nwindow.__flipgpt.setUnderlineLinks(" +
+            underlineLinksEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -2975,6 +2980,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_line_spacing, lineSpacing()
                 )
             },
+            activity.getString(
+                if (underlineLinksEnabled()) {
+                    R.string.keypad_menu_underline_links_on
+                } else {
+                    R.string.keypad_menu_underline_links_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3166,13 +3178,14 @@ internal class KeypadLayer(
             65 -> toggleHideScrollBars()
             66 -> toggleCalmMotion()
             67 -> cycleLineSpacing()
-            68 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            68 -> toggleUnderlineLinks()
+            69 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            69 -> activity.startActivity(
+            70 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3180,7 +3193,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            70 -> activity.startActivity(
+            71 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3189,64 +3202,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            71 -> confirmRestart()
+            72 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            72 -> confirmClearPageCache()
+            73 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            73 -> confirmClearHistory()
+            74 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            74 -> confirmSignOut()
-            75 -> sharePage()
-            76 -> copyPageAddress()
-            77 -> openCopiedAddress()
-            78 -> showBookmarkedChats()
-            79 -> shareChatText()
-            80 -> saveChatText()
-            81 -> saveMessageText()
-            82 -> printChat()
-            83 -> openLastSavedFile()
-            84 -> shareLastSavedFile()
-            85 -> copyMessage()
-            86 -> copyCodeBlock()
-            87 -> copyTable()
-            88 -> copyList()
-            89 -> copyQuote()
-            90 -> copySection()
-            91 -> copyHighlightedLink()
-            92 -> shareHighlightedLink()
-            93 -> readMessage()
-            94 -> readSection()
-            95 -> readList()
-            96 -> readTable()
-            97 -> readQuote()
-            98 -> readCodeBlock()
-            99 -> pauseOrResumeReading()
-            100 -> skipReading()
-            101 -> regenerateReply()
-            102 -> continueReply()
-            103 -> replyVersion()
-            104 -> rateReply()
-            105 -> editMessage()
-            106 -> clearTypedText()
-            107 -> deleteLastWord()
-            108 -> copyTypedText()
-            109 -> cutTypedText()
-            110 -> showKeptDraftChoices()
-            111 -> undoTyping()
-            112 -> redoTyping()
-            113 -> caretEdge()
-            114 -> showFindDialog()
-            115 -> imageActionsFromMenu()
-            116 -> showSignInHelp()
-            117 -> showMenuSearch()
-            118 -> showMenuRecent()
-            119 -> showMenuAlphabetical()
-            120 -> showHelp()
+            75 -> confirmSignOut()
+            76 -> sharePage()
+            77 -> copyPageAddress()
+            78 -> openCopiedAddress()
+            79 -> showBookmarkedChats()
+            80 -> shareChatText()
+            81 -> saveChatText()
+            82 -> saveMessageText()
+            83 -> printChat()
+            84 -> openLastSavedFile()
+            85 -> shareLastSavedFile()
+            86 -> copyMessage()
+            87 -> copyCodeBlock()
+            88 -> copyTable()
+            89 -> copyList()
+            90 -> copyQuote()
+            91 -> copySection()
+            92 -> copyHighlightedLink()
+            93 -> shareHighlightedLink()
+            94 -> readMessage()
+            95 -> readSection()
+            96 -> readList()
+            97 -> readTable()
+            98 -> readQuote()
+            99 -> readCodeBlock()
+            100 -> pauseOrResumeReading()
+            101 -> skipReading()
+            102 -> regenerateReply()
+            103 -> continueReply()
+            104 -> replyVersion()
+            105 -> rateReply()
+            106 -> editMessage()
+            107 -> clearTypedText()
+            108 -> deleteLastWord()
+            109 -> copyTypedText()
+            110 -> cutTypedText()
+            111 -> showKeptDraftChoices()
+            112 -> undoTyping()
+            113 -> redoTyping()
+            114 -> caretEdge()
+            115 -> showFindDialog()
+            116 -> imageActionsFromMenu()
+            117 -> showSignInHelp()
+            118 -> showMenuSearch()
+            119 -> showMenuRecent()
+            120 -> showMenuAlphabetical()
+            121 -> showHelp()
         }
     }
 
@@ -5584,6 +5597,34 @@ internal class KeypadLayer(
         )
     }
 
+    /**
+     * Underline links in messages: a cited source can differ from
+     * the surrounding words by colour alone, which is easy to miss
+     * on the small screen (and impossible for some eyes), so the
+     * menu underlines every link inside a message. Drawer and menu
+     * links keep their page look — only message links are ruled.
+     * Off by default, persisted; helperJs() reapplies it on every
+     * key action, and this applies it to the main page and any open
+     * popup right away.
+     */
+    private fun toggleUnderlineLinks() {
+        val next = !underlineLinksEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_UNDERLINE_LINKS, next).apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_underline_links_on_set
+                } else {
+                    R.string.keypad_underline_links_off_set
+                }
+            )
+        )
+    }
+
     /** Called from MainActivity.onResume: start watching for finishes. */
     fun startReplyWatch() {
         if (replyWatchRunning) return
@@ -5714,13 +5755,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 117
+        const val MENU_SEARCH_INDEX = 118
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 118
+        const val MENU_RECENT_INDEX = 119
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 119
+        const val MENU_AZ_INDEX = 120
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5745,7 +5786,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -5820,13 +5861,14 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 62;
+              var VERSION = 63;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
               var highlightColor = '#F09609';
               var calmMotion = false;
               var lineSpacing = 0;
+              var underlineLinks = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -5863,7 +5905,15 @@ internal class KeypadLayer(
                   '[data-message-author-role] li,' +
                   '[data-message-author-role] blockquote{' +
                   'line-height:' + (lineSpacing / 100) +
-                  ' !important;}' : '');
+                  ' !important;}' : '') +
+                  (underlineLinks ?
+                  // Message links only: drawer and menu links are
+                  // controls, not citations, and keep their page
+                  // look. Offset keeps the rule clear of descenders.
+                  '[data-message-author-role] a[href]{' +
+                  'text-decoration-line:underline !important;' +
+                  'text-decoration-thickness:1px !important;' +
+                  'text-underline-offset:2px !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -7630,6 +7680,11 @@ internal class KeypadLayer(
                   }
                   ensureStyle();
                   return lineSpacing;
+                },
+                setUnderlineLinks: function (on) {
+                  underlineLinks = !!on;
+                  ensureStyle();
+                  return underlineLinks;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
