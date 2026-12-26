@@ -2877,6 +2877,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_multitap_off
                 }
             ),
+            activity.getString(
+                if (reopenLastChatEnabled()) {
+                    R.string.keypad_menu_reopen_last_on
+                } else {
+                    R.string.keypad_menu_reopen_last_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
@@ -3050,53 +3057,54 @@ internal class KeypadLayer(
             53 -> toggleBigHighlight()
             54 -> cycleHighlightColor()
             55 -> toggleMultiTap()
-            56 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
-            57 -> sharePage()
-            58 -> copyPageAddress()
-            59 -> openCopiedAddress()
-            60 -> showBookmarkedChats()
-            61 -> shareChatText()
-            62 -> saveChatText()
-            63 -> saveMessageText()
-            64 -> printChat()
-            65 -> openLastSavedFile()
-            66 -> shareLastSavedFile()
-            67 -> copyMessage()
-            68 -> copyCodeBlock()
-            69 -> copyTable()
-            70 -> copyList()
-            71 -> copyQuote()
-            72 -> copySection()
-            73 -> copyHighlightedLink()
-            74 -> shareHighlightedLink()
-            75 -> readMessage()
-            76 -> readSection()
-            77 -> readList()
-            78 -> readTable()
-            79 -> readQuote()
-            80 -> readCodeBlock()
-            81 -> pauseOrResumeReading()
-            82 -> skipReading()
-            83 -> regenerateReply()
-            84 -> continueReply()
-            85 -> replyVersion()
-            86 -> rateReply()
-            87 -> editMessage()
-            88 -> clearTypedText()
-            89 -> deleteLastWord()
-            90 -> copyTypedText()
-            91 -> cutTypedText()
-            92 -> showKeptDraftChoices()
-            93 -> undoTyping()
-            94 -> redoTyping()
-            95 -> caretEdge()
-            96 -> showFindDialog()
-            97 -> imageActionsFromMenu()
-            98 -> showSignInHelp()
-            99 -> showMenuSearch()
-            100 -> showMenuRecent()
-            101 -> showMenuAlphabetical()
-            102 -> showHelp()
+            56 -> toggleReopenLastChat()
+            57 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            58 -> sharePage()
+            59 -> copyPageAddress()
+            60 -> openCopiedAddress()
+            61 -> showBookmarkedChats()
+            62 -> shareChatText()
+            63 -> saveChatText()
+            64 -> saveMessageText()
+            65 -> printChat()
+            66 -> openLastSavedFile()
+            67 -> shareLastSavedFile()
+            68 -> copyMessage()
+            69 -> copyCodeBlock()
+            70 -> copyTable()
+            71 -> copyList()
+            72 -> copyQuote()
+            73 -> copySection()
+            74 -> copyHighlightedLink()
+            75 -> shareHighlightedLink()
+            76 -> readMessage()
+            77 -> readSection()
+            78 -> readList()
+            79 -> readTable()
+            80 -> readQuote()
+            81 -> readCodeBlock()
+            82 -> pauseOrResumeReading()
+            83 -> skipReading()
+            84 -> regenerateReply()
+            85 -> continueReply()
+            86 -> replyVersion()
+            87 -> rateReply()
+            88 -> editMessage()
+            89 -> clearTypedText()
+            90 -> deleteLastWord()
+            91 -> copyTypedText()
+            92 -> cutTypedText()
+            93 -> showKeptDraftChoices()
+            94 -> undoTyping()
+            95 -> redoTyping()
+            96 -> caretEdge()
+            97 -> showFindDialog()
+            98 -> imageActionsFromMenu()
+            99 -> showSignInHelp()
+            100 -> showMenuSearch()
+            101 -> showMenuRecent()
+            102 -> showMenuAlphabetical()
+            103 -> showHelp()
         }
     }
 
@@ -4737,6 +4745,44 @@ internal class KeypadLayer(
         )
     }
 
+    private fun reopenLastChatEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true)
+
+    /**
+     * Reopen last chat: whether a fresh launch returns to the chat
+     * that was left lived only in Settings, yet it is the choice to
+     * flip before handing the phone over or starting clean. The
+     * menu toggle writes the same preference the Settings switch
+     * reads. Turning it off forgets the stored address, exactly as
+     * the switch does, so nothing is kept after opting out.
+     * Turning it back on remembers the chat on screen right away
+     * (a real chat address only, via LastChat), so closing the app
+     * without navigating anywhere still reopens this chat instead
+     * of waiting for the next page load to store it.
+     */
+    private fun toggleReopenLastChat() {
+        val next = !reopenLastChatEnabled()
+        activity.appPrefs.edit().apply {
+            putBoolean(App.PREF_REOPEN_LAST_CHAT, next)
+            if (!next) {
+                remove(App.PREF_LAST_CHAT)
+            } else {
+                LastChat.remembered(activity.webViewOrNull?.url)?.let {
+                    putString(App.PREF_LAST_CHAT, it)
+                }
+            }
+        }.apply()
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_reopen_last_on_set
+                } else {
+                    R.string.keypad_reopen_last_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
@@ -5052,13 +5098,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 99
+        const val MENU_SEARCH_INDEX = 100
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 100
+        const val MENU_RECENT_INDEX = 101
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 101
+        const val MENU_AZ_INDEX = 102
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5083,7 +5129,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "settings",
+            "highlight_color", "multitap", "reopen_last_chat", "settings",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
