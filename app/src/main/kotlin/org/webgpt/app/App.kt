@@ -112,5 +112,7 @@ class App : Application() {
             "left_align_table_cells_in_messages"
         const val PREF_ROOMIER_TABLE_ROWS =
             "roomier_table_rows_in_messages"
+        const val PREF_SPACE_LIST_ITEMS =
+            "space_list_items_in_messages"
     }
 }
