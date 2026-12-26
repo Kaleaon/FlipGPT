@@ -104,5 +104,7 @@ class App : Application() {
         const val PREF_BOLD_TABLE_FIRST_COLUMN =
             "bold_table_first_column_in_messages"
         const val PREF_BIGGER_TABLE_TEXT = "bigger_table_text_in_messages"
+        const val PREF_ONE_LINE_TABLE_CELLS =
+            "one_line_table_cells_in_messages"
     }
 }
