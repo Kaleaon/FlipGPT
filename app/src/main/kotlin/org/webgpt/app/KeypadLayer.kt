@@ -2922,6 +2922,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_saved_copies_off
                 }
             ),
+            activity.getString(
+                if (desktopSiteEnabled()) {
+                    R.string.keypad_menu_desktop_site_on
+                } else {
+                    R.string.keypad_menu_desktop_site_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3107,13 +3114,14 @@ internal class KeypadLayer(
             59 -> toggleLoadImages()
             60 -> toggleMediaAutoplay()
             61 -> toggleSavedCopiesFirst()
-            62 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            62 -> toggleDesktopSite()
+            63 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            63 -> activity.startActivity(
+            64 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3121,7 +3129,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            64 -> activity.startActivity(
+            65 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3130,64 +3138,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            65 -> confirmRestart()
+            66 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            66 -> confirmClearPageCache()
+            67 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            67 -> confirmClearHistory()
+            68 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            68 -> confirmSignOut()
-            69 -> sharePage()
-            70 -> copyPageAddress()
-            71 -> openCopiedAddress()
-            72 -> showBookmarkedChats()
-            73 -> shareChatText()
-            74 -> saveChatText()
-            75 -> saveMessageText()
-            76 -> printChat()
-            77 -> openLastSavedFile()
-            78 -> shareLastSavedFile()
-            79 -> copyMessage()
-            80 -> copyCodeBlock()
-            81 -> copyTable()
-            82 -> copyList()
-            83 -> copyQuote()
-            84 -> copySection()
-            85 -> copyHighlightedLink()
-            86 -> shareHighlightedLink()
-            87 -> readMessage()
-            88 -> readSection()
-            89 -> readList()
-            90 -> readTable()
-            91 -> readQuote()
-            92 -> readCodeBlock()
-            93 -> pauseOrResumeReading()
-            94 -> skipReading()
-            95 -> regenerateReply()
-            96 -> continueReply()
-            97 -> replyVersion()
-            98 -> rateReply()
-            99 -> editMessage()
-            100 -> clearTypedText()
-            101 -> deleteLastWord()
-            102 -> copyTypedText()
-            103 -> cutTypedText()
-            104 -> showKeptDraftChoices()
-            105 -> undoTyping()
-            106 -> redoTyping()
-            107 -> caretEdge()
-            108 -> showFindDialog()
-            109 -> imageActionsFromMenu()
-            110 -> showSignInHelp()
-            111 -> showMenuSearch()
-            112 -> showMenuRecent()
-            113 -> showMenuAlphabetical()
-            114 -> showHelp()
+            69 -> confirmSignOut()
+            70 -> sharePage()
+            71 -> copyPageAddress()
+            72 -> openCopiedAddress()
+            73 -> showBookmarkedChats()
+            74 -> shareChatText()
+            75 -> saveChatText()
+            76 -> saveMessageText()
+            77 -> printChat()
+            78 -> openLastSavedFile()
+            79 -> shareLastSavedFile()
+            80 -> copyMessage()
+            81 -> copyCodeBlock()
+            82 -> copyTable()
+            83 -> copyList()
+            84 -> copyQuote()
+            85 -> copySection()
+            86 -> copyHighlightedLink()
+            87 -> shareHighlightedLink()
+            88 -> readMessage()
+            89 -> readSection()
+            90 -> readList()
+            91 -> readTable()
+            92 -> readQuote()
+            93 -> readCodeBlock()
+            94 -> pauseOrResumeReading()
+            95 -> skipReading()
+            96 -> regenerateReply()
+            97 -> continueReply()
+            98 -> replyVersion()
+            99 -> rateReply()
+            100 -> editMessage()
+            101 -> clearTypedText()
+            102 -> deleteLastWord()
+            103 -> copyTypedText()
+            104 -> cutTypedText()
+            105 -> showKeptDraftChoices()
+            106 -> undoTyping()
+            107 -> redoTyping()
+            108 -> caretEdge()
+            109 -> showFindDialog()
+            110 -> imageActionsFromMenu()
+            111 -> showSignInHelp()
+            112 -> showMenuSearch()
+            113 -> showMenuRecent()
+            114 -> showMenuAlphabetical()
+            115 -> showHelp()
         }
     }
 
@@ -5029,6 +5037,39 @@ internal class KeypadLayer(
         )
     }
 
+    private fun desktopSiteEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_DESKTOP_SITE, false)
+
+    /**
+     * Desktop site: the phone layout is what the keypad layer is
+     * tuned for, but it sometimes hides a control the desktop
+     * layout shows. On swaps the user agent for a desktop Chrome
+     * token on the main page and any open popup (popups copy it
+     * at creation, launch applies the remembered choice). The
+     * page on screen is left alone, so toggling never reloads
+     * under a draft or a generating reply -- the toast says
+     * Reload page applies it here. Off by default; desktop pages
+     * are wide and small on this screen, so it is an escape
+     * hatch, not a home.
+     */
+    private fun toggleDesktopSite() {
+        val next = !desktopSiteEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_DESKTOP_SITE, next).apply()
+        val agent = SiteConfig.userAgent(next)
+        activity.webViewOrNull?.settings?.userAgentString = agent
+        activity.popups.topPopup()?.settings?.userAgentString = agent
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_desktop_site_on_set
+                } else {
+                    R.string.keypad_desktop_site_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Restart FlipGPT: Apply & restart was the last Settings
      * action with no menu entry, yet a restart is exactly what
@@ -5498,13 +5539,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 111
+        const val MENU_SEARCH_INDEX = 112
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 112
+        const val MENU_RECENT_INDEX = 113
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 113
+        const val MENU_AZ_INDEX = 114
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5529,7 +5570,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",

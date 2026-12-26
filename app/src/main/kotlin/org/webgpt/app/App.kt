@@ -72,5 +72,6 @@ class App : Application() {
         const val PREF_LOAD_IMAGES = "load_page_images"
         const val PREF_MEDIA_AUTOPLAY = "media_autoplay"
         const val PREF_SAVED_COPIES_FIRST = "saved_copies_first"
+        const val PREF_DESKTOP_SITE = "desktop_site"
     }
 }

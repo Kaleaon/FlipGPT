@@ -450,7 +450,14 @@ class MainActivity : Activity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
 
-            userAgentString = SiteConfig.USER_AGENT
+            // Desktop site (menu toggle): off by default, so the
+            // phone layout the keypad layer is tuned for loads.
+            // On asks for the desktop layout instead -- the way
+            // in when the phone layout hides a control. Popups
+            // copy this from the main page at creation.
+            userAgentString = SiteConfig.userAgent(
+                appPrefs.getBoolean(App.PREF_DESKTOP_SITE, false)
+            )
 
             useWideViewPort = true
             loadWithOverviewMode = true

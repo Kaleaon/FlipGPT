@@ -32,6 +32,19 @@ object SiteConfig {
             "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     /**
+     * Desktop Chrome token for the menu's Desktop site toggle: the
+     * escape hatch when the phone layout hides a control the keypad
+     * layer needs. No "wv" token either, for the same reason as above.
+     */
+    const val DESKTOP_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    /** The user agent for the remembered Desktop site choice. */
+    fun userAgent(desktopSite: Boolean): String =
+        if (desktopSite) DESKTOP_USER_AGENT else USER_AGENT
+
+    /**
      * Sent with every top-level load. An empty X-Requested-With stops the
      * WebView from announcing the app package, which makes ChatGPT show its
      * "install the app" banner.
