@@ -108,5 +108,7 @@ class App : Application() {
             "one_line_table_cells_in_messages"
         const val PREF_TABULAR_TABLE_NUMBERS =
             "tabular_table_numbers_in_messages"
+        const val PREF_LEFT_ALIGN_TABLE_CELLS =
+            "left_align_table_cells_in_messages"
     }
 }
