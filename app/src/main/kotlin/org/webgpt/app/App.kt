@@ -95,5 +95,6 @@ class App : Application() {
         const val PREF_SHADE_TABLE_HEADINGS = "shade_table_headings_in_messages"
         const val PREF_STRIPE_TABLE_ROWS = "stripe_table_rows_in_messages"
         const val PREF_STICKY_TABLE_HEADINGS = "sticky_table_headings_in_messages"
+        const val PREF_TABLE_GRID_LINES = "table_grid_lines_in_messages"
     }
 }
