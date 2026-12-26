@@ -221,6 +221,13 @@ internal class WebClients(private val activity: MainActivity) {
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
             recoveryReloadPending = false
+            if (activity.clearHistoryWhenSignOutPageFinishes &&
+                !url.isNullOrEmpty() && url != "about:blank"
+            ) {
+                activity.clearHistoryWhenSignOutPageFinishes = false
+                lastSiteUrl = null
+                view.clearHistory()
+            }
             // A finished load marks this launch as non-crashing.
             CrashTracker.reset()
             CookieManager.getInstance().flush()

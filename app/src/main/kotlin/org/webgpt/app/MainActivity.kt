@@ -63,6 +63,14 @@ class MainActivity : Activity() {
      */
     internal var preserveLastChatOnHome = false
 
+    /**
+     * True from a local sign-out (menu, Sign out on this phone)
+     * until the signed-out page finishes loading: clearing the
+     * Back trail before that load would leave the signed-in chat
+     * one Back press away, so WebClients clears it on finish.
+     */
+    internal var clearHistoryWhenSignOutPageFinishes = false
+
     internal val share = ShareHandler(this)
 
     /** Popup windows (sign-in chain, share menus, external links). */

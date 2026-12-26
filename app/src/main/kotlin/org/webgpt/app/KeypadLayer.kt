@@ -20,7 +20,9 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
@@ -2904,6 +2906,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_restart),
             activity.getString(R.string.keypad_menu_clear_cache),
             activity.getString(R.string.keypad_menu_clear_history),
+            activity.getString(R.string.keypad_menu_sign_out),
             activity.getString(R.string.keypad_menu_share),
             activity.getString(R.string.keypad_menu_copy_address),
             activity.getString(R.string.keypad_menu_open_address),
@@ -3111,52 +3114,55 @@ internal class KeypadLayer(
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
             64 -> confirmClearHistory()
-            65 -> sharePage()
-            66 -> copyPageAddress()
-            67 -> openCopiedAddress()
-            68 -> showBookmarkedChats()
-            69 -> shareChatText()
-            70 -> saveChatText()
-            71 -> saveMessageText()
-            72 -> printChat()
-            73 -> openLastSavedFile()
-            74 -> shareLastSavedFile()
-            75 -> copyMessage()
-            76 -> copyCodeBlock()
-            77 -> copyTable()
-            78 -> copyList()
-            79 -> copyQuote()
-            80 -> copySection()
-            81 -> copyHighlightedLink()
-            82 -> shareHighlightedLink()
-            83 -> readMessage()
-            84 -> readSection()
-            85 -> readList()
-            86 -> readTable()
-            87 -> readQuote()
-            88 -> readCodeBlock()
-            89 -> pauseOrResumeReading()
-            90 -> skipReading()
-            91 -> regenerateReply()
-            92 -> continueReply()
-            93 -> replyVersion()
-            94 -> rateReply()
-            95 -> editMessage()
-            96 -> clearTypedText()
-            97 -> deleteLastWord()
-            98 -> copyTypedText()
-            99 -> cutTypedText()
-            100 -> showKeptDraftChoices()
-            101 -> undoTyping()
-            102 -> redoTyping()
-            103 -> caretEdge()
-            104 -> showFindDialog()
-            105 -> imageActionsFromMenu()
-            106 -> showSignInHelp()
-            107 -> showMenuSearch()
-            108 -> showMenuRecent()
-            109 -> showMenuAlphabetical()
-            110 -> showHelp()
+            // Signing out locally is the last privacy step: cookies
+            // and site storage go, account chats stay on the account.
+            65 -> confirmSignOut()
+            66 -> sharePage()
+            67 -> copyPageAddress()
+            68 -> openCopiedAddress()
+            69 -> showBookmarkedChats()
+            70 -> shareChatText()
+            71 -> saveChatText()
+            72 -> saveMessageText()
+            73 -> printChat()
+            74 -> openLastSavedFile()
+            75 -> shareLastSavedFile()
+            76 -> copyMessage()
+            77 -> copyCodeBlock()
+            78 -> copyTable()
+            79 -> copyList()
+            80 -> copyQuote()
+            81 -> copySection()
+            82 -> copyHighlightedLink()
+            83 -> shareHighlightedLink()
+            84 -> readMessage()
+            85 -> readSection()
+            86 -> readList()
+            87 -> readTable()
+            88 -> readQuote()
+            89 -> readCodeBlock()
+            90 -> pauseOrResumeReading()
+            91 -> skipReading()
+            92 -> regenerateReply()
+            93 -> continueReply()
+            94 -> replyVersion()
+            95 -> rateReply()
+            96 -> editMessage()
+            97 -> clearTypedText()
+            98 -> deleteLastWord()
+            99 -> copyTypedText()
+            100 -> cutTypedText()
+            101 -> showKeptDraftChoices()
+            102 -> undoTyping()
+            103 -> redoTyping()
+            104 -> caretEdge()
+            105 -> showFindDialog()
+            106 -> imageActionsFromMenu()
+            107 -> showSignInHelp()
+            108 -> showMenuSearch()
+            109 -> showMenuRecent()
+            110 -> showMenuAlphabetical()
+            111 -> showHelp()
         }
     }
 
@@ -4984,6 +4990,69 @@ internal class KeypadLayer(
     }
 
     /**
+     * Sign out on this phone: the page's own sign-out sits in the
+     * account menu, which needs the drawer and the profile control
+     * to step through — and it is no help at all when the session
+     * itself is wedged, or when the phone is about to change hands.
+     * This removes every cookie and all site storage locally, so
+     * the next page load starts signed out, and forgets the
+     * reopen-last-chat address. Nothing is deleted from the
+     * account: chats stay there for the next sign-in, and
+     * FlipGPT's own settings, bookmarks and kept draft stay on the
+     * phone. Asks first with Cancel focused — signing back in on a
+     * keypad is real work — and refuses while typing, like Clear
+     * page cache. Any open popup (a sign-in chain) is closed, the
+     * Back trail is dropped once the signed-out page lands (see
+     * MainActivity.clearHistoryWhenSignOutPageFinishes), and a
+     * generating reply or paused draft is not kept.
+     */
+    private fun confirmSignOut() {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.isEditing();") { value ->
+            if (value == "true") {
+                toast(activity.getString(R.string.keypad_sign_out_typing))
+            } else {
+                val dialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.keypad_sign_out_title)
+                    .setMessage(R.string.keypad_sign_out_body)
+                    .setPositiveButton(R.string.keypad_sign_out_confirm) { _, _ ->
+                        commitPending()
+                        while (activity.popups.closeTop()) {
+                            // Close every popup, not just the top one.
+                        }
+                        val main = activity.webViewOrNull
+                        if (main != null) {
+                            main.stopLoading()
+                            activity.preserveLastChatOnHome = false
+                            activity.appPrefs.edit()
+                                .remove(App.PREF_LAST_CHAT)
+                                .apply()
+                            WebStorage.getInstance().deleteAllData()
+                            CookieManager.getInstance().removeAllCookies {
+                                CookieManager.getInstance().flush()
+                                main.post {
+                                    activity.clearHistoryWhenSignOutPageFinishes = true
+                                    main.clearHistory()
+                                    main.loadSiteUrl(SiteConfig.HOME_URL)
+                                    toast(
+                                        activity.getString(
+                                            R.string.keypad_sign_out_done
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .create()
+                dialog.rightSoftkeyIsBack()
+                dialog.show()
+                dialog.focusNegativeButton()
+            }
+        }
+    }
+
+    /**
      * Reading speed: the phone voice at its default pace is too fast
      * for code and tables and too slow for a long prose answer, and
      * there is no slider to drag on a keypad. Cycles 75-150 percent,
@@ -5298,13 +5367,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 107
+        const val MENU_SEARCH_INDEX = 108
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 108
+        const val MENU_RECENT_INDEX = 109
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 109
+        const val MENU_AZ_INDEX = 110
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5329,7 +5398,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
