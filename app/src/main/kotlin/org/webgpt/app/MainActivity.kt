@@ -424,7 +424,20 @@ class MainActivity : Activity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
 
-            cacheMode = WebSettings.LOAD_DEFAULT
+            // Use saved page copies first (menu toggle): off by
+            // default, so pages follow the usual freshness rules.
+            // On serves the saved copies of page files even when
+            // they are past their freshness date, fetching only
+            // what was never saved -- faster and cheaper on a
+            // slow or metered connection, at the risk of an old
+            // page shell until it is turned off again.
+            cacheMode = if (
+                appPrefs.getBoolean(App.PREF_SAVED_COPIES_FIRST, false)
+            ) {
+                WebSettings.LOAD_CACHE_ELSE_NETWORK
+            } else {
+                WebSettings.LOAD_DEFAULT
+            }
             // Page media plays by itself (menu toggle): on by
             // default, as before, so page voice and generated
             // audio just play. Off asks the page to wait for a

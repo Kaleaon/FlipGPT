@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebStorage
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
@@ -2914,6 +2915,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_media_autoplay_off
                 }
             ),
+            activity.getString(
+                if (savedCopiesFirstEnabled()) {
+                    R.string.keypad_menu_saved_copies_on
+                } else {
+                    R.string.keypad_menu_saved_copies_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
             activity.getString(R.string.keypad_menu_webview_provider),
@@ -3098,13 +3106,14 @@ internal class KeypadLayer(
             58 -> toggleWebViewOptimize()
             59 -> toggleLoadImages()
             60 -> toggleMediaAutoplay()
-            61 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            61 -> toggleSavedCopiesFirst()
+            62 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            62 -> activity.startActivity(
+            63 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3112,7 +3121,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            63 -> activity.startActivity(
+            64 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3121,64 +3130,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            64 -> confirmRestart()
+            65 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            65 -> confirmClearPageCache()
+            66 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            66 -> confirmClearHistory()
+            67 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            67 -> confirmSignOut()
-            68 -> sharePage()
-            69 -> copyPageAddress()
-            70 -> openCopiedAddress()
-            71 -> showBookmarkedChats()
-            72 -> shareChatText()
-            73 -> saveChatText()
-            74 -> saveMessageText()
-            75 -> printChat()
-            76 -> openLastSavedFile()
-            77 -> shareLastSavedFile()
-            78 -> copyMessage()
-            79 -> copyCodeBlock()
-            80 -> copyTable()
-            81 -> copyList()
-            82 -> copyQuote()
-            83 -> copySection()
-            84 -> copyHighlightedLink()
-            85 -> shareHighlightedLink()
-            86 -> readMessage()
-            87 -> readSection()
-            88 -> readList()
-            89 -> readTable()
-            90 -> readQuote()
-            91 -> readCodeBlock()
-            92 -> pauseOrResumeReading()
-            93 -> skipReading()
-            94 -> regenerateReply()
-            95 -> continueReply()
-            96 -> replyVersion()
-            97 -> rateReply()
-            98 -> editMessage()
-            99 -> clearTypedText()
-            100 -> deleteLastWord()
-            101 -> copyTypedText()
-            102 -> cutTypedText()
-            103 -> showKeptDraftChoices()
-            104 -> undoTyping()
-            105 -> redoTyping()
-            106 -> caretEdge()
-            107 -> showFindDialog()
-            108 -> imageActionsFromMenu()
-            109 -> showSignInHelp()
-            110 -> showMenuSearch()
-            111 -> showMenuRecent()
-            112 -> showMenuAlphabetical()
-            113 -> showHelp()
+            68 -> confirmSignOut()
+            69 -> sharePage()
+            70 -> copyPageAddress()
+            71 -> openCopiedAddress()
+            72 -> showBookmarkedChats()
+            73 -> shareChatText()
+            74 -> saveChatText()
+            75 -> saveMessageText()
+            76 -> printChat()
+            77 -> openLastSavedFile()
+            78 -> shareLastSavedFile()
+            79 -> copyMessage()
+            80 -> copyCodeBlock()
+            81 -> copyTable()
+            82 -> copyList()
+            83 -> copyQuote()
+            84 -> copySection()
+            85 -> copyHighlightedLink()
+            86 -> shareHighlightedLink()
+            87 -> readMessage()
+            88 -> readSection()
+            89 -> readList()
+            90 -> readTable()
+            91 -> readQuote()
+            92 -> readCodeBlock()
+            93 -> pauseOrResumeReading()
+            94 -> skipReading()
+            95 -> regenerateReply()
+            96 -> continueReply()
+            97 -> replyVersion()
+            98 -> rateReply()
+            99 -> editMessage()
+            100 -> clearTypedText()
+            101 -> deleteLastWord()
+            102 -> copyTypedText()
+            103 -> cutTypedText()
+            104 -> showKeptDraftChoices()
+            105 -> undoTyping()
+            106 -> redoTyping()
+            107 -> caretEdge()
+            108 -> showFindDialog()
+            109 -> imageActionsFromMenu()
+            110 -> showSignInHelp()
+            111 -> showMenuSearch()
+            112 -> showMenuRecent()
+            113 -> showMenuAlphabetical()
+            114 -> showHelp()
         }
     }
 
@@ -4981,6 +4990,45 @@ internal class KeypadLayer(
         )
     }
 
+    private fun savedCopiesFirstEnabled(): Boolean =
+        activity.appPrefs.getBoolean(App.PREF_SAVED_COPIES_FIRST, false)
+
+    /**
+     * Use saved page copies first: on a slow or metered
+     * connection the page files (scripts, styles) are fetched
+     * fresh again and again, yet the WebView already holds
+     * saved copies of them. On serves those copies even past
+     * their freshness date and fetches only what was never
+     * saved, on the main page and any open popup (popups copy
+     * it at creation); chat messages themselves still come
+     * from the account. The page on screen is left alone, so
+     * toggling never reloads under a draft or a generating
+     * reply -- the toast says Reload page applies it here,
+     * and turning it off plus Clear page cache is the way
+     * out if the page ever looks old. Off by default.
+     */
+    private fun toggleSavedCopiesFirst() {
+        val next = !savedCopiesFirstEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_SAVED_COPIES_FIRST, next).apply()
+        val mode = if (next) {
+            WebSettings.LOAD_CACHE_ELSE_NETWORK
+        } else {
+            WebSettings.LOAD_DEFAULT
+        }
+        activity.webViewOrNull?.settings?.cacheMode = mode
+        activity.popups.topPopup()?.settings?.cacheMode = mode
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_saved_copies_on_set
+                } else {
+                    R.string.keypad_saved_copies_off_set
+                }
+            )
+        )
+    }
+
     /**
      * Restart FlipGPT: Apply & restart was the last Settings
      * action with no menu entry, yet a restart is exactly what
@@ -5450,13 +5498,13 @@ internal class KeypadLayer(
         const val MENU_DISMISS_WAIT_MS = 350L
 
         /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 110
+        const val MENU_SEARCH_INDEX = 111
 
         /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 111
+        const val MENU_RECENT_INDEX = 112
 
         /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 112
+        const val MENU_AZ_INDEX = 113
 
         /**
          * Stable key of every menu entry, in menuItems() order —
@@ -5481,7 +5529,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",

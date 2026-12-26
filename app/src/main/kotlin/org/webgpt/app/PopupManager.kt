@@ -15,7 +15,6 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.util.Locale
@@ -81,7 +80,10 @@ internal class PopupManager(private val activity: MainActivity) {
             builtInZoomControls = true
             setSupportZoom(true)
             displayZoomControls = false
-            cacheMode = WebSettings.LOAD_DEFAULT
+            // Same Use saved page copies choice as the main page,
+            // so a popup does not quietly fetch fresh copies the
+            // menu asked to save data on.
+            cacheMode = mainView.settings.cacheMode
             allowFileAccess = false
             allowContentAccess = false
         }
