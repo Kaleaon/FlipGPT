@@ -120,5 +120,7 @@ class App : Application() {
             "stripe_list_items_in_messages"
         const val PREF_BIGGER_LIST_MARKERS =
             "bigger_list_markers_in_messages"
+        const val PREF_RULE_BETWEEN_LIST_ITEMS =
+            "rule_between_list_items_in_messages"
     }
 }
