@@ -7349,15 +7349,6 @@ internal class KeypadLayer(
         const val MULTI_TAP_WINDOW_MS = 1_200L
         const val MENU_DISMISS_WAIT_MS = 350L
 
-        /** Position of "Find a menu action" in the main menu. */
-        const val MENU_SEARCH_INDEX = 155
-
-        /** Position of "Recent actions" in the main menu. */
-        const val MENU_RECENT_INDEX = 156
-
-        /** Position of "All menu actions A-Z" in the main menu. */
-        const val MENU_AZ_INDEX = 157
-
         /**
          * Stable key of every menu entry, in menuItems() order —
          * the Recent actions list is stored by these keys, never by
@@ -7391,6 +7382,20 @@ internal class KeypadLayer(
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
             "signin", "find_action", "recent", "az", "help",
         )
+
+        /**
+         * Positions of the three menu doorways, derived from
+         * their stable keys above rather than written as numbers:
+         * the hand-kept numbers had drifted one entry low, so
+         * search hid Sign-in help instead of itself, the A-Z
+         * list hid Recent actions and listed itself, and choosing
+         * A-Z was recorded into Recent. Deriving them means
+         * inserting a menu entry can never drift them again.
+         */
+        val MENU_SEARCH_INDEX = MENU_ACTION_KEYS.indexOf("find_action")
+        val MENU_RECENT_INDEX = MENU_ACTION_KEYS.indexOf("recent")
+        val MENU_AZ_INDEX = MENU_ACTION_KEYS.indexOf("az")
+
         const val REPLY_POLL_MS = 2_500L
 
         /** "draft:<chars>" token in the helper's backState answer. */
