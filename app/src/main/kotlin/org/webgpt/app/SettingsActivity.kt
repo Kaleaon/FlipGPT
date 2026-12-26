@@ -97,7 +97,16 @@ class SettingsActivity : Activity() {
         // the update button with the check already running, instead
         // of making the user step down the screen to it. Only on a
         // fresh create, so a recreation does not re-check.
-        if (savedInstanceState == null &&
+        // Arrived from the menu's WebView provider entry: open
+        // the picker straight away instead of landing on its
+        // button. Fresh create only, like the update check, and
+        // it wins if both extras somehow arrive together.
+        val openWebViewManager = savedInstanceState == null &&
+            intent.getBooleanExtra(EXTRA_WEBVIEW_MANAGER, false)
+        if (openWebViewManager) {
+            webViewManagerButton.post { showWebViewManager() }
+        }
+        if (!openWebViewManager && savedInstanceState == null &&
             intent.getBooleanExtra(EXTRA_CHECK_UPDATES, false)
         ) {
             checkUpdateButton.post {
@@ -112,6 +121,9 @@ class SettingsActivity : Activity() {
 
         /** Menu entry asks Settings to run the update check on arrival. */
         const val EXTRA_CHECK_UPDATES = "check_updates"
+
+        /** Menu entry asks Settings to open the WebView picker on arrival. */
+        const val EXTRA_WEBVIEW_MANAGER = "webview_manager"
     }
 
     /**
