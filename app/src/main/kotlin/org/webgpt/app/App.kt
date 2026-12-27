@@ -178,5 +178,7 @@ class App : Application() {
             "line_under_headings_in_messages"
         const val PREF_LINE_ABOVE_HEADINGS =
             "line_above_headings_in_messages"
+        const val PREF_BAR_BESIDE_HEADINGS =
+            "bar_beside_headings_in_messages"
     }
 }
