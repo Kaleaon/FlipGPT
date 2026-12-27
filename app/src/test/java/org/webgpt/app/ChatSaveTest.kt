@@ -103,6 +103,22 @@ class ChatSaveTest {
     }
 
     @Test
+    fun listFileIsNamedApartFromChatMessageSectionCodeAndTable() {
+        assertEquals(
+            "flipgpt-list-Flip phone ideas-20261227-083000.txt",
+            ChatSave.listFileName("Flip phone: ideas?", "20261227-083000"),
+        )
+        assertEquals(
+            "flipgpt-list-20261227-083000.txt",
+            ChatSave.listFileName("ChatGPT", "20261227-083000"),
+        )
+        assertEquals(
+            "flipgpt-list-20261227-083000.txt",
+            ChatSave.listFileName(null, "20261227-083000"),
+        )
+    }
+
+    @Test
     fun longTitleIsCutButStampSurvives() {
         val name = ChatSave.fileName("x".repeat(200), "20261224-115000")
         assertTrue(name.endsWith("-20261224-115000.txt"))
