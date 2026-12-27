@@ -2786,6 +2786,58 @@ internal class KeypadLayer(
         }
     }
 
+
+    /**
+     * Jump to the next/previous formula in the conversation.
+     * Formulas could be copied, shared, saved and read aloud, but
+     * reaching a specific older one meant paging through the
+     * thread, and those actions need the cursor on the right one.
+     * Landing on the formula itself makes them take exactly that
+     * one; the toast names its LaTeX source. A MathML element
+     * inside a KaTeX block is that same formula, not a second stop.
+     */
+    private fun jumpFormula(dir: Int) {
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.jumpFormula(" + dir + ");"
+        ) { value ->
+            val result = parseJsString(value).orEmpty()
+            val head = result.substringBefore('\n')
+            val parts = head.split("/")
+            when {
+                parts.size == 2 -> {
+                    val index = parts[0].toIntOrNull()
+                    val total = parts[1].toIntOrNull()
+                    val title = result.substringAfter('\n', "").trim()
+                    if (index != null && total != null) {
+                        toast(
+                            if (title.isEmpty()) {
+                                activity.getString(
+                                    R.string.keypad_formula_position,
+                                    index, total,
+                                )
+                            } else {
+                                activity.getString(
+                                    R.string.keypad_formula_position_title,
+                                    index, total, title,
+                                )
+                            }
+                        )
+                    }
+                }
+                result == "first" ->
+                    toast(activity.getString(R.string.keypad_formula_first))
+                result == "last" ->
+                    toast(activity.getString(R.string.keypad_formula_last))
+                result == "menu" ->
+                    toast(activity.getString(R.string.keypad_formula_menu_open))
+                result == "editing" ->
+                    toast(activity.getString(R.string.keypad_formula_typing))
+                else -> toast(activity.getString(R.string.keypad_formula_none))
+            }
+        }
+    }
+
     /**
      * Mark the current reading place, or return to it. All the
      * Next/Previous jumps make it easy to leave a spot in a long
@@ -3336,6 +3388,8 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_previous_quote),
             activity.getString(R.string.keypad_menu_next_paragraph),
             activity.getString(R.string.keypad_menu_previous_paragraph),
+            activity.getString(R.string.keypad_menu_next_formula),
+            activity.getString(R.string.keypad_menu_previous_formula),
             activity.getString(R.string.keypad_menu_mark_place),
             activity.getString(R.string.keypad_menu_return_place),
             activity.getString(R.string.keypad_menu_where),
@@ -4233,120 +4287,122 @@ internal class KeypadLayer(
             36 -> jumpQuote(-1)
             37 -> jumpParagraph(1)
             38 -> jumpParagraph(-1)
-            39 -> markPlace()
-            40 -> returnToMarkedPlace()
-            41 -> whereAmI()
-            42 -> targetView()?.reload()
-            43 -> goForward()
-            44 -> stopLoadingPage()
-            45 -> cycleTextSize()
-            46 -> cyclePageZoom()
-            47 -> cycleScrollAmount()
-            48 -> toggleVolumeScroll()
-            49 -> cycleReadingSpeed()
-            50 -> cycleReadingPitch()
-            51 -> toggleKeepScreenOn()
-            52 -> cycleScreenBrightness()
-            53 -> toggleBuzzOnReply()
-            54 -> toggleAutoReadReply()
-            55 -> toggleBigHighlight()
-            56 -> cycleHighlightColor()
-            57 -> toggleMultiTap()
-            58 -> toggleReopenLastChat()
-            59 -> toggleLoadingProgress()
-            60 -> toggleWebViewOptimize()
-            61 -> toggleLoadImages()
-            62 -> toggleMediaAutoplay()
-            63 -> toggleSavedCopiesFirst()
-            64 -> toggleDesktopSite()
-            65 -> toggleHideStatusBar()
-            66 -> toggleLockUpright()
-            67 -> toggleHideScrollBars()
-            68 -> toggleCalmMotion()
-            69 -> cycleLineSpacing()
-            70 -> toggleUnderlineLinks()
-            71 -> toggleWrapCodeLines()
-            72 -> toggleBoldMessageText()
-            73 -> toggleFitTables()
-            74 -> toggleFitPictures()
-            75 -> toggleSpaceParagraphs()
-            76 -> toggleOutlineMessages()
-            77 -> toggleBiggerCodeText()
-            78 -> toggleWidenMessages()
-            79 -> toggleFoldLongWords()
-            80 -> toggleHidePageHeader()
-            81 -> toggleDimPictures()
-            82 -> toggleShadeReplies()
-            83 -> toggleBiggerHeadings()
-            84 -> toggleShadeTableHeadings()
-            85 -> toggleStripeTableRows()
-            86 -> toggleStickyTableHeadings()
-            87 -> toggleTableGridLines()
-            88 -> togglePadTableCells()
-            89 -> toggleStickyTableFirstColumn()
-            90 -> toggleTopAlignTableCells()
-            91 -> toggleBoldTableFirstColumn()
-            92 -> toggleBiggerTableText()
-            93 -> toggleOneLineTableCells()
-            94 -> toggleTabularTableNumbers()
-            95 -> toggleLeftAlignTableCells()
-            96 -> toggleRoomierTableRows()
-            97 -> toggleSpaceListItems()
-            98 -> toggleIndentNestedLists()
-            99 -> toggleStripeListItems()
-            100 -> toggleBiggerListMarkers()
-            101 -> toggleRuleBetweenListItems()
-            102 -> toggleBarBesideQuotes()
-            103 -> toggleShadeQuotes()
-            104 -> toggleItalicQuotes()
-            105 -> toggleBiggerQuotes()
-            106 -> toggleSpaceAroundQuotes()
-            107 -> toggleBoldQuotes()
-            108 -> toggleIndentQuotes()
-            109 -> togglePadInsideQuotes()
-            110 -> toggleOutlineQuotes()
-            111 -> toggleLineUnderQuotes()
-            112 -> toggleLineAboveQuotes()
-            113 -> toggleRoundCornersQuotes()
-            114 -> toggleShadowUnderQuotes()
-            115 -> toggleShadeCodeBlocks()
-            116 -> toggleOutlineCodeBlocks()
-            117 -> toggleShadowCodeBlocks()
-            118 -> toggleSpaceAroundCodeBlocks()
-            119 -> togglePadInsideCodeBlocks()
-            120 -> toggleRoundCornersCodeBlocks()
-            121 -> toggleIndentCodeBlocks()
-            122 -> toggleBarBesideCodeBlocks()
-            123 -> toggleLineUnderCodeBlocks()
-            124 -> toggleLineAboveCodeBlocks()
-            125 -> toggleRightLineCodeBlocks()
-            126 -> toggleSpaceAboveHeadings()
-            127 -> toggleSpaceBelowHeadings()
-            128 -> toggleLineUnderHeadings()
-            129 -> toggleLineAboveHeadings()
-            130 -> toggleBarBesideHeadings()
-            131 -> toggleRightLineHeadings()
-            132 -> toggleOutlineHeadings()
-            133 -> toggleShadeHeadings()
-            134 -> toggleShadowHeadings()
-            135 -> toggleCenterHeadings()
-            136 -> toggleUnderlineHeadings()
-            137 -> toggleUppercaseHeadings()
-            138 -> toggleSpaceHeadingLetters()
-            139 -> toggleItalicHeadings()
-            140 -> toggleBoldHeadings()
-            141 -> togglePadInsideHeadings()
-            142 -> toggleRoundCornersHeadings()
-            143 -> toggleIndentHeadings()
-            144 -> toggleSpaceHeadingWords()
-            145 -> confirmResetReadingTweaks()
-            146 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            39 -> jumpFormula(1)
+            40 -> jumpFormula(-1)
+            41 -> markPlace()
+            42 -> returnToMarkedPlace()
+            43 -> whereAmI()
+            44 -> targetView()?.reload()
+            45 -> goForward()
+            46 -> stopLoadingPage()
+            47 -> cycleTextSize()
+            48 -> cyclePageZoom()
+            49 -> cycleScrollAmount()
+            50 -> toggleVolumeScroll()
+            51 -> cycleReadingSpeed()
+            52 -> cycleReadingPitch()
+            53 -> toggleKeepScreenOn()
+            54 -> cycleScreenBrightness()
+            55 -> toggleBuzzOnReply()
+            56 -> toggleAutoReadReply()
+            57 -> toggleBigHighlight()
+            58 -> cycleHighlightColor()
+            59 -> toggleMultiTap()
+            60 -> toggleReopenLastChat()
+            61 -> toggleLoadingProgress()
+            62 -> toggleWebViewOptimize()
+            63 -> toggleLoadImages()
+            64 -> toggleMediaAutoplay()
+            65 -> toggleSavedCopiesFirst()
+            66 -> toggleDesktopSite()
+            67 -> toggleHideStatusBar()
+            68 -> toggleLockUpright()
+            69 -> toggleHideScrollBars()
+            70 -> toggleCalmMotion()
+            71 -> cycleLineSpacing()
+            72 -> toggleUnderlineLinks()
+            73 -> toggleWrapCodeLines()
+            74 -> toggleBoldMessageText()
+            75 -> toggleFitTables()
+            76 -> toggleFitPictures()
+            77 -> toggleSpaceParagraphs()
+            78 -> toggleOutlineMessages()
+            79 -> toggleBiggerCodeText()
+            80 -> toggleWidenMessages()
+            81 -> toggleFoldLongWords()
+            82 -> toggleHidePageHeader()
+            83 -> toggleDimPictures()
+            84 -> toggleShadeReplies()
+            85 -> toggleBiggerHeadings()
+            86 -> toggleShadeTableHeadings()
+            87 -> toggleStripeTableRows()
+            88 -> toggleStickyTableHeadings()
+            89 -> toggleTableGridLines()
+            90 -> togglePadTableCells()
+            91 -> toggleStickyTableFirstColumn()
+            92 -> toggleTopAlignTableCells()
+            93 -> toggleBoldTableFirstColumn()
+            94 -> toggleBiggerTableText()
+            95 -> toggleOneLineTableCells()
+            96 -> toggleTabularTableNumbers()
+            97 -> toggleLeftAlignTableCells()
+            98 -> toggleRoomierTableRows()
+            99 -> toggleSpaceListItems()
+            100 -> toggleIndentNestedLists()
+            101 -> toggleStripeListItems()
+            102 -> toggleBiggerListMarkers()
+            103 -> toggleRuleBetweenListItems()
+            104 -> toggleBarBesideQuotes()
+            105 -> toggleShadeQuotes()
+            106 -> toggleItalicQuotes()
+            107 -> toggleBiggerQuotes()
+            108 -> toggleSpaceAroundQuotes()
+            109 -> toggleBoldQuotes()
+            110 -> toggleIndentQuotes()
+            111 -> togglePadInsideQuotes()
+            112 -> toggleOutlineQuotes()
+            113 -> toggleLineUnderQuotes()
+            114 -> toggleLineAboveQuotes()
+            115 -> toggleRoundCornersQuotes()
+            116 -> toggleShadowUnderQuotes()
+            117 -> toggleShadeCodeBlocks()
+            118 -> toggleOutlineCodeBlocks()
+            119 -> toggleShadowCodeBlocks()
+            120 -> toggleSpaceAroundCodeBlocks()
+            121 -> togglePadInsideCodeBlocks()
+            122 -> toggleRoundCornersCodeBlocks()
+            123 -> toggleIndentCodeBlocks()
+            124 -> toggleBarBesideCodeBlocks()
+            125 -> toggleLineUnderCodeBlocks()
+            126 -> toggleLineAboveCodeBlocks()
+            127 -> toggleRightLineCodeBlocks()
+            128 -> toggleSpaceAboveHeadings()
+            129 -> toggleSpaceBelowHeadings()
+            130 -> toggleLineUnderHeadings()
+            131 -> toggleLineAboveHeadings()
+            132 -> toggleBarBesideHeadings()
+            133 -> toggleRightLineHeadings()
+            134 -> toggleOutlineHeadings()
+            135 -> toggleShadeHeadings()
+            136 -> toggleShadowHeadings()
+            137 -> toggleCenterHeadings()
+            138 -> toggleUnderlineHeadings()
+            139 -> toggleUppercaseHeadings()
+            140 -> toggleSpaceHeadingLetters()
+            141 -> toggleItalicHeadings()
+            142 -> toggleBoldHeadings()
+            143 -> togglePadInsideHeadings()
+            144 -> toggleRoundCornersHeadings()
+            145 -> toggleIndentHeadings()
+            146 -> toggleSpaceHeadingWords()
+            147 -> confirmResetReadingTweaks()
+            148 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            147 -> activity.startActivity(
+            149 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -4354,7 +4410,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            148 -> activity.startActivity(
+            150 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -4363,83 +4419,83 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            149 -> confirmRestart()
+            151 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            150 -> confirmClearPageCache()
+            152 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            151 -> confirmClearHistory()
+            153 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            152 -> confirmSignOut()
-            153 -> sharePage()
-            154 -> copyPageAddress()
-            155 -> openCopiedAddress()
-            156 -> showBookmarkedChats()
-            157 -> shareChatText()
-            158 -> saveChatText()
-            159 -> saveMessageText()
-            160 -> shareMessageText()
-            161 -> printChat()
-            162 -> openLastSavedFile()
-            163 -> shareLastSavedFile()
-            164 -> copyMessage()
-            165 -> copyCodeBlock()
-            166 -> shareCodeBlock()
-            167 -> saveCodeBlock()
-            168 -> copyTable()
-            169 -> shareTable()
-            170 -> saveTable()
-            171 -> copyList()
-            172 -> shareList()
-            173 -> saveList()
-            174 -> copyQuote()
-            175 -> shareQuote()
-            176 -> saveQuote()
-            177 -> copyParagraph()
-            178 -> shareParagraph()
-            179 -> saveParagraph()
-            180 -> copyFormula()
-            181 -> shareFormula()
-            182 -> saveFormula()
-            183 -> copySection()
-            184 -> shareSectionText()
-            185 -> saveSectionText()
-            186 -> copyHighlightedLink()
-            187 -> shareHighlightedLink()
-            188 -> readMessage()
-            189 -> readSection()
-            190 -> readList()
-            191 -> readTable()
-            192 -> readQuote()
-            193 -> readParagraph()
-            194 -> readFormula()
-            195 -> readCodeBlock()
-            196 -> pauseOrResumeReading()
-            197 -> skipReading()
-            198 -> regenerateReply()
-            199 -> continueReply()
-            200 -> replyVersion()
-            201 -> rateReply()
-            202 -> editMessage()
-            203 -> clearTypedText()
-            204 -> deleteLastWord()
-            205 -> copyTypedText()
-            206 -> cutTypedText()
-            207 -> showKeptDraftChoices()
-            208 -> undoTyping()
-            209 -> redoTyping()
-            210 -> caretEdge()
-            211 -> showFindDialog()
-            212 -> imageActionsFromMenu()
-            213 -> showSignInHelp()
-            214 -> showMenuSearch()
-            215 -> showMenuRecent()
-            216 -> showMenuAlphabetical()
-            217 -> showHelp()
+            154 -> confirmSignOut()
+            155 -> sharePage()
+            156 -> copyPageAddress()
+            157 -> openCopiedAddress()
+            158 -> showBookmarkedChats()
+            159 -> shareChatText()
+            160 -> saveChatText()
+            161 -> saveMessageText()
+            162 -> shareMessageText()
+            163 -> printChat()
+            164 -> openLastSavedFile()
+            165 -> shareLastSavedFile()
+            166 -> copyMessage()
+            167 -> copyCodeBlock()
+            168 -> shareCodeBlock()
+            169 -> saveCodeBlock()
+            170 -> copyTable()
+            171 -> shareTable()
+            172 -> saveTable()
+            173 -> copyList()
+            174 -> shareList()
+            175 -> saveList()
+            176 -> copyQuote()
+            177 -> shareQuote()
+            178 -> saveQuote()
+            179 -> copyParagraph()
+            180 -> shareParagraph()
+            181 -> saveParagraph()
+            182 -> copyFormula()
+            183 -> shareFormula()
+            184 -> saveFormula()
+            185 -> copySection()
+            186 -> shareSectionText()
+            187 -> saveSectionText()
+            188 -> copyHighlightedLink()
+            189 -> shareHighlightedLink()
+            190 -> readMessage()
+            191 -> readSection()
+            192 -> readList()
+            193 -> readTable()
+            194 -> readQuote()
+            195 -> readParagraph()
+            196 -> readFormula()
+            197 -> readCodeBlock()
+            198 -> pauseOrResumeReading()
+            199 -> skipReading()
+            200 -> regenerateReply()
+            201 -> continueReply()
+            202 -> replyVersion()
+            203 -> rateReply()
+            204 -> editMessage()
+            205 -> clearTypedText()
+            206 -> deleteLastWord()
+            207 -> copyTypedText()
+            208 -> cutTypedText()
+            209 -> showKeptDraftChoices()
+            210 -> undoTyping()
+            211 -> redoTyping()
+            212 -> caretEdge()
+            213 -> showFindDialog()
+            214 -> imageActionsFromMenu()
+            215 -> showSignInHelp()
+            216 -> showMenuSearch()
+            217 -> showMenuRecent()
+            218 -> showMenuAlphabetical()
+            219 -> showHelp()
         }
     }
 
@@ -9656,7 +9712,8 @@ internal class KeypadLayer(
             "previous_link", "next_image", "previous_image",
             "next_list", "previous_list", "next_quote",
             "previous_quote", "next_paragraph",
-            "previous_paragraph", "mark_place", "return_place", "where",
+            "previous_paragraph", "next_formula",
+            "previous_formula", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
@@ -9748,7 +9805,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 137;
+              var VERSION = 138;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -12458,6 +12515,89 @@ internal class KeypadLayer(
                     title = title.slice(0, 60) + '...';
                   }
                   return (idx + 1) + '/' + paras.length + '\n' + title;
+                },
+                jumpFormula: function (dir) {
+                  // Formula-to-formula reading: the maths could
+                  // be copied or read aloud, but a specific older
+                  // formula meant paging through the thread, and
+                  // those actions take the highlighted one. Only
+                  // formulas inside a message count, a MathML
+                  // element inside a KaTeX block is that same
+                  // formula rather than its own stop, and the
+                  // anchor rule matches jumpParagraph. The toast
+                  // names the LaTeX source, not the rendered
+                  // symbols.
+                  if (openMenu()) return 'menu';
+                  if (isEditable(document.activeElement)) return 'editing';
+                  function texOf(el) {
+                    var ann = el.querySelector ?
+                      el.querySelector(
+                        'annotation[encoding="application/x-tex"]') :
+                      null;
+                    var tex = ann ? (ann.textContent || '') : '';
+                    if (!tex && el.getAttribute) {
+                      tex = el.getAttribute('alttext') || '';
+                    }
+                    return tex.replace(/\s+/g, ' ').trim();
+                  }
+                  var els = document.querySelectorAll(
+                    '[data-message-author-role] .katex,' +
+                    '[data-message-author-role] math[alttext]');
+                  var formulas = [];
+                  for (var i = 0; i < els.length; i++) {
+                    var el = els[i];
+                    if (!visible(el)) continue;
+                    if (!texOf(el) &&
+                        !(el.textContent || '').trim()) continue;
+                    var host = el.parentElement;
+                    var insideKatex = false;
+                    while (host) {
+                      var cls = ' ' + (host.className || '') + ' ';
+                      if (cls.indexOf(' katex ') >= 0) {
+                        insideKatex = true; break;
+                      }
+                      if (host.getAttribute &&
+                          host.getAttribute(
+                            'data-message-author-role')) break;
+                      host = host.parentElement;
+                    }
+                    if (!insideKatex) formulas.push(el);
+                  }
+                  if (!formulas.length) return 'none';
+                  var anchor = 72;
+                  var target = null, idx = -1;
+                  if (dir > 0) {
+                    for (var n = 0; n < formulas.length; n++) {
+                      if (formulas[n].getBoundingClientRect().top >
+                          anchor + 8) {
+                        target = formulas[n]; idx = n; break;
+                      }
+                    }
+                    if (!target) return 'last';
+                  } else {
+                    var skip = -1;
+                    for (var s2 = 0; s2 < formulas.length; s2++) {
+                      var stop =
+                        formulas[s2].getBoundingClientRect().top;
+                      if (formulas[s2] === cursor && stop >= -8 &&
+                          stop <= anchor + 8) skip = s2;
+                    }
+                    for (var p = formulas.length - 1; p >= 0; p--) {
+                      if (p === skip) continue;
+                      if (formulas[p].getBoundingClientRect().top <
+                          anchor - 8) {
+                        target = formulas[p]; idx = p; break;
+                      }
+                    }
+                    if (!target) return 'first';
+                  }
+                  landOnStart(target);
+                  var title = texOf(target);
+                  if (title.length > 60) {
+                    title = title.slice(0, 60) + '...';
+                  }
+                  return (idx + 1) + '/' + formulas.length +
+                    '\n' + title;
                 },
                 markPlace: function () {
                   // Remember this screenful before jumping away:
