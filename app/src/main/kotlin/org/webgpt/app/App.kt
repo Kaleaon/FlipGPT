@@ -200,5 +200,7 @@ class App : Application() {
             "italic_headings_in_messages"
         const val PREF_BOLD_HEADINGS =
             "bold_headings_in_messages"
+        const val PREF_PAD_INSIDE_HEADINGS =
+            "pad_inside_headings_in_messages"
     }
 }
