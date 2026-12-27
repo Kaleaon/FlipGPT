@@ -628,6 +628,11 @@ internal class KeypadLayer(
             App.PREF_INDENT_HEADINGS, false
         )
 
+    private fun spaceHeadingWordsEnabled(): Boolean =
+        activity.appPrefs.getBoolean(
+            App.PREF_SPACE_HEADING_WORDS, false
+        )
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -805,7 +810,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setRoundCornersHeadings(" +
             roundCornersHeadingsEnabled() + ");" +
             "\nwindow.__flipgpt.setIndentHeadings(" +
-            indentHeadingsEnabled() + ");"
+            indentHeadingsEnabled() + ");" +
+            "\nwindow.__flipgpt.setSpaceHeadingWords(" +
+            spaceHeadingWordsEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3971,6 +3978,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_indent_headings_off
                 }
             ),
+            activity.getString(
+                if (spaceHeadingWordsEnabled()) {
+                    R.string.keypad_menu_space_heading_words_on
+                } else {
+                    R.string.keypad_menu_space_heading_words_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_reset_reading_tweaks),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
@@ -4237,14 +4251,15 @@ internal class KeypadLayer(
             139 -> togglePadInsideHeadings()
             140 -> toggleRoundCornersHeadings()
             141 -> toggleIndentHeadings()
-            142 -> confirmResetReadingTweaks()
-            143 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            142 -> toggleSpaceHeadingWords()
+            143 -> confirmResetReadingTweaks()
+            144 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            144 -> activity.startActivity(
+            145 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -4252,7 +4267,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            145 -> activity.startActivity(
+            146 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -4261,64 +4276,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            146 -> confirmRestart()
+            147 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            147 -> confirmClearPageCache()
+            148 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            148 -> confirmClearHistory()
+            149 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            149 -> confirmSignOut()
-            150 -> sharePage()
-            151 -> copyPageAddress()
-            152 -> openCopiedAddress()
-            153 -> showBookmarkedChats()
-            154 -> shareChatText()
-            155 -> saveChatText()
-            156 -> saveMessageText()
-            157 -> printChat()
-            158 -> openLastSavedFile()
-            159 -> shareLastSavedFile()
-            160 -> copyMessage()
-            161 -> copyCodeBlock()
-            162 -> copyTable()
-            163 -> copyList()
-            164 -> copyQuote()
-            165 -> copySection()
-            166 -> copyHighlightedLink()
-            167 -> shareHighlightedLink()
-            168 -> readMessage()
-            169 -> readSection()
-            170 -> readList()
-            171 -> readTable()
-            172 -> readQuote()
-            173 -> readCodeBlock()
-            174 -> pauseOrResumeReading()
-            175 -> skipReading()
-            176 -> regenerateReply()
-            177 -> continueReply()
-            178 -> replyVersion()
-            179 -> rateReply()
-            180 -> editMessage()
-            181 -> clearTypedText()
-            182 -> deleteLastWord()
-            183 -> copyTypedText()
-            184 -> cutTypedText()
-            185 -> showKeptDraftChoices()
-            186 -> undoTyping()
-            187 -> redoTyping()
-            188 -> caretEdge()
-            189 -> showFindDialog()
-            190 -> imageActionsFromMenu()
-            191 -> showSignInHelp()
-            192 -> showMenuSearch()
-            193 -> showMenuRecent()
-            194 -> showMenuAlphabetical()
-            195 -> showHelp()
+            150 -> confirmSignOut()
+            151 -> sharePage()
+            152 -> copyPageAddress()
+            153 -> openCopiedAddress()
+            154 -> showBookmarkedChats()
+            155 -> shareChatText()
+            156 -> saveChatText()
+            157 -> saveMessageText()
+            158 -> printChat()
+            159 -> openLastSavedFile()
+            160 -> shareLastSavedFile()
+            161 -> copyMessage()
+            162 -> copyCodeBlock()
+            163 -> copyTable()
+            164 -> copyList()
+            165 -> copyQuote()
+            166 -> copySection()
+            167 -> copyHighlightedLink()
+            168 -> shareHighlightedLink()
+            169 -> readMessage()
+            170 -> readSection()
+            171 -> readList()
+            172 -> readTable()
+            173 -> readQuote()
+            174 -> readCodeBlock()
+            175 -> pauseOrResumeReading()
+            176 -> skipReading()
+            177 -> regenerateReply()
+            178 -> continueReply()
+            179 -> replyVersion()
+            180 -> rateReply()
+            181 -> editMessage()
+            182 -> clearTypedText()
+            183 -> deleteLastWord()
+            184 -> copyTypedText()
+            185 -> cutTypedText()
+            186 -> showKeptDraftChoices()
+            187 -> undoTyping()
+            188 -> redoTyping()
+            189 -> caretEdge()
+            190 -> showFindDialog()
+            191 -> imageActionsFromMenu()
+            192 -> showSignInHelp()
+            193 -> showMenuSearch()
+            194 -> showMenuRecent()
+            195 -> showMenuAlphabetical()
+            196 -> showHelp()
         }
     }
 
@@ -8737,6 +8752,35 @@ internal class KeypadLayer(
     }
 
     /**
+     * Space out heading words: the words in a heading can
+     * pack tight like prose. On puts extra room between
+     * the words of each heading in a reply, so the title
+     * reads word by word while paging. Off by default,
+     * persisted; helperJs() reapplies it on every key
+     * action, and this applies it to the main page and
+     * any open popup now. Copying still takes the
+     * original text.
+     */
+    private fun toggleSpaceHeadingWords() {
+        val next = !spaceHeadingWordsEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_SPACE_HEADING_WORDS, next)
+            .apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_space_heading_words_on_set
+                } else {
+                    R.string.keypad_space_heading_words_off_set
+                }
+            )
+        )
+    }
+
+    /**
      * Turn off all reading tweaks: the page-look toggles
      * (hide scroll bars, calm motion, and the message, table,
      * list and quote styling under them) each have their own
@@ -8826,7 +8870,8 @@ internal class KeypadLayer(
                 App.PREF_BOLD_HEADINGS,
                 App.PREF_PAD_INSIDE_HEADINGS,
                 App.PREF_ROUND_CORNERS_HEADINGS,
-                App.PREF_INDENT_HEADINGS
+                App.PREF_INDENT_HEADINGS,
+                App.PREF_SPACE_HEADING_WORDS
         )
         val onCount = tweakPrefs.count {
             activity.appPrefs.getBoolean(it, false)
@@ -9027,7 +9072,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -9116,7 +9161,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 133;
+              var VERSION = 134;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -9197,6 +9242,7 @@ internal class KeypadLayer(
               var padInsideHeadings = false;
               var roundCornersHeadings = false;
               var indentHeadings = false;
+              var spaceHeadingWords = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -10065,7 +10111,20 @@ internal class KeypadLayer(
                   '[data-message-author-role] h4,' +
                   '[data-message-author-role] h5,' +
                   '[data-message-author-role] h6{' +
-                  'margin-left:0.6em !important;}' : '');
+                  'margin-left:0.6em !important;}' : '') +
+                  (spaceHeadingWords ?
+                  // Extra room between the words of
+                  // each heading in a reply, later
+                  // than the indent rule so they
+                  // compose. Copying still takes the
+                  // original text.
+                  '[data-message-author-role] h1,' +
+                  '[data-message-author-role] h2,' +
+                  '[data-message-author-role] h3,' +
+                  '[data-message-author-role] h4,' +
+                  '[data-message-author-role] h5,' +
+                  '[data-message-author-role] h6{' +
+                  'word-spacing:0.18em !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -12202,6 +12261,11 @@ internal class KeypadLayer(
                   indentHeadings = !!on;
                   ensureStyle();
                   return indentHeadings;
+                },
+                setSpaceHeadingWords: function (on) {
+                  spaceHeadingWords = !!on;
+                  ensureStyle();
+                  return spaceHeadingWords;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
