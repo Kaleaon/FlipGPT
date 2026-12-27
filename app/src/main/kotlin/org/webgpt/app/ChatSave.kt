@@ -2,7 +2,8 @@ package org.webgpt.app
 
 /**
  * Filenames for "Save chat as text file", "Save message as
- * text file" and "Save section as text file", kept pure for
+ * text file" and "Save section as text file" and "Save code block as
+ * text file", kept pure for
  * JVM tests.
  * Share chat as text hands the conversation to another app; saving
  * keeps a plain-text copy in the Download folder for offline reading
@@ -36,6 +37,13 @@ internal object ChatSave {
      */
     fun sectionFileName(title: String?, stamp: String): String =
         named("section", title, stamp)
+
+    /**
+     * One saved code block, named apart from a whole saved chat,
+     * message or section; [title] is the chat title.
+     */
+    fun codeFileName(title: String?, stamp: String): String =
+        named("code", title, stamp)
 
     private fun named(kind: String, title: String?, stamp: String): String {
         val clean = title.orEmpty()
