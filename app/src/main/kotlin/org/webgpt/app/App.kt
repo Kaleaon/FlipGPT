@@ -162,5 +162,7 @@ class App : Application() {
             "round_corners_code_blocks_in_messages"
         const val PREF_INDENT_CODE_BLOCKS =
             "indent_code_blocks_in_messages"
+        const val PREF_BAR_BESIDE_CODE_BLOCKS =
+            "bar_beside_code_blocks_in_messages"
     }
 }
