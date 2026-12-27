@@ -5,8 +5,9 @@ package org.webgpt.app
  * text file", "Save section as text file", "Save code block as
  * text file", "Save table as text file", "Save list as text
  * file", "Save quote as text file", "Save paragraph as text
- * file", "Save formula as text file" and "Save heading as
- * text file", kept pure for
+ * file", "Save formula as text file", "Save heading as
+ * text file" and "Save highlighted link as text file", kept
+ * pure for
  * JVM tests.
  * Share chat as text hands the conversation to another app; saving
  * keeps a plain-text copy in the Download folder for offline reading
@@ -94,6 +95,14 @@ internal object ChatSave {
      */
     fun headingFileName(title: String?, stamp: String): String =
         named("heading", title, stamp)
+
+    /**
+     * One saved link address, named apart from every other save;
+     * [title] is the address itself, sanitized and capped by
+     * [named] so the file stays tellable apart in Download.
+     */
+    fun linkFileName(title: String?, stamp: String): String =
+        named("link", title, stamp)
 
     private fun named(kind: String, title: String?, stamp: String): String {
         val clean = title.orEmpty()

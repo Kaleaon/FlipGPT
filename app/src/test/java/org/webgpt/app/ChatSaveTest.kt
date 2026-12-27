@@ -183,6 +183,20 @@ class ChatSaveTest {
     }
 
     @Test
+    fun linkFileIsNamedApartAndCarriesTheAddress() {
+        assertEquals(
+            "flipgpt-link-https example com some page-20261227-145000.txt",
+            ChatSave.linkFileName(
+                "https://example.com/some/page", "20261227-145000"
+            ),
+        )
+        assertEquals(
+            "flipgpt-link-20261227-145000.txt",
+            ChatSave.linkFileName(null, "20261227-145000"),
+        )
+    }
+
+    @Test
     fun longTitleIsCutButStampSurvives() {
         val name = ChatSave.fileName("x".repeat(200), "20261224-115000")
         assertTrue(name.endsWith("-20261224-115000.txt"))

@@ -4139,6 +4139,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_save_heading),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(R.string.keypad_menu_share_link),
+            activity.getString(R.string.keypad_menu_save_link),
             activity.getString(
                 if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
@@ -4479,37 +4480,38 @@ internal class KeypadLayer(
             190 -> saveHeading()
             191 -> copyHighlightedLink()
             192 -> shareHighlightedLink()
-            193 -> readMessage()
-            194 -> readSection()
-            195 -> readList()
-            196 -> readTable()
-            197 -> readQuote()
-            198 -> readParagraph()
-            199 -> readFormula()
-            200 -> readHeading()
-            201 -> readCodeBlock()
-            202 -> pauseOrResumeReading()
-            203 -> skipReading()
-            204 -> regenerateReply()
-            205 -> continueReply()
-            206 -> replyVersion()
-            207 -> rateReply()
-            208 -> editMessage()
-            209 -> clearTypedText()
-            210 -> deleteLastWord()
-            211 -> copyTypedText()
-            212 -> cutTypedText()
-            213 -> showKeptDraftChoices()
-            214 -> undoTyping()
-            215 -> redoTyping()
-            216 -> caretEdge()
-            217 -> showFindDialog()
-            218 -> imageActionsFromMenu()
-            219 -> showSignInHelp()
-            220 -> showMenuSearch()
-            221 -> showMenuRecent()
-            222 -> showMenuAlphabetical()
-            223 -> showHelp()
+            193 -> saveHighlightedLink()
+            194 -> readMessage()
+            195 -> readSection()
+            196 -> readList()
+            197 -> readTable()
+            198 -> readQuote()
+            199 -> readParagraph()
+            200 -> readFormula()
+            201 -> readHeading()
+            202 -> readCodeBlock()
+            203 -> pauseOrResumeReading()
+            204 -> skipReading()
+            205 -> regenerateReply()
+            206 -> continueReply()
+            207 -> replyVersion()
+            208 -> rateReply()
+            209 -> editMessage()
+            210 -> clearTypedText()
+            211 -> deleteLastWord()
+            212 -> copyTypedText()
+            213 -> cutTypedText()
+            214 -> showKeptDraftChoices()
+            215 -> undoTyping()
+            216 -> redoTyping()
+            217 -> caretEdge()
+            218 -> showFindDialog()
+            219 -> imageActionsFromMenu()
+            220 -> showSignInHelp()
+            221 -> showMenuSearch()
+            222 -> showMenuRecent()
+            223 -> showMenuAlphabetical()
+            224 -> showHelp()
         }
     }
 
@@ -5770,6 +5772,25 @@ internal class KeypadLayer(
     private fun shareHighlightedLink() {
         withHighlightedLink(R.string.keypad_no_link_share) { href ->
             activity.shareText(null, href)
+        }
+    }
+
+    /**
+     * Save the highlighted link's address as a plain-text file in
+     * the Download folder. Copying keeps it on the clipboard and
+     * sharing hands it to another app right now; this keeps a
+     * cited source on the phone for later, without opening it.
+     * Same highlighted-only rule as copy and share — never a
+     * guess at some other link on the page. The filename carries
+     * the address itself (sanitized by [ChatSave]) and a
+     * timestamp. Only on this explicit menu choice.
+     */
+    private fun saveHighlightedLink() {
+        withHighlightedLink(R.string.keypad_no_link_save) { href ->
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+            activity.downloads.saveTextFile(
+                ChatSave.linkFileName(href, stamp), href + "\n"
+            )
         }
     }
 
@@ -9843,7 +9864,7 @@ internal class KeypadLayer(
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula", "share_formula", "save_formula",
-            "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "read_reply", "read_section",
+            "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
