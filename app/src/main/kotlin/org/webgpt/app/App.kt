@@ -156,5 +156,7 @@ class App : Application() {
             "shadow_code_blocks_in_messages"
         const val PREF_SPACE_AROUND_CODE_BLOCKS =
             "space_around_code_blocks_in_messages"
+        const val PREF_PAD_INSIDE_CODE_BLOCKS =
+            "pad_inside_code_blocks_in_messages"
     }
 }
