@@ -198,5 +198,7 @@ class App : Application() {
             "space_heading_letters_in_messages"
         const val PREF_ITALIC_HEADINGS =
             "italic_headings_in_messages"
+        const val PREF_BOLD_HEADINGS =
+            "bold_headings_in_messages"
     }
 }

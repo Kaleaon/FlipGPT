@@ -608,6 +608,11 @@ internal class KeypadLayer(
             App.PREF_ITALIC_HEADINGS, false
         )
 
+    private fun boldHeadingsEnabled(): Boolean =
+        activity.appPrefs.getBoolean(
+            App.PREF_BOLD_HEADINGS, false
+        )
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -777,7 +782,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setSpaceHeadingLetters(" +
             spaceHeadingLettersEnabled() + ");" +
             "\nwindow.__flipgpt.setItalicHeadings(" +
-            italicHeadingsEnabled() + ");"
+            italicHeadingsEnabled() + ");" +
+            "\nwindow.__flipgpt.setBoldHeadings(" +
+            boldHeadingsEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3915,6 +3922,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_italic_headings_off
                 }
             ),
+            activity.getString(
+                if (boldHeadingsEnabled()) {
+                    R.string.keypad_menu_bold_headings_on
+                } else {
+                    R.string.keypad_menu_bold_headings_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_reset_reading_tweaks),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
@@ -4177,14 +4191,15 @@ internal class KeypadLayer(
             135 -> toggleUppercaseHeadings()
             136 -> toggleSpaceHeadingLetters()
             137 -> toggleItalicHeadings()
-            138 -> confirmResetReadingTweaks()
-            139 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            138 -> toggleBoldHeadings()
+            139 -> confirmResetReadingTweaks()
+            140 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            140 -> activity.startActivity(
+            141 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -4192,7 +4207,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            141 -> activity.startActivity(
+            142 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -4201,64 +4216,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            142 -> confirmRestart()
+            143 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            143 -> confirmClearPageCache()
+            144 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            144 -> confirmClearHistory()
+            145 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            145 -> confirmSignOut()
-            146 -> sharePage()
-            147 -> copyPageAddress()
-            148 -> openCopiedAddress()
-            149 -> showBookmarkedChats()
-            150 -> shareChatText()
-            151 -> saveChatText()
-            152 -> saveMessageText()
-            153 -> printChat()
-            154 -> openLastSavedFile()
-            155 -> shareLastSavedFile()
-            156 -> copyMessage()
-            157 -> copyCodeBlock()
-            158 -> copyTable()
-            159 -> copyList()
-            160 -> copyQuote()
-            161 -> copySection()
-            162 -> copyHighlightedLink()
-            163 -> shareHighlightedLink()
-            164 -> readMessage()
-            165 -> readSection()
-            166 -> readList()
-            167 -> readTable()
-            168 -> readQuote()
-            169 -> readCodeBlock()
-            170 -> pauseOrResumeReading()
-            171 -> skipReading()
-            172 -> regenerateReply()
-            173 -> continueReply()
-            174 -> replyVersion()
-            175 -> rateReply()
-            176 -> editMessage()
-            177 -> clearTypedText()
-            178 -> deleteLastWord()
-            179 -> copyTypedText()
-            180 -> cutTypedText()
-            181 -> showKeptDraftChoices()
-            182 -> undoTyping()
-            183 -> redoTyping()
-            184 -> caretEdge()
-            185 -> showFindDialog()
-            186 -> imageActionsFromMenu()
-            187 -> showSignInHelp()
-            188 -> showMenuSearch()
-            189 -> showMenuRecent()
-            190 -> showMenuAlphabetical()
-            191 -> showHelp()
+            146 -> confirmSignOut()
+            147 -> sharePage()
+            148 -> copyPageAddress()
+            149 -> openCopiedAddress()
+            150 -> showBookmarkedChats()
+            151 -> shareChatText()
+            152 -> saveChatText()
+            153 -> saveMessageText()
+            154 -> printChat()
+            155 -> openLastSavedFile()
+            156 -> shareLastSavedFile()
+            157 -> copyMessage()
+            158 -> copyCodeBlock()
+            159 -> copyTable()
+            160 -> copyList()
+            161 -> copyQuote()
+            162 -> copySection()
+            163 -> copyHighlightedLink()
+            164 -> shareHighlightedLink()
+            165 -> readMessage()
+            166 -> readSection()
+            167 -> readList()
+            168 -> readTable()
+            169 -> readQuote()
+            170 -> readCodeBlock()
+            171 -> pauseOrResumeReading()
+            172 -> skipReading()
+            173 -> regenerateReply()
+            174 -> continueReply()
+            175 -> replyVersion()
+            176 -> rateReply()
+            177 -> editMessage()
+            178 -> clearTypedText()
+            179 -> deleteLastWord()
+            180 -> copyTypedText()
+            181 -> cutTypedText()
+            182 -> showKeptDraftChoices()
+            183 -> undoTyping()
+            184 -> redoTyping()
+            185 -> caretEdge()
+            186 -> showFindDialog()
+            187 -> imageActionsFromMenu()
+            188 -> showSignInHelp()
+            189 -> showMenuSearch()
+            190 -> showMenuRecent()
+            191 -> showMenuAlphabetical()
+            192 -> showHelp()
         }
     }
 
@@ -8567,6 +8582,33 @@ internal class KeypadLayer(
     }
 
     /**
+     * Bold headings: italic headings can still carry the
+     * same weight as prose. On sets each heading in a reply
+     * in extra-bold type. Off by default, persisted;
+     * helperJs() reapplies it on every key action, and this
+     * applies it to the main page and any open popup now.
+     * Copying still takes the original text.
+     */
+    private fun toggleBoldHeadings() {
+        val next = !boldHeadingsEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_BOLD_HEADINGS, next)
+            .apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_bold_headings_on_set
+                } else {
+                    R.string.keypad_bold_headings_off_set
+                }
+            )
+        )
+    }
+
+    /**
      * Turn off all reading tweaks: the page-look toggles
      * (hide scroll bars, calm motion, and the message, table,
      * list and quote styling under them) each have their own
@@ -8652,7 +8694,8 @@ internal class KeypadLayer(
                 App.PREF_UNDERLINE_HEADINGS,
                 App.PREF_UPPERCASE_HEADINGS,
                 App.PREF_SPACE_HEADING_LETTERS,
-                App.PREF_ITALIC_HEADINGS
+                App.PREF_ITALIC_HEADINGS,
+                App.PREF_BOLD_HEADINGS
         )
         val onCount = tweakPrefs.count {
             activity.appPrefs.getBoolean(it, false)
@@ -8853,7 +8896,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -8942,7 +8985,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 129;
+              var VERSION = 130;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -9019,6 +9062,7 @@ internal class KeypadLayer(
               var uppercaseHeadings = false;
               var spaceHeadingLetters = false;
               var italicHeadings = false;
+              var boldHeadings = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -9838,7 +9882,19 @@ internal class KeypadLayer(
                   '[data-message-author-role] h4,' +
                   '[data-message-author-role] h5,' +
                   '[data-message-author-role] h6{' +
-                  'font-style:italic !important;}' : '');
+                  'font-style:italic !important;}' : '') +
+                  (boldHeadings ?
+                  // Extra-bold heading words in a reply,
+                  // later than the italic rule so weight
+                  // and lean compose. Copying still takes
+                  // the original text.
+                  '[data-message-author-role] h1,' +
+                  '[data-message-author-role] h2,' +
+                  '[data-message-author-role] h3,' +
+                  '[data-message-author-role] h4,' +
+                  '[data-message-author-role] h5,' +
+                  '[data-message-author-role] h6{' +
+                  'font-weight:800 !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -11955,6 +12011,11 @@ internal class KeypadLayer(
                   italicHeadings = !!on;
                   ensureStyle();
                   return italicHeadings;
+                },
+                setBoldHeadings: function (on) {
+                  boldHeadings = !!on;
+                  ensureStyle();
+                  return boldHeadings;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;
