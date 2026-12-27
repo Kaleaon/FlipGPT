@@ -4204,6 +4204,13 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(
+                if (speaking || pausedReading || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
+                    R.string.keypad_menu_read_link
+                }
+            ),
+            activity.getString(
                 if (pausedReading) {
                     R.string.keypad_menu_resume_reading
                 } else {
@@ -4490,28 +4497,29 @@ internal class KeypadLayer(
             200 -> readFormula()
             201 -> readHeading()
             202 -> readCodeBlock()
-            203 -> pauseOrResumeReading()
-            204 -> skipReading()
-            205 -> regenerateReply()
-            206 -> continueReply()
-            207 -> replyVersion()
-            208 -> rateReply()
-            209 -> editMessage()
-            210 -> clearTypedText()
-            211 -> deleteLastWord()
-            212 -> copyTypedText()
-            213 -> cutTypedText()
-            214 -> showKeptDraftChoices()
-            215 -> undoTyping()
-            216 -> redoTyping()
-            217 -> caretEdge()
-            218 -> showFindDialog()
-            219 -> imageActionsFromMenu()
-            220 -> showSignInHelp()
-            221 -> showMenuSearch()
-            222 -> showMenuRecent()
-            223 -> showMenuAlphabetical()
-            224 -> showHelp()
+            203 -> readHighlightedLink()
+            204 -> pauseOrResumeReading()
+            205 -> skipReading()
+            206 -> regenerateReply()
+            207 -> continueReply()
+            208 -> replyVersion()
+            209 -> rateReply()
+            210 -> editMessage()
+            211 -> clearTypedText()
+            212 -> deleteLastWord()
+            213 -> copyTypedText()
+            214 -> cutTypedText()
+            215 -> showKeptDraftChoices()
+            216 -> undoTyping()
+            217 -> redoTyping()
+            218 -> caretEdge()
+            219 -> showFindDialog()
+            220 -> imageActionsFromMenu()
+            221 -> showSignInHelp()
+            222 -> showMenuSearch()
+            223 -> showMenuRecent()
+            224 -> showMenuAlphabetical()
+            225 -> showHelp()
         }
     }
 
@@ -6045,6 +6053,33 @@ internal class KeypadLayer(
             val text = ReadAloud.codeForSpeech(parseJsString(value))
             if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_code_read))
+            } else {
+                speakReply(text)
+            }
+        }
+    }
+
+    /**
+     * Read where the highlighted link goes aloud. Copy, share and
+     * save hand the address to something else, but checking a cited
+     * source before Center opens it meant squinting at the address
+     * on a 480px screen (or opening it blind). Same highlighted-only
+     * rule as copy — never a guess at some other link — and
+     * [ReadAloud.linkForSpeech] speaks the site and page path while
+     * leaving sign-in details and the query string unspoken, since
+     * a voice carries further than a screen. While anything is
+     * already reading, this entry stops it, like the other reads.
+     */
+    private fun readHighlightedLink() {
+        if (speaking || pausedReading || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        withHighlightedLink(R.string.keypad_no_link_read) { href ->
+            val text = ReadAloud.linkForSpeech(href)
+            if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_link_read))
             } else {
                 speakReply(text)
             }
@@ -9865,7 +9900,7 @@ internal class KeypadLayer(
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula", "share_formula", "save_formula",
             "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "read_reply", "read_section",
-            "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "pause_reading", "skip_reading",
+            "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",

@@ -301,6 +301,91 @@ internal object ReadAloud {
     }
 
     /**
+     * A link address (the shape Copy highlighted link hands over)
+     * rewritten for the voice, so where a cited source goes can be
+     * checked by ear before it is opened. Read as-is, an address is
+     * slashes and dots the voice rushes or skips, so the site is
+     * spoken with its dots ("en dot wikipedia dot org") and the
+     * page path segment by segment. Sign-in details in the address
+     * and everything after a question mark or hash are never
+     * spoken — a voice carries further than a screen, and those
+     * parts are where tokens live; their presence is only noted.
+     * Email and phone links are named as what they are. Anything
+     * that is not a web, email or phone link (the page helper
+     * already refuses those) says nothing. The result still goes
+     * through [chunks] for length.
+     */
+    fun linkForSpeech(raw: String?): String {
+        val href = raw?.trim().orEmpty()
+        if (href.isEmpty()) return ""
+        val lower = href.lowercase()
+        if (lower.startsWith("mailto:")) {
+            val address = href.substring(7).substringBefore("?").trim()
+            if (address.isEmpty()) return ""
+            return "Email link: " + speakAddress(address) + "."
+        }
+        if (lower.startsWith("tel:")) {
+            val number = href.substring(4).substringBefore(";").trim()
+                .replace("-", " ").replace(".", " ")
+                .replace(WHITESPACE, " ").trim()
+            if (number.isEmpty()) return ""
+            return "Phone link: $number."
+        }
+        val schemeEnd = lower.indexOf("://")
+        if (schemeEnd < 0) return ""
+        val scheme = lower.substring(0, schemeEnd)
+        if (scheme != "http" && scheme != "https") return ""
+        var rest = href.substring(schemeEnd + 3)
+        val hasQuery = rest.contains("?") || rest.contains("#")
+        rest = rest.substringBefore("?").substringBefore("#")
+        val authority = rest.substringBefore("/")
+        val path = rest.substring(authority.length)
+        // Anything before an @ in the authority is sign-in detail,
+        // never spoken; the site is what follows it.
+        val hostPort = authority.substringAfterLast("@")
+        if (hostPort.isEmpty()) return ""
+        val host = hostPort.substringBefore(":")
+        val port = hostPort.substringAfter(":", "")
+        if (host.isEmpty()) return ""
+        val out = StringBuilder("Link to ")
+        out.append(speakAddress(host))
+        if (port.isNotEmpty() && port.all { it.isDigit() }) {
+            out.append(", port ").append(port)
+        }
+        val segments = path.split("/")
+            .map { speakSegment(it) }
+            .filter { it.isNotEmpty() }
+        if (segments.isNotEmpty()) {
+            out.append(". Page: ").append(segments.joinToString(", "))
+        }
+        if (hasQuery) out.append(". With extra details after the address")
+        out.append(".")
+        val spoken = out.toString()
+        return if (spoken.length <= 500) {
+            spoken
+        } else {
+            spoken.substring(0, 500).trimEnd() + " and more."
+        }
+    }
+
+    /** Host or email address with dots, at-sign and hyphens named. */
+    private fun speakAddress(address: String): String =
+        address.replace("@", " at ")
+            .replace(".", " dot ")
+            .replace("-", " hyphen ")
+            .replace(WHITESPACE, " ")
+            .trim()
+
+    /** One path segment: separators become pauses, dots are named. */
+    private fun speakSegment(segment: String): String =
+        segment.replace("%20", " ")
+            .replace("-", " ")
+            .replace("_", " ")
+            .replace(".", " dot ")
+            .replace(WHITESPACE, " ")
+            .trim()
+
+    /**
      * One formula (LaTeX source, dollar signs and all — the shape
      * Copy formula hands over) rewritten for the voice. Read as-is,
      * the source is backslashes and braces; here the common maths

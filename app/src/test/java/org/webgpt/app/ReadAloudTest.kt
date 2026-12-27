@@ -289,4 +289,44 @@ class ReadAloudTest {
             ReadAloud.formulaForSpeech("\\sqrt{\\frac{a}{b}}"),
         )
     }
+    @Test
+    fun linkIsSpokenAsSiteAndPageNotRawAddress() {
+        assertEquals("", ReadAloud.linkForSpeech(null))
+        assertEquals("", ReadAloud.linkForSpeech("  "))
+        assertEquals("", ReadAloud.linkForSpeech("javascript:alert(1)"))
+        assertEquals(
+            "Link to en dot wikipedia dot org. Page: wiki, Flip phone.",
+            ReadAloud.linkForSpeech(
+                "https://en.wikipedia.org/wiki/Flip_phone"
+            ),
+        )
+        assertEquals(
+            "Link to example dot com.",
+            ReadAloud.linkForSpeech("https://example.com/"),
+        )
+        // Sign-in details and the query string are never spoken.
+        assertEquals(
+            "Link to example dot com. Page: account. " +
+                "With extra details after the address.",
+            ReadAloud.linkForSpeech(
+                "https://user:secret@example.com/account?token=abc#top"
+            ),
+        )
+        assertEquals(
+            "Link to my hyphen site dot example dot com, port 8080. " +
+                "Page: a b, file dot pdf.",
+            ReadAloud.linkForSpeech(
+                "http://my-site.example.com:8080/a-b/file.pdf"
+            ),
+        )
+        assertEquals(
+            "Email link: joe at example dot com.",
+            ReadAloud.linkForSpeech("mailto:joe@example.com?subject=Hi"),
+        )
+        assertEquals(
+            "Phone link: +1 309 555 0100.",
+            ReadAloud.linkForSpeech("tel:+1-309-555-0100"),
+        )
+    }
+
 }
