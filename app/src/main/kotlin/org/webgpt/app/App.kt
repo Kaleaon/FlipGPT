@@ -204,5 +204,7 @@ class App : Application() {
             "pad_inside_headings_in_messages"
         const val PREF_ROUND_CORNERS_HEADINGS =
             "round_corners_headings_in_messages"
+        const val PREF_INDENT_HEADINGS =
+            "indent_headings_in_messages"
     }
 }
