@@ -4072,6 +4072,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_share_quote),
             activity.getString(R.string.keypad_menu_save_quote),
             activity.getString(R.string.keypad_menu_copy_paragraph),
+            activity.getString(R.string.keypad_menu_share_paragraph),
             activity.getString(R.string.keypad_menu_copy_section),
             activity.getString(R.string.keypad_menu_share_section),
             activity.getString(R.string.keypad_menu_save_section),
@@ -4381,39 +4382,40 @@ internal class KeypadLayer(
             175 -> shareQuote()
             176 -> saveQuote()
             177 -> copyParagraph()
-            178 -> copySection()
-            179 -> shareSectionText()
-            180 -> saveSectionText()
-            181 -> copyHighlightedLink()
-            182 -> shareHighlightedLink()
-            183 -> readMessage()
-            184 -> readSection()
-            185 -> readList()
-            186 -> readTable()
-            187 -> readQuote()
-            188 -> readCodeBlock()
-            189 -> pauseOrResumeReading()
-            190 -> skipReading()
-            191 -> regenerateReply()
-            192 -> continueReply()
-            193 -> replyVersion()
-            194 -> rateReply()
-            195 -> editMessage()
-            196 -> clearTypedText()
-            197 -> deleteLastWord()
-            198 -> copyTypedText()
-            199 -> cutTypedText()
-            200 -> showKeptDraftChoices()
-            201 -> undoTyping()
-            202 -> redoTyping()
-            203 -> caretEdge()
-            204 -> showFindDialog()
-            205 -> imageActionsFromMenu()
-            206 -> showSignInHelp()
-            207 -> showMenuSearch()
-            208 -> showMenuRecent()
-            209 -> showMenuAlphabetical()
-            210 -> showHelp()
+            178 -> shareParagraph()
+            179 -> copySection()
+            180 -> shareSectionText()
+            181 -> saveSectionText()
+            182 -> copyHighlightedLink()
+            183 -> shareHighlightedLink()
+            184 -> readMessage()
+            185 -> readSection()
+            186 -> readList()
+            187 -> readTable()
+            188 -> readQuote()
+            189 -> readCodeBlock()
+            190 -> pauseOrResumeReading()
+            191 -> skipReading()
+            192 -> regenerateReply()
+            193 -> continueReply()
+            194 -> replyVersion()
+            195 -> rateReply()
+            196 -> editMessage()
+            197 -> clearTypedText()
+            198 -> deleteLastWord()
+            199 -> copyTypedText()
+            200 -> cutTypedText()
+            201 -> showKeptDraftChoices()
+            202 -> undoTyping()
+            203 -> redoTyping()
+            204 -> caretEdge()
+            205 -> showFindDialog()
+            206 -> imageActionsFromMenu()
+            207 -> showSignInHelp()
+            208 -> showMenuSearch()
+            209 -> showMenuRecent()
+            210 -> showMenuAlphabetical()
+            211 -> showHelp()
         }
     }
 
@@ -5109,6 +5111,28 @@ internal class KeypadLayer(
                         text.length,
                     )
                 )
+            }
+        }
+    }
+
+    /**
+     * Share one paragraph of prose as text — the same passage
+     * Copy paragraph takes (the highlighted paragraph, else the
+     * paragraph on screen, else the last one in the newest reply),
+     * message prose only — so a single passage goes to someone
+     * directly, without copying it to the clipboard and pasting it
+     * into another app first, and without sending the whole
+     * message or chat around it. Only on this explicit menu
+     * choice. Next/Previous paragraph picks an older one.
+     */
+    private fun shareParagraph() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.paragraphText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_paragraph_share))
+            } else {
+                activity.shareText(text, null)
             }
         }
     }
@@ -9455,7 +9479,7 @@ internal class KeypadLayer(
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
-            "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph",
+            "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph",
             "copy_section", "share_section", "save_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
