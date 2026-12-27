@@ -182,5 +182,7 @@ class App : Application() {
             "bar_beside_headings_in_messages"
         const val PREF_RIGHT_LINE_HEADINGS =
             "right_line_headings_in_messages"
+        const val PREF_OUTLINE_HEADINGS =
+            "outline_headings_in_messages"
     }
 }
