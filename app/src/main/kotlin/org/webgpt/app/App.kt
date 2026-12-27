@@ -164,5 +164,7 @@ class App : Application() {
             "indent_code_blocks_in_messages"
         const val PREF_BAR_BESIDE_CODE_BLOCKS =
             "bar_beside_code_blocks_in_messages"
+        const val PREF_LINE_UNDER_CODE_BLOCKS =
+            "line_under_code_blocks_in_messages"
     }
 }
