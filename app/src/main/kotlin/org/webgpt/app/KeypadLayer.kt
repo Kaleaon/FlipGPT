@@ -4010,6 +4010,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_save_code),
             activity.getString(R.string.keypad_menu_copy_table),
             activity.getString(R.string.keypad_menu_share_table),
+            activity.getString(R.string.keypad_menu_save_table),
             activity.getString(R.string.keypad_menu_copy_list),
             activity.getString(R.string.keypad_menu_copy_quote),
             activity.getString(R.string.keypad_menu_copy_section),
@@ -4311,41 +4312,42 @@ internal class KeypadLayer(
             165 -> saveCodeBlock()
             166 -> copyTable()
             167 -> shareTable()
-            168 -> copyList()
-            169 -> copyQuote()
-            170 -> copySection()
-            171 -> shareSectionText()
-            172 -> saveSectionText()
-            173 -> copyHighlightedLink()
-            174 -> shareHighlightedLink()
-            175 -> readMessage()
-            176 -> readSection()
-            177 -> readList()
-            178 -> readTable()
-            179 -> readQuote()
-            180 -> readCodeBlock()
-            181 -> pauseOrResumeReading()
-            182 -> skipReading()
-            183 -> regenerateReply()
-            184 -> continueReply()
-            185 -> replyVersion()
-            186 -> rateReply()
-            187 -> editMessage()
-            188 -> clearTypedText()
-            189 -> deleteLastWord()
-            190 -> copyTypedText()
-            191 -> cutTypedText()
-            192 -> showKeptDraftChoices()
-            193 -> undoTyping()
-            194 -> redoTyping()
-            195 -> caretEdge()
-            196 -> showFindDialog()
-            197 -> imageActionsFromMenu()
-            198 -> showSignInHelp()
-            199 -> showMenuSearch()
-            200 -> showMenuRecent()
-            201 -> showMenuAlphabetical()
-            202 -> showHelp()
+            168 -> saveTable()
+            169 -> copyList()
+            170 -> copyQuote()
+            171 -> copySection()
+            172 -> shareSectionText()
+            173 -> saveSectionText()
+            174 -> copyHighlightedLink()
+            175 -> shareHighlightedLink()
+            176 -> readMessage()
+            177 -> readSection()
+            178 -> readList()
+            179 -> readTable()
+            180 -> readQuote()
+            181 -> readCodeBlock()
+            182 -> pauseOrResumeReading()
+            183 -> skipReading()
+            184 -> regenerateReply()
+            185 -> continueReply()
+            186 -> replyVersion()
+            187 -> rateReply()
+            188 -> editMessage()
+            189 -> clearTypedText()
+            190 -> deleteLastWord()
+            191 -> copyTypedText()
+            192 -> cutTypedText()
+            193 -> showKeptDraftChoices()
+            194 -> undoTyping()
+            195 -> redoTyping()
+            196 -> caretEdge()
+            197 -> showFindDialog()
+            198 -> imageActionsFromMenu()
+            199 -> showSignInHelp()
+            200 -> showMenuSearch()
+            201 -> showMenuRecent()
+            202 -> showMenuAlphabetical()
+            203 -> showHelp()
         }
     }
 
@@ -4825,6 +4827,33 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_no_table_share))
             } else {
                 activity.shareText(text, null)
+            }
+        }
+    }
+
+    /**
+     * Save a table as a plain-text file in the Download folder —
+     * the same table Copy table and Share table take (highlighted
+     * message's first table, else the table on screen, else the
+     * newest reply's last table), as tab-separated rows. Share
+     * hands it to another app right now; this keeps the figures
+     * on the phone for offline use or moving off later, without
+     * saving the whole message or chat around it. The filename
+     * carries the chat title and a timestamp. Only on this
+     * explicit menu choice.
+     */
+    private fun saveTable() {
+        val webView = activity.webViewOrNull ?: return
+        val title = webView.title
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.tableText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_table_save))
+            } else {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                activity.downloads.saveTextFile(
+                    ChatSave.tableFileName(title, stamp), text + "\n"
+                )
             }
         }
     }
@@ -9230,7 +9259,7 @@ internal class KeypadLayer(
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
-            "copy_code", "share_code", "save_code", "copy_table", "share_table", "copy_list", "copy_quote",
+            "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "copy_quote",
             "copy_section", "share_section", "save_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
