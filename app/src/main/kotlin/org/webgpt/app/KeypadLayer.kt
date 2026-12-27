@@ -1626,6 +1626,62 @@ internal class KeypadLayer(
     }
 
     /**
+     * Save typed text as a plain-text file in the Download folder:
+     * a draft could be copied, cut, shared, kept inside FlipGPT,
+     * cleared and read aloud, but keeping a copy on the phone for
+     * offline reading or moving off later meant sharing it to
+     * another app and saving it there. Same draftText read Copy
+     * uses (field being edited, else composer, never behind an
+     * open page menu/modal, never a password, over-long refused
+     * whole); the draft stays in the box, unsent and uncleared.
+     * The filename carries the chat title (never the draft
+     * itself) and a timestamp. Only on this explicit menu choice.
+     */
+    private fun saveTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        val title = webView.title
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank()) {
+                        toast(activity.getString(R.string.keypad_save_draft_none))
+                    } else {
+                        val stamp = SimpleDateFormat(
+                            "yyyyMMdd-HHmmss", Locale.US
+                        ).format(Date())
+                        activity.downloads.saveTextFile(
+                            ChatSave.draftFileName(title, stamp), text + "\n"
+                        )
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_save_draft_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_save_draft_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_save_draft_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_save_draft_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Kept draft from the menu: Copy/Cut typed text put a draft on
      * the clipboard, but the next thing copied anywhere replaces it
      * and a reboot clears it — a long keypad draft parked that way
@@ -4292,6 +4348,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_cut_draft),
             activity.getString(R.string.keypad_menu_share_draft),
+            activity.getString(R.string.keypad_menu_save_draft),
             activity.getString(R.string.keypad_menu_kept_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
@@ -4579,17 +4636,18 @@ internal class KeypadLayer(
             217 -> copyTypedText()
             218 -> cutTypedText()
             219 -> shareTypedText()
-            220 -> showKeptDraftChoices()
-            221 -> undoTyping()
-            222 -> redoTyping()
-            223 -> caretEdge()
-            224 -> showFindDialog()
-            225 -> imageActionsFromMenu()
-            226 -> showSignInHelp()
-            227 -> showMenuSearch()
-            228 -> showMenuRecent()
-            229 -> showMenuAlphabetical()
-            230 -> showHelp()
+            220 -> saveTypedText()
+            221 -> showKeptDraftChoices()
+            222 -> undoTyping()
+            223 -> redoTyping()
+            224 -> caretEdge()
+            225 -> showFindDialog()
+            226 -> imageActionsFromMenu()
+            227 -> showSignInHelp()
+            228 -> showMenuSearch()
+            229 -> showMenuRecent()
+            230 -> showMenuAlphabetical()
+            231 -> showHelp()
         }
     }
 
@@ -10111,7 +10169,7 @@ internal class KeypadLayer(
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
-            "cut_draft", "share_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
+            "cut_draft", "share_draft", "save_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
             "signin", "find_action", "recent", "az", "help",
         )
 

@@ -197,6 +197,22 @@ class ChatSaveTest {
     }
 
     @Test
+    fun draftFileIsNamedApartAndCarriesChatTitleNotDraft() {
+        assertEquals(
+            "flipgpt-draft-Flip phone ideas-20261227-171000.txt",
+            ChatSave.draftFileName("Flip phone: ideas?", "20261227-171000"),
+        )
+        assertEquals(
+            "flipgpt-draft-20261227-171000.txt",
+            ChatSave.draftFileName("ChatGPT", "20261227-171000"),
+        )
+        assertEquals(
+            "flipgpt-draft-20261227-171000.txt",
+            ChatSave.draftFileName(null, "20261227-171000"),
+        )
+    }
+
+    @Test
     fun longTitleIsCutButStampSurvives() {
         val name = ChatSave.fileName("x".repeat(200), "20261224-115000")
         assertTrue(name.endsWith("-20261224-115000.txt"))
