@@ -290,6 +290,37 @@ class ReadAloudTest {
         )
     }
     @Test
+    fun chatTurnsAreSpokenWithWhoSaidThem() {
+        assertEquals("", ReadAloud.chatForSpeech(null))
+        assertEquals("", ReadAloud.chatForSpeech("  "))
+        assertEquals(
+            "You said:\nHello there.\n\n" +
+                "ChatGPT said:\nHi. How can I help?",
+            ReadAloud.chatForSpeech(
+                "You:\nHello there.\n\nChatGPT:\nHi. How can I help?"
+            ),
+        )
+        // The too-long note is spoken plainly, not as share wording.
+        assertEquals(
+            "Earlier messages omitted: this chat is too long " +
+                "to read whole.\n\nChatGPT said:\nThe newest part.",
+            ReadAloud.chatForSpeech(
+                "[Earlier messages omitted: chat too long to " +
+                    "share whole]\n\nChatGPT:\nThe newest part."
+            ),
+        )
+        // No turn labels: returned as written.
+        assertEquals(
+            "Just some text.",
+            ReadAloud.chatForSpeech("Just some text."),
+        )
+        // A label mid-paragraph is message text, not a turn.
+        assertEquals(
+            "He wrote:\nYou:\nhello",
+            ReadAloud.chatForSpeech("He wrote:\nYou:\nhello"),
+        )
+    }
+    @Test
     fun linkIsSpokenAsSiteAndPageNotRawAddress() {
         assertEquals("", ReadAloud.linkForSpeech(null))
         assertEquals("", ReadAloud.linkForSpeech("  "))

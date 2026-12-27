@@ -301,6 +301,38 @@ internal object ReadAloud {
     }
 
     /**
+     * The whole conversation (the shape Share chat as text hands
+     * over: "You:" / "ChatGPT:" turns separated by blank lines)
+     * rewritten for the voice, so a chat can be listened back
+     * through from the start instead of message by message. Each
+     * turn label becomes "You said:" / "ChatGPT said:" so the
+     * listener can tell who is talking; a label only counts at
+     * the start of a paragraph, where the page helper puts it.
+     * The too-long note the helper puts at the top of a very
+     * long chat is spoken plainly instead of as bracketed
+     * share wording. Text with no turn labels is returned as
+     * written. The result still goes through [chunks].
+     */
+    fun chatForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val omission = "[Earlier messages omitted: " +
+            "chat too long to share whole]"
+        return raw.trim().split(Regex("""\n{2,}""")).joinToString("\n\n") { para ->
+            val text = para.trim()
+            when {
+                text == omission ->
+                    "Earlier messages omitted: this chat is " +
+                        "too long to read whole."
+                text.startsWith("You:\n") ->
+                    "You said:\n" + text.substring(5)
+                text.startsWith("ChatGPT:\n") ->
+                    "ChatGPT said:\n" + text.substring(9)
+                else -> text
+            }
+        }
+    }
+
+    /**
      * A link address (the shape Copy highlighted link hands over)
      * rewritten for the voice, so where a cited source goes can be
      * checked by ear before it is opened. Read as-is, an address is

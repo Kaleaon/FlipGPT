@@ -4144,6 +4144,13 @@ internal class KeypadLayer(
                 if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
+                    R.string.keypad_menu_read_chat
+                }
+            ),
+            activity.getString(
+                if (speaking || pausedReading || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
                     R.string.keypad_menu_read_reply
                 }
             ),
@@ -4488,38 +4495,39 @@ internal class KeypadLayer(
             191 -> copyHighlightedLink()
             192 -> shareHighlightedLink()
             193 -> saveHighlightedLink()
-            194 -> readMessage()
-            195 -> readSection()
-            196 -> readList()
-            197 -> readTable()
-            198 -> readQuote()
-            199 -> readParagraph()
-            200 -> readFormula()
-            201 -> readHeading()
-            202 -> readCodeBlock()
-            203 -> readHighlightedLink()
-            204 -> pauseOrResumeReading()
-            205 -> skipReading()
-            206 -> regenerateReply()
-            207 -> continueReply()
-            208 -> replyVersion()
-            209 -> rateReply()
-            210 -> editMessage()
-            211 -> clearTypedText()
-            212 -> deleteLastWord()
-            213 -> copyTypedText()
-            214 -> cutTypedText()
-            215 -> showKeptDraftChoices()
-            216 -> undoTyping()
-            217 -> redoTyping()
-            218 -> caretEdge()
-            219 -> showFindDialog()
-            220 -> imageActionsFromMenu()
-            221 -> showSignInHelp()
-            222 -> showMenuSearch()
-            223 -> showMenuRecent()
-            224 -> showMenuAlphabetical()
-            225 -> showHelp()
+            194 -> readChat()
+            195 -> readMessage()
+            196 -> readSection()
+            197 -> readList()
+            198 -> readTable()
+            199 -> readQuote()
+            200 -> readParagraph()
+            201 -> readFormula()
+            202 -> readHeading()
+            203 -> readCodeBlock()
+            204 -> readHighlightedLink()
+            205 -> pauseOrResumeReading()
+            206 -> skipReading()
+            207 -> regenerateReply()
+            208 -> continueReply()
+            209 -> replyVersion()
+            210 -> rateReply()
+            211 -> editMessage()
+            212 -> clearTypedText()
+            213 -> deleteLastWord()
+            214 -> copyTypedText()
+            215 -> cutTypedText()
+            216 -> showKeptDraftChoices()
+            217 -> undoTyping()
+            218 -> redoTyping()
+            219 -> caretEdge()
+            220 -> showFindDialog()
+            221 -> imageActionsFromMenu()
+            222 -> showSignInHelp()
+            223 -> showMenuSearch()
+            224 -> showMenuRecent()
+            225 -> showMenuAlphabetical()
+            226 -> showHelp()
         }
     }
 
@@ -5813,6 +5821,35 @@ internal class KeypadLayer(
                 toast(activity.getString(noneRes))
             } else {
                 action(href)
+            }
+        }
+    }
+
+    /**
+     * Read the whole chat aloud from the start — the same
+     * conversation Share chat as text and Save chat as text file
+     * take, spoken turn by turn ([ReadAloud.chatForSpeech] names
+     * who said each message) — so listening back through a chat
+     * does not mean choosing Read message aloud again at every
+     * turn. A very long chat reads its newest part and says the
+     * earlier messages were omitted, like sharing it. Pause,
+     * Skip and Stop reading work as for any reading; choosing
+     * this while anything is already reading stops it, like the
+     * other reads. Only on this explicit menu choice.
+     */
+    private fun readChat() {
+        if (speaking || pausedReading || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.conversationText();") { value ->
+            val text = ReadAloud.chatForSpeech(parseJsString(value))
+            if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_chat_read))
+            } else {
+                speakReply(text)
             }
         }
     }
@@ -9899,7 +9936,7 @@ internal class KeypadLayer(
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula", "share_formula", "save_formula",
-            "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "read_reply", "read_section",
+            "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
