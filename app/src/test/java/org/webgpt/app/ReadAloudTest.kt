@@ -248,7 +248,7 @@ class ReadAloudTest {
         assertEquals("", ReadAloud.formulaForSpeech("  "))
         assertEquals(
             "Formula: E equals mc squared.",
-            ReadAloud.formulaForSpeech("$E = mc^2$"),
+            ReadAloud.formulaForSpeech("\$E = mc^2\$"),
         )
         assertEquals(
             "Formula: open bracket a plus b close bracket over " +
