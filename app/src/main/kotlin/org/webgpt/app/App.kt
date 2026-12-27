@@ -186,5 +186,7 @@ class App : Application() {
             "outline_headings_in_messages"
         const val PREF_SHADE_HEADINGS =
             "shade_headings_in_messages"
+        const val PREF_SHADOW_HEADINGS =
+            "shadow_headings_in_messages"
     }
 }
