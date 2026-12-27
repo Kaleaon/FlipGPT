@@ -4128,6 +4128,13 @@ internal class KeypadLayer(
                 if (speaking || pausedReading || pendingRead != null) {
                     R.string.keypad_menu_stop_reading
                 } else {
+                    R.string.keypad_menu_read_formula
+                }
+            ),
+            activity.getString(
+                if (speaking || pausedReading || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
                     R.string.keypad_menu_read_code
                 }
             ),
@@ -4409,29 +4416,30 @@ internal class KeypadLayer(
             191 -> readTable()
             192 -> readQuote()
             193 -> readParagraph()
-            194 -> readCodeBlock()
-            195 -> pauseOrResumeReading()
-            196 -> skipReading()
-            197 -> regenerateReply()
-            198 -> continueReply()
-            199 -> replyVersion()
-            200 -> rateReply()
-            201 -> editMessage()
-            202 -> clearTypedText()
-            203 -> deleteLastWord()
-            204 -> copyTypedText()
-            205 -> cutTypedText()
-            206 -> showKeptDraftChoices()
-            207 -> undoTyping()
-            208 -> redoTyping()
-            209 -> caretEdge()
-            210 -> showFindDialog()
-            211 -> imageActionsFromMenu()
-            212 -> showSignInHelp()
-            213 -> showMenuSearch()
-            214 -> showMenuRecent()
-            215 -> showMenuAlphabetical()
-            216 -> showHelp()
+            194 -> readFormula()
+            195 -> readCodeBlock()
+            196 -> pauseOrResumeReading()
+            197 -> skipReading()
+            198 -> regenerateReply()
+            199 -> continueReply()
+            200 -> replyVersion()
+            201 -> rateReply()
+            202 -> editMessage()
+            203 -> clearTypedText()
+            204 -> deleteLastWord()
+            205 -> copyTypedText()
+            206 -> cutTypedText()
+            207 -> showKeptDraftChoices()
+            208 -> undoTyping()
+            209 -> redoTyping()
+            210 -> caretEdge()
+            211 -> showFindDialog()
+            212 -> imageActionsFromMenu()
+            213 -> showSignInHelp()
+            214 -> showMenuSearch()
+            215 -> showMenuRecent()
+            216 -> showMenuAlphabetical()
+            217 -> showHelp()
         }
     }
 
@@ -5782,6 +5790,32 @@ internal class KeypadLayer(
             val text = parseJsString(value)?.trim()
             if (text.isNullOrEmpty() || ReadAloud.chunks(text).isEmpty()) {
                 toast(activity.getString(R.string.keypad_no_paragraph_read))
+            } else {
+                speakReply(text)
+            }
+        }
+    }
+
+    /**
+     * Read one formula aloud — the same formula Copy formula
+     * takes (the highlighted one, else the one on screen, else
+     * the last one in the newest reply) — with the LaTeX source
+     * spoken as maths instead of backslashes and braces:
+     * [ReadAloud.formulaForSpeech] says fractions, roots, powers
+     * and Greek letters the way they are read. While anything is
+     * already reading, this entry stops it, like the other reads.
+     */
+    private fun readFormula() {
+        if (speaking || pausedReading || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.formulaText();") { value ->
+            val text = ReadAloud.formulaForSpeech(parseJsString(value))
+            if (text.isEmpty() || ReadAloud.chunks(text).isEmpty()) {
+                toast(activity.getString(R.string.keypad_no_formula_read))
             } else {
                 speakReply(text)
             }
@@ -9629,7 +9663,7 @@ internal class KeypadLayer(
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula", "share_formula", "save_formula",
             "copy_section", "share_section", "save_section", "copy_link", "share_link", "read_reply", "read_section",
-            "read_list", "read_table", "read_quote", "read_paragraph", "read_code", "pause_reading", "skip_reading",
+            "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",

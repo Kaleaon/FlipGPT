@@ -241,4 +241,52 @@ class ReadAloudTest {
         assertEquals(2, ReadAloud.resumeIndex(5, 2))
         assertEquals(4, ReadAloud.resumeIndex(5, 99))
     }
+
+    @Test
+    fun formulaIsSpokenAsMathsNotLatex() {
+        assertEquals("", ReadAloud.formulaForSpeech(null))
+        assertEquals("", ReadAloud.formulaForSpeech("  "))
+        assertEquals(
+            "Formula: E equals mc squared.",
+            ReadAloud.formulaForSpeech("$E = mc^2$"),
+        )
+        assertEquals(
+            "Formula: open bracket a plus b close bracket over " +
+                "open bracket c close bracket.",
+            ReadAloud.formulaForSpeech("$$\\frac{a+b}{c}$$"),
+        )
+        assertEquals(
+            "Formula: open bracket 1 close bracket over " +
+                "open bracket 2 close bracket.",
+            ReadAloud.formulaForSpeech("\\frac12"),
+        )
+        assertEquals(
+            "Formula: square root of open bracket x squared plus " +
+                "y squared close bracket.",
+            ReadAloud.formulaForSpeech("\\sqrt{x^2 + y^2}"),
+        )
+        assertEquals(
+            "Formula: alpha times beta less than or equal to pi.",
+            ReadAloud.formulaForSpeech("\\alpha \\times \\beta \\leq \\pi"),
+        )
+        assertEquals(
+            "Formula: x sub i plus x sub max to the power minus 1.",
+            ReadAloud.formulaForSpeech("x_i + x_{max}^{-1}"),
+        )
+        assertEquals(
+            "Formula: 90 degrees.",
+            ReadAloud.formulaForSpeech("90^\\circ"),
+        )
+        assertEquals(
+            "Formula: rank open bracket A close bracket.",
+            ReadAloud.formulaForSpeech("\\operatorname{rank}(A)"),
+        )
+        // A fraction nested in a root is expanded too.
+        assertEquals(
+            "Formula: square root of open bracket open bracket a " +
+                "close bracket over open bracket b close bracket " +
+                "close bracket.",
+            ReadAloud.formulaForSpeech("\\sqrt{\\frac{a}{b}}"),
+        )
+    }
 }

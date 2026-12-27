@@ -300,6 +300,232 @@ internal object ReadAloud {
             "\nEnd of code."
     }
 
+    /**
+     * One formula (LaTeX source, dollar signs and all — the shape
+     * Copy formula hands over) rewritten for the voice. Read as-is,
+     * the source is backslashes and braces; here the common maths
+     * is spoken the way it is said: fractions as "a over b", roots,
+     * powers ("squared", "cubed", "to the power n"), subscripts,
+     * Greek letters and operators by name, brackets announced so
+     * grouping survives by ear. Anything unrecognised keeps its
+     * command name, so nothing is silently dropped. The result
+     * still goes through [chunks] for length.
+     */
+    fun formulaForSpeech(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        var text = raw.trim()
+        for (pair in listOf(
+            "$$" to "$$", "\\[" to "\\]", "\\(" to "\\)", "$" to "$",
+        )) {
+            if (text.length > pair.first.length + pair.second.length &&
+                text.startsWith(pair.first) && text.endsWith(pair.second)
+            ) {
+                text = text.substring(
+                    pair.first.length, text.length - pair.second.length,
+                ).trim()
+                break
+            }
+        }
+        text = text.replace("\\%", " percent ")
+            .replace("\\&", " and ")
+            .replace("\\\\", ". ")
+            .replace("&", ", ")
+        text = expandFormulaCommands(text)
+        text = Regex("""\^\{\\circ\}|\^\\circ""").replace(text, " degrees")
+        text = Regex("""\\([a-zA-Z]+)""").replace(text) { match ->
+            " " + (FORMULA_WORDS[match.groupValues[1]]
+                ?: match.groupValues[1]) + " "
+        }
+        text = Regex("""\^\{([^{}]*)\}""").replace(text) {
+            powerPhrase(it.groupValues[1])
+        }
+        text = Regex("""\^([A-Za-z0-9])""").replace(text) {
+            powerPhrase(it.groupValues[1])
+        }
+        text = Regex("""_\{([^{}]*)\}""").replace(text) {
+            " sub " + it.groupValues[1].trim() + " "
+        }
+        text = Regex("""_([A-Za-z0-9])""").replace(text) {
+            " sub " + it.groupValues[1] + " "
+        }
+        text = text.replace("{", " ").replace("}", " ")
+            .replace("(", " open bracket ")
+            .replace(")", " close bracket ")
+            .replace("[", " open bracket ")
+            .replace("]", " close bracket ")
+            .replace("=", " equals ")
+            .replace("+", " plus ")
+            .replace("-", " minus ")
+            .replace("*", " times ")
+            .replace("/", " divided by ")
+            .replace("<", " less than ")
+            .replace(">", " greater than ")
+            .replace("%", " percent ")
+            .replace("!", " factorial ")
+            .replace("~", " ")
+            .replace("$", " ")
+        text = WHITESPACE.replace(text, " ").trim()
+            .replace(" .", ".").replace(" ,", ",")
+        if (text.startsWith(". ")) text = text.substring(2)
+        if (text.isEmpty()) return ""
+        return if (text.last() in ".!?") {
+            "Formula: $text"
+        } else {
+            "Formula: $text."
+        }
+    }
+
+    private fun powerPhrase(rawPower: String): String {
+        val power = rawPower.trim().replace("-", "minus ")
+        return when (power) {
+            "2" -> " squared "
+            "3" -> " cubed "
+            else -> " to the power $power "
+        }
+    }
+
+    /**
+     * The LaTeX commands that take arguments, expanded in place:
+     * fractions, roots, text-mode wrappers, environments and the
+     * sizing commands before brackets. Argument contents are
+     * expanded first, so a fraction inside a root (or the other
+     * way round) comes out spoken too. A malformed command is
+     * left as written rather than looping on it.
+     */
+    private fun expandFormulaCommands(raw: String): String {
+        var text = raw
+        val command = Regex(
+            """\\(dfrac|tfrac|frac|sqrt|text|mathrm|mathbf|mathit|""" +
+                """operatorname|begin|end|left|right)(?![a-zA-Z])"""
+        )
+        var guard = 0
+        while (guard++ < 200) {
+            val match = command.find(text) ?: break
+            val name = match.groupValues[1]
+            var at = match.range.last + 1
+            val replacement: String
+            when (name) {
+                "left", "right" -> replacement = ""
+                "begin", "end" -> {
+                    val arg = formulaArg(text, at) ?: break
+                    at = arg.second
+                    replacement = " "
+                }
+                "text", "mathrm", "mathbf", "mathit", "operatorname" -> {
+                    val arg = formulaArg(text, at) ?: break
+                    at = arg.second
+                    replacement = " " + expandFormulaCommands(arg.first) + " "
+                }
+                "sqrt" -> {
+                    var index: String? = null
+                    var probe = at
+                    while (probe < text.length && text[probe] == ' ') probe++
+                    if (probe < text.length && text[probe] == '[') {
+                        val close = text.indexOf(']', probe)
+                        if (close < 0) break
+                        index = text.substring(probe + 1, close)
+                        at = close + 1
+                    }
+                    val arg = formulaArg(text, at) ?: break
+                    at = arg.second
+                    val body = expandFormulaCommands(arg.first)
+                    replacement = when {
+                        index == null || index.trim() == "2" ->
+                            " square root of ( $body ) "
+                        index.trim() == "3" ->
+                            " cube root of ( $body ) "
+                        else -> " root " + expandFormulaCommands(index.orEmpty()) +
+                            " of ( $body ) "
+                    }
+                }
+                else -> {
+                    val top = formulaArg(text, at) ?: break
+                    val bottom = formulaArg(text, top.second) ?: break
+                    at = bottom.second
+                    replacement = " ( " + expandFormulaCommands(top.first) +
+                        " ) over ( " + expandFormulaCommands(bottom.first) +
+                        " ) "
+                }
+            }
+            text = text.substring(0, match.range.first) + replacement +
+                text.substring(at)
+        }
+        return text
+    }
+
+    /**
+     * One LaTeX argument at [start]: a brace group (balanced, so
+     * nested groups stay whole), a command, or a single character
+     * (the \frac12 shape). Returns its contents and where it ends,
+     * or null when nothing usable follows.
+     */
+    private fun formulaArg(text: String, start: Int): Pair<String, Int>? {
+        var at = start
+        while (at < text.length && text[at] == ' ') at++
+        if (at >= text.length) return null
+        if (text[at] == '{') {
+            var depth = 0
+            var i = at
+            while (i < text.length) {
+                if (text[i] == '{') depth++
+                if (text[i] == '}') {
+                    depth--
+                    if (depth == 0) {
+                        return text.substring(at + 1, i) to i + 1
+                    }
+                }
+                i++
+            }
+            return null
+        }
+        if (text[at] == '\\') {
+            var i = at + 1
+            while (i < text.length && text[i].isLetter()) i++
+            return if (i > at + 1) text.substring(at, i) to i else null
+        }
+        return text.substring(at, at + 1) to at + 1
+    }
+
+    /** LaTeX command names spoken as words; unknown ones keep their name. */
+    private val FORMULA_WORDS = mapOf(
+        "alpha" to "alpha", "beta" to "beta", "gamma" to "gamma",
+        "Gamma" to "capital gamma", "delta" to "delta",
+        "Delta" to "capital delta", "epsilon" to "epsilon",
+        "zeta" to "zeta", "eta" to "eta", "theta" to "theta",
+        "Theta" to "capital theta", "lambda" to "lambda",
+        "Lambda" to "capital lambda", "mu" to "mu", "nu" to "nu",
+        "pi" to "pi", "Pi" to "capital pi", "rho" to "rho",
+        "sigma" to "sigma", "Sigma" to "capital sigma",
+        "tau" to "tau", "phi" to "phi", "Phi" to "capital phi",
+        "chi" to "chi", "psi" to "psi", "omega" to "omega",
+        "Omega" to "capital omega",
+        "times" to "times", "cdot" to "times",
+        "div" to "divided by", "pm" to "plus or minus",
+        "mp" to "minus or plus", "leq" to "less than or equal to",
+        "le" to "less than or equal to",
+        "geq" to "greater than or equal to",
+        "ge" to "greater than or equal to",
+        "neq" to "not equal to", "ne" to "not equal to",
+        "approx" to "approximately", "equiv" to "equivalent to",
+        "propto" to "proportional to", "infty" to "infinity",
+        "sum" to "sum", "prod" to "product", "int" to "integral",
+        "partial" to "partial", "nabla" to "nabla",
+        "in" to "in", "notin" to "not in", "subset" to "subset of",
+        "supset" to "superset of", "cup" to "union",
+        "cap" to "intersection", "emptyset" to "empty set",
+        "to" to "to", "rightarrow" to "to", "leftarrow" to "from",
+        "Rightarrow" to "implies", "Leftarrow" to "implied by",
+        "Leftrightarrow" to "if and only if",
+        "forall" to "for all", "exists" to "there exists",
+        "sin" to "sine", "cos" to "cosine", "tan" to "tangent",
+        "log" to "log", "ln" to "natural log", "exp" to "exp",
+        "lim" to "limit", "max" to "maximum", "min" to "minimum",
+        "det" to "determinant", "deg" to "degrees",
+        "circ" to "degrees", "prime" to "prime",
+        "ldots" to "and so on", "cdots" to "and so on",
+        "quad" to " ", "qquad" to " ", "displaystyle" to " ",
+    )
+
     /** Markdown stripped, paragraph breaks kept as blank lines. */
     fun clean(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
