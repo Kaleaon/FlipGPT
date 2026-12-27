@@ -166,5 +166,7 @@ class App : Application() {
             "bar_beside_code_blocks_in_messages"
         const val PREF_LINE_UNDER_CODE_BLOCKS =
             "line_under_code_blocks_in_messages"
+        const val PREF_LINE_ABOVE_CODE_BLOCKS =
+            "line_above_code_blocks_in_messages"
     }
 }
