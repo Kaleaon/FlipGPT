@@ -1,8 +1,9 @@
 package org.webgpt.app
 
 /**
- * Filenames for "Save chat as text file" and "Save message as
- * text file", kept pure for JVM tests.
+ * Filenames for "Save chat as text file", "Save message as
+ * text file" and "Save section as text file", kept pure for
+ * JVM tests.
  * Share chat as text hands the conversation to another app; saving
  * keeps a plain-text copy in the Download folder for offline reading
  * or moving off the phone later. The page title (the chat's name)
@@ -27,6 +28,14 @@ internal object ChatSave {
      */
     fun messageFileName(title: String?, stamp: String): String =
         named("message", title, stamp)
+
+    /**
+     * One saved section, named apart from a whole saved chat or
+     * message; [title] is the section heading when the caller has
+     * one, else the chat title.
+     */
+    fun sectionFileName(title: String?, stamp: String): String =
+        named("section", title, stamp)
 
     private fun named(kind: String, title: String?, stamp: String): String {
         val clean = title.orEmpty()
