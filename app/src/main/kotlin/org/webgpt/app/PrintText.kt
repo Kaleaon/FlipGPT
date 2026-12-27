@@ -86,7 +86,9 @@ internal class PrintTextAdapter(
         try {
             val written = mutableListOf<PageRange>()
             for (page in pageStarts.indices) {
-                if (pages != null && pages.none { it.contains(page) }) {
+                if (pages != null &&
+                    pages.none { page in it.start..it.end }
+                ) {
                     continue
                 }
                 if (cancellationSignal?.isCanceled == true) {
