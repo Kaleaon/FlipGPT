@@ -4074,6 +4074,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_paragraph),
             activity.getString(R.string.keypad_menu_share_paragraph),
             activity.getString(R.string.keypad_menu_save_paragraph),
+            activity.getString(R.string.keypad_menu_copy_formula),
             activity.getString(R.string.keypad_menu_copy_section),
             activity.getString(R.string.keypad_menu_share_section),
             activity.getString(R.string.keypad_menu_save_section),
@@ -4392,40 +4393,41 @@ internal class KeypadLayer(
             177 -> copyParagraph()
             178 -> shareParagraph()
             179 -> saveParagraph()
-            180 -> copySection()
-            181 -> shareSectionText()
-            182 -> saveSectionText()
-            183 -> copyHighlightedLink()
-            184 -> shareHighlightedLink()
-            185 -> readMessage()
-            186 -> readSection()
-            187 -> readList()
-            188 -> readTable()
-            189 -> readQuote()
-            190 -> readParagraph()
-            191 -> readCodeBlock()
-            192 -> pauseOrResumeReading()
-            193 -> skipReading()
-            194 -> regenerateReply()
-            195 -> continueReply()
-            196 -> replyVersion()
-            197 -> rateReply()
-            198 -> editMessage()
-            199 -> clearTypedText()
-            200 -> deleteLastWord()
-            201 -> copyTypedText()
-            202 -> cutTypedText()
-            203 -> showKeptDraftChoices()
-            204 -> undoTyping()
-            205 -> redoTyping()
-            206 -> caretEdge()
-            207 -> showFindDialog()
-            208 -> imageActionsFromMenu()
-            209 -> showSignInHelp()
-            210 -> showMenuSearch()
-            211 -> showMenuRecent()
-            212 -> showMenuAlphabetical()
-            213 -> showHelp()
+            180 -> copyFormula()
+            181 -> copySection()
+            182 -> shareSectionText()
+            183 -> saveSectionText()
+            184 -> copyHighlightedLink()
+            185 -> shareHighlightedLink()
+            186 -> readMessage()
+            187 -> readSection()
+            188 -> readList()
+            189 -> readTable()
+            190 -> readQuote()
+            191 -> readParagraph()
+            192 -> readCodeBlock()
+            193 -> pauseOrResumeReading()
+            194 -> skipReading()
+            195 -> regenerateReply()
+            196 -> continueReply()
+            197 -> replyVersion()
+            198 -> rateReply()
+            199 -> editMessage()
+            200 -> clearTypedText()
+            201 -> deleteLastWord()
+            202 -> copyTypedText()
+            203 -> cutTypedText()
+            204 -> showKeptDraftChoices()
+            205 -> undoTyping()
+            206 -> redoTyping()
+            207 -> caretEdge()
+            208 -> showFindDialog()
+            209 -> imageActionsFromMenu()
+            210 -> showSignInHelp()
+            211 -> showMenuSearch()
+            212 -> showMenuRecent()
+            213 -> showMenuAlphabetical()
+            214 -> showHelp()
         }
     }
 
@@ -5170,6 +5172,35 @@ internal class KeypadLayer(
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                 activity.downloads.saveTextFile(
                     ChatSave.paragraphFileName(title, stamp), text + "\n"
+                )
+            }
+        }
+    }
+
+    /**
+     * Copy one formula from a message as LaTeX source, so the
+     * maths pastes into notes or another chat as code instead of
+     * the garbled symbols a plain message copy makes of it. The
+     * helper picks the formula under the highlight (or a
+     * highlighted message's first formula), else the one on
+     * screen, else the last one in the newest reply, wrapped in
+     * dollar signs the way it was written.
+     */
+    private fun copyFormula() {
+        val webView = activity.webViewOrNull ?: return
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.formulaText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_formula))
+            } else {
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("FlipGPT formula", text))
+                toast(
+                    activity.getString(
+                        R.string.keypad_formula_copied,
+                        text.length,
+                    )
                 )
             }
         }
@@ -9543,7 +9574,7 @@ internal class KeypadLayer(
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
-            "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph",
+            "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula",
             "copy_section", "share_section", "save_section", "copy_link", "share_link", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_code", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
@@ -9630,7 +9661,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 136;
+              var VERSION = 137;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -14982,6 +15013,140 @@ internal class KeypadLayer(
                   }
                   if (paras.length) {
                     return paraText(paras[paras.length - 1]);
+                  }
+                  return null;
+                },
+                formulaText: function () {
+                  // One formula as LaTeX source: the highlighted
+                  // one, else a highlighted message's first, else
+                  // the one most on screen, else the newest
+                  // reply's last. The rendered symbols copy as
+                  // garble, so the source the page keeps beside
+                  // them (KaTeX annotation, MathML alttext, or a
+                  // MathJax script) is what gets taken, wrapped
+                  // in dollar signs as written.
+                  function texOf(el) {
+                    if (!el) return null;
+                    var tex = null;
+                    var ann = el.querySelector ?
+                      el.querySelector(
+                        'annotation[encoding="application/x-tex"]') :
+                      null;
+                    if (ann) tex = ann.textContent || '';
+                    if (!tex && el.getAttribute) {
+                      tex = el.getAttribute('alttext') || '';
+                    }
+                    if (!tex && (el.tagName || '').toLowerCase() ===
+                        'script') {
+                      tex = el.textContent || '';
+                    }
+                    tex = (tex || '').trim();
+                    if (!tex) return null;
+                    if (tex.charAt(0) === '$') {
+                      return tex.length > 100000 ?
+                        tex.slice(0, 100000) : tex;
+                    }
+                    var display = false;
+                    var node = el;
+                    while (node && node !== document.body) {
+                      var cls = ' ' + (node.className || '') + ' ';
+                      if (cls.indexOf(' katex-display ') >= 0 ||
+                          cls.indexOf(' math-display ') >= 0) {
+                        display = true;
+                        break;
+                      }
+                      if (node.getAttribute &&
+                          node.getAttribute('data-message-author-role')) {
+                        break;
+                      }
+                      node = node.parentElement;
+                    }
+                    var wrapped = display ?
+                      '$$' + tex + '$$' : '$' + tex + '$';
+                    return wrapped.length > 100000 ?
+                      wrapped.slice(0, 100000) : wrapped;
+                  }
+                  function messageFormulas(root) {
+                    var els = (root || document).querySelectorAll(
+                      '[data-message-author-role] .katex,' +
+                      '[data-message-author-role] math[alttext],' +
+                      '[data-message-author-role] ' +
+                      'script[type^="math/tex"]');
+                    var top = [];
+                    for (var i = 0; i < els.length; i++) {
+                      var el = els[i];
+                      // A math element inside a KaTeX block is
+                      // that same formula, not a second one.
+                      var host = el.parentElement;
+                      var insideKatex = false;
+                      while (host) {
+                        var cls = ' ' + (host.className || '') + ' ';
+                        if (cls.indexOf(' katex ') >= 0) {
+                          insideKatex = true;
+                          break;
+                        }
+                        if (host.getAttribute &&
+                            host.getAttribute(
+                              'data-message-author-role')) break;
+                        host = host.parentElement;
+                      }
+                      if (!insideKatex && texOf(el)) top.push(el);
+                    }
+                    return top;
+                  }
+                  var cur = liveCursor();
+                  if (cur) {
+                    var node = cur;
+                    while (node && node !== document.body) {
+                      var own = texOf(node);
+                      var cls = ' ' + (node.className || '') + ' ';
+                      if (own && (cls.indexOf(' katex ') >= 0 ||
+                          (node.tagName || '').toLowerCase() ===
+                            'math')) {
+                        return own;
+                      }
+                      node = node.parentElement || node.parentNode;
+                    }
+                    if (cur.querySelectorAll) {
+                      var inCur = messageFormulas(cur);
+                      // messageFormulas scopes to messages; a
+                      // highlighted message is itself the root,
+                      // so fall back to its own descendants.
+                      if (!inCur.length) {
+                        var raw = cur.querySelectorAll(
+                          '.katex, math[alttext]');
+                        for (var q = 0; q < raw.length; q++) {
+                          var rawText = texOf(raw[q]);
+                          if (rawText) return rawText;
+                        }
+                      } else {
+                        return texOf(inCur[0]);
+                      }
+                    }
+                  }
+                  var formulas = messageFormulas(document);
+                  var best = null, bestScore = 0;
+                  for (var j = 0; j < formulas.length; j++) {
+                    if (!visible(formulas[j])) continue;
+                    var r = formulas[j].getBoundingClientRect();
+                    var score = Math.min(r.bottom, window.innerHeight) -
+                      Math.max(r.top, 0);
+                    if (score > bestScore) {
+                      bestScore = score; best = formulas[j];
+                    }
+                  }
+                  if (best) return texOf(best);
+                  var turns = document.querySelectorAll(
+                    '[data-message-author-role="assistant"]');
+                  if (turns.length) {
+                    var inTurn = messageFormulas(
+                      turns[turns.length - 1]);
+                    if (inTurn.length) {
+                      return texOf(inTurn[inTurn.length - 1]);
+                    }
+                  }
+                  if (formulas.length) {
+                    return texOf(formulas[formulas.length - 1]);
                   }
                   return null;
                 },
