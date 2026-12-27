@@ -174,5 +174,7 @@ class App : Application() {
             "space_above_headings_in_messages"
         const val PREF_SPACE_BELOW_HEADINGS =
             "space_below_headings_in_messages"
+        const val PREF_LINE_UNDER_HEADINGS =
+            "line_under_headings_in_messages"
     }
 }
