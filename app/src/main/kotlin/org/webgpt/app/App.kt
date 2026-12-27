@@ -184,5 +184,7 @@ class App : Application() {
             "right_line_headings_in_messages"
         const val PREF_OUTLINE_HEADINGS =
             "outline_headings_in_messages"
+        const val PREF_SHADE_HEADINGS =
+            "shade_headings_in_messages"
     }
 }
