@@ -1578,6 +1578,54 @@ internal class KeypadLayer(
     }
 
     /**
+     * Share typed text from the menu: a draft could be copied, cut,
+     * kept, cleared and read aloud, but sending it to someone (or a
+     * notes app) meant Copy typed text, leaving FlipGPT, and pasting
+     * it in by hand. Same draftText read Copy uses (field being
+     * edited, else composer, never behind an open page menu/modal,
+     * never a password, over-long refused whole), handed to the
+     * share sheet; the draft itself stays in the box, unsent and
+     * uncleared, so sharing a half-written message costs nothing.
+     */
+    private fun shareTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank()) {
+                        toast(activity.getString(R.string.keypad_share_draft_none))
+                    } else {
+                        activity.shareText(text, null)
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_share_draft_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_share_draft_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_share_draft_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_share_draft_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Kept draft from the menu: Copy/Cut typed text put a draft on
      * the clipboard, but the next thing copied anywhere replaces it
      * and a reboot clears it — a long keypad draft parked that way
@@ -4243,6 +4291,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_delete_word),
             activity.getString(R.string.keypad_menu_copy_draft),
             activity.getString(R.string.keypad_menu_cut_draft),
+            activity.getString(R.string.keypad_menu_share_draft),
             activity.getString(R.string.keypad_menu_kept_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
@@ -4529,17 +4578,18 @@ internal class KeypadLayer(
             216 -> deleteLastWord()
             217 -> copyTypedText()
             218 -> cutTypedText()
-            219 -> showKeptDraftChoices()
-            220 -> undoTyping()
-            221 -> redoTyping()
-            222 -> caretEdge()
-            223 -> showFindDialog()
-            224 -> imageActionsFromMenu()
-            225 -> showSignInHelp()
-            226 -> showMenuSearch()
-            227 -> showMenuRecent()
-            228 -> showMenuAlphabetical()
-            229 -> showHelp()
+            219 -> shareTypedText()
+            220 -> showKeptDraftChoices()
+            221 -> undoTyping()
+            222 -> redoTyping()
+            223 -> caretEdge()
+            224 -> showFindDialog()
+            225 -> imageActionsFromMenu()
+            226 -> showSignInHelp()
+            227 -> showMenuSearch()
+            228 -> showMenuRecent()
+            229 -> showMenuAlphabetical()
+            230 -> showHelp()
         }
     }
 
@@ -10061,7 +10111,7 @@ internal class KeypadLayer(
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
-            "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
+            "cut_draft", "share_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
             "signin", "find_action", "recent", "az", "help",
         )
 
