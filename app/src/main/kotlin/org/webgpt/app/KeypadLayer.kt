@@ -488,6 +488,11 @@ internal class KeypadLayer(
             App.PREF_SHADE_CODE_BLOCKS, false
         )
 
+    private fun outlineCodeBlocksEnabled(): Boolean =
+        activity.appPrefs.getBoolean(
+            App.PREF_OUTLINE_CODE_BLOCKS, false
+        )
+
     private fun highlightColor(): HighlightColor.Choice =
         HighlightColor.sanitize(
             activity.appPrefs.getInt(
@@ -609,7 +614,9 @@ internal class KeypadLayer(
             "\nwindow.__flipgpt.setShadowUnderQuotes(" +
             shadowUnderQuotesEnabled() + ");" +
             "\nwindow.__flipgpt.setShadeCodeBlocks(" +
-            shadeCodeBlocksEnabled() + ");"
+            shadeCodeBlocksEnabled() + ");" +
+            "\nwindow.__flipgpt.setOutlineCodeBlocks(" +
+            outlineCodeBlocksEnabled() + ");"
 
     /** Highlights the first field/button in a freshly loaded popup. */
     fun primeFocus(view: WebView) {
@@ -3579,6 +3586,13 @@ internal class KeypadLayer(
                     R.string.keypad_menu_shade_code_blocks_off
                 }
             ),
+            activity.getString(
+                if (outlineCodeBlocksEnabled()) {
+                    R.string.keypad_menu_outline_code_blocks_on
+                } else {
+                    R.string.keypad_menu_outline_code_blocks_off
+                }
+            ),
             activity.getString(R.string.keypad_menu_reset_reading_tweaks),
             activity.getString(R.string.keypad_menu_settings),
             activity.getString(R.string.keypad_menu_check_updates),
@@ -3817,14 +3831,15 @@ internal class KeypadLayer(
             111 -> toggleRoundCornersQuotes()
             112 -> toggleShadowUnderQuotes()
             113 -> toggleShadeCodeBlocks()
-            114 -> confirmResetReadingTweaks()
-            115 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
+            114 -> toggleOutlineCodeBlocks()
+            115 -> confirmResetReadingTweaks()
+            116 -> activity.startActivity(Intent(activity, SettingsActivity::class.java))
             // Update check lives in Settings (its dialogs and
             // install flow are already D-pad handled there), but
             // reaching it meant opening Settings and stepping
             // down to the button; this entry lands there with
             // the check already running.
-            116 -> activity.startActivity(
+            117 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_CHECK_UPDATES, true)
             )
@@ -3832,7 +3847,7 @@ internal class KeypadLayer(
             // lived only behind the first Settings button, yet
             // swapping provider is the fix when sign-in or the
             // page itself breaks on the phone's built-in WebView.
-            117 -> activity.startActivity(
+            118 -> activity.startActivity(
                 Intent(activity, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_WEBVIEW_MANAGER, true)
             )
@@ -3841,64 +3856,64 @@ internal class KeypadLayer(
             // WebView toggle (just above Settings in this menu)
             // takes effect; this entry asks first, then restarts
             // the same way that button does.
-            118 -> confirmRestart()
+            119 -> confirmRestart()
             // Clearing the page cache is the next step when a
             // restart still serves a stale or broken page; it
             // asks first and keeps the sign-in.
-            119 -> confirmClearPageCache()
+            120 -> confirmClearPageCache()
             // Forgetting the trail is the privacy neighbour of
             // clearing the cache: Back can no longer walk
             // through earlier chats, sign-in kept.
-            120 -> confirmClearHistory()
+            121 -> confirmClearHistory()
             // Signing out locally is the last privacy step: cookies
             // and site storage go, account chats stay on the account.
-            121 -> confirmSignOut()
-            122 -> sharePage()
-            123 -> copyPageAddress()
-            124 -> openCopiedAddress()
-            125 -> showBookmarkedChats()
-            126 -> shareChatText()
-            127 -> saveChatText()
-            128 -> saveMessageText()
-            129 -> printChat()
-            130 -> openLastSavedFile()
-            131 -> shareLastSavedFile()
-            132 -> copyMessage()
-            133 -> copyCodeBlock()
-            134 -> copyTable()
-            135 -> copyList()
-            136 -> copyQuote()
-            137 -> copySection()
-            138 -> copyHighlightedLink()
-            139 -> shareHighlightedLink()
-            140 -> readMessage()
-            141 -> readSection()
-            142 -> readList()
-            143 -> readTable()
-            144 -> readQuote()
-            145 -> readCodeBlock()
-            146 -> pauseOrResumeReading()
-            147 -> skipReading()
-            148 -> regenerateReply()
-            149 -> continueReply()
-            150 -> replyVersion()
-            151 -> rateReply()
-            152 -> editMessage()
-            153 -> clearTypedText()
-            154 -> deleteLastWord()
-            155 -> copyTypedText()
-            156 -> cutTypedText()
-            157 -> showKeptDraftChoices()
-            158 -> undoTyping()
-            159 -> redoTyping()
-            160 -> caretEdge()
-            161 -> showFindDialog()
-            162 -> imageActionsFromMenu()
-            163 -> showSignInHelp()
-            164 -> showMenuSearch()
-            165 -> showMenuRecent()
-            166 -> showMenuAlphabetical()
-            167 -> showHelp()
+            122 -> confirmSignOut()
+            123 -> sharePage()
+            124 -> copyPageAddress()
+            125 -> openCopiedAddress()
+            126 -> showBookmarkedChats()
+            127 -> shareChatText()
+            128 -> saveChatText()
+            129 -> saveMessageText()
+            130 -> printChat()
+            131 -> openLastSavedFile()
+            132 -> shareLastSavedFile()
+            133 -> copyMessage()
+            134 -> copyCodeBlock()
+            135 -> copyTable()
+            136 -> copyList()
+            137 -> copyQuote()
+            138 -> copySection()
+            139 -> copyHighlightedLink()
+            140 -> shareHighlightedLink()
+            141 -> readMessage()
+            142 -> readSection()
+            143 -> readList()
+            144 -> readTable()
+            145 -> readQuote()
+            146 -> readCodeBlock()
+            147 -> pauseOrResumeReading()
+            148 -> skipReading()
+            149 -> regenerateReply()
+            150 -> continueReply()
+            151 -> replyVersion()
+            152 -> rateReply()
+            153 -> editMessage()
+            154 -> clearTypedText()
+            155 -> deleteLastWord()
+            156 -> copyTypedText()
+            157 -> cutTypedText()
+            158 -> showKeptDraftChoices()
+            159 -> undoTyping()
+            160 -> redoTyping()
+            161 -> caretEdge()
+            162 -> showFindDialog()
+            163 -> imageActionsFromMenu()
+            164 -> showSignInHelp()
+            165 -> showMenuSearch()
+            166 -> showMenuRecent()
+            167 -> showMenuAlphabetical()
+            168 -> showHelp()
         }
     }
 
@@ -7527,6 +7542,36 @@ internal class KeypadLayer(
     }
 
     /**
+     * Outline code blocks: shading alone can still leave a
+     * flat code block's edges unclear against the prose on
+     * the narrow screen. On draws a line around each code
+     * block in a message so its boundary is plain while
+     * paging. A border, not a CSS outline, so it can never
+     * override the orange keypad highlight when the cursor
+     * lands on the block. Off by default, persisted;
+     * helperJs() reapplies it on every key action, and this
+     * applies it to the main page and any open popup now.
+     */
+    private fun toggleOutlineCodeBlocks() {
+        val next = !outlineCodeBlocksEnabled()
+        activity.appPrefs.edit()
+            .putBoolean(App.PREF_OUTLINE_CODE_BLOCKS, next)
+            .apply()
+        val call = helperJs()
+        activity.webViewOrNull?.evaluateJavascript(call, null)
+        activity.popups.topPopup()?.evaluateJavascript(call, null)
+        toast(
+            activity.getString(
+                if (next) {
+                    R.string.keypad_outline_code_blocks_on_set
+                } else {
+                    R.string.keypad_outline_code_blocks_off_set
+                }
+            )
+        )
+    }
+
+    /**
      * Turn off all reading tweaks: the page-look toggles
      * (hide scroll bars, calm motion, and the message, table,
      * list and quote styling under them) each have their own
@@ -7588,7 +7633,8 @@ internal class KeypadLayer(
                 App.PREF_LINE_ABOVE_QUOTES,
                 App.PREF_ROUND_CORNERS_QUOTES,
                 App.PREF_SHADOW_UNDER_QUOTES,
-                App.PREF_SHADE_CODE_BLOCKS
+                App.PREF_SHADE_CODE_BLOCKS,
+                App.PREF_OUTLINE_CODE_BLOCKS
         )
         val onCount = tweakPrefs.count {
             activity.appPrefs.getBoolean(it, false)
@@ -7789,7 +7835,7 @@ internal class KeypadLayer(
             "previous_quote", "mark_place", "return_place", "where",
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
-            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
+            "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "share_chat", "save_chat", "save_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "copy_table", "copy_list", "copy_quote",
             "copy_section", "copy_link", "share_link", "read_reply", "read_section",
@@ -7878,7 +7924,7 @@ internal class KeypadLayer(
               // script, resetting the cursor to null — Left/Right
               // stepping restarted at the first stop on every press —
               // and stacked another pair of focus listeners each time.
-              var VERSION = 107;
+              var VERSION = 108;
               if (window.__flipgpt && window.__flipgpt.version === VERSION) return;
               var cursor = null;
               var highlightBig = false;
@@ -7931,6 +7977,7 @@ internal class KeypadLayer(
               var roundCornersQuotes = false;
               var shadowUnderQuotes = false;
               var shadeCodeBlocks = false;
+              var outlineCodeBlocks = false;
               var markedPlace = null;
               function ensureStyle() {
                 var s = document.getElementById('flipgpt-key-style');
@@ -8457,7 +8504,17 @@ internal class KeypadLayer(
                   'background:rgba(127,127,127,0.18) ' +
                   '!important;' +
                   'padding:0.55em 0.7em !important;' +
-                  'border-radius:6px !important;}' : '');
+                  'border-radius:6px !important;}' : '') +
+                  (outlineCodeBlocks ?
+                  // A line around each code block in a
+                  // reply, so its boundary is plain while
+                  // paging. A border, not an outline, so
+                  // the orange keypad highlight still wins
+                  // when the cursor lands on the block.
+                  // Copying still takes the original text.
+                  '[data-message-author-role] pre{' +
+                  'border:1px solid ' +
+                  'rgba(127,127,127,0.65) !important;}' : '');
               }
               function visible(el) {
                 if (!el || !el.getBoundingClientRect) return false;
@@ -10454,6 +10511,11 @@ internal class KeypadLayer(
                   shadeCodeBlocks = !!on;
                   ensureStyle();
                   return shadeCodeBlocks;
+                },
+                setOutlineCodeBlocks: function (on) {
+                  outlineCodeBlocks = !!on;
+                  ensureStyle();
+                  return outlineCodeBlocks;
                 },
                 setHighlightStyle: function (big, color) {
                   highlightBig = !!big;

@@ -150,5 +150,7 @@ class App : Application() {
             "shadow_under_quotes_in_messages"
         const val PREF_SHADE_CODE_BLOCKS =
             "shade_code_blocks_in_messages"
+        const val PREF_OUTLINE_CODE_BLOCKS =
+            "outline_code_blocks_in_messages"
     }
 }
