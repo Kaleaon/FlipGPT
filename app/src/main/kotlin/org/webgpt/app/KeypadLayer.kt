@@ -4220,6 +4220,13 @@ internal class KeypadLayer(
                 }
             ),
             activity.getString(
+                if (speaking || pausedReading || pendingRead != null) {
+                    R.string.keypad_menu_stop_reading
+                } else {
+                    R.string.keypad_menu_read_draft
+                }
+            ),
+            activity.getString(
                 if (pausedReading) {
                     R.string.keypad_menu_resume_reading
                 } else {
@@ -4510,28 +4517,29 @@ internal class KeypadLayer(
             204 -> readHeading()
             205 -> readCodeBlock()
             206 -> readHighlightedLink()
-            207 -> pauseOrResumeReading()
-            208 -> skipReading()
-            209 -> regenerateReply()
-            210 -> continueReply()
-            211 -> replyVersion()
-            212 -> rateReply()
-            213 -> editMessage()
-            214 -> clearTypedText()
-            215 -> deleteLastWord()
-            216 -> copyTypedText()
-            217 -> cutTypedText()
-            218 -> showKeptDraftChoices()
-            219 -> undoTyping()
-            220 -> redoTyping()
-            221 -> caretEdge()
-            222 -> showFindDialog()
-            223 -> imageActionsFromMenu()
-            224 -> showSignInHelp()
-            225 -> showMenuSearch()
-            226 -> showMenuRecent()
-            227 -> showMenuAlphabetical()
-            228 -> showHelp()
+            207 -> readTypedText()
+            208 -> pauseOrResumeReading()
+            209 -> skipReading()
+            210 -> regenerateReply()
+            211 -> continueReply()
+            212 -> replyVersion()
+            213 -> rateReply()
+            214 -> editMessage()
+            215 -> clearTypedText()
+            216 -> deleteLastWord()
+            217 -> copyTypedText()
+            218 -> cutTypedText()
+            219 -> showKeptDraftChoices()
+            220 -> undoTyping()
+            221 -> redoTyping()
+            222 -> caretEdge()
+            223 -> showFindDialog()
+            224 -> imageActionsFromMenu()
+            225 -> showSignInHelp()
+            226 -> showMenuSearch()
+            227 -> showMenuRecent()
+            228 -> showMenuAlphabetical()
+            229 -> showHelp()
         }
     }
 
@@ -6163,6 +6171,75 @@ internal class KeypadLayer(
                 toast(activity.getString(R.string.keypad_no_link_read))
             } else {
                 speakReply(text)
+            }
+        }
+    }
+
+    /**
+     * Read the typed draft aloud. Copy and Cut typed text take a
+     * draft out of the box, but proofreading one before sending
+     * meant squinting at it a screenful at a time on the 480px
+     * display — hearing it back catches the dropped word and the
+     * multi-tap letter that landed wrong. Same draftText read Copy
+     * uses (field being edited, else the composer, never behind an
+     * open page menu or modal, over-long refused whole) and the
+     * same hard line: a password box is never read aloud, since a
+     * voice carries further than a screen. A pending multi-tap
+     * letter is committed first so the last letter is included.
+     * While anything is already reading, this entry stops it, like
+     * the other reads.
+     */
+    private fun readTypedText() {
+        if (speaking || pausedReading || pendingRead != null) {
+            stopReading()
+            toast(activity.getString(R.string.keypad_reading_stopped))
+            return
+        }
+        commitPending()
+        val webView = targetView() ?: return
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank() ||
+                        ReadAloud.chunks(text).isEmpty()
+                    ) {
+                        toast(
+                            activity.getString(
+                                R.string.keypad_no_draft_read
+                            )
+                        )
+                    } else {
+                        speakReply(text)
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(
+                        R.string.keypad_read_draft_menu_open
+                    )
+                )
+                "password" -> toast(
+                    activity.getString(
+                        R.string.keypad_read_draft_password
+                    )
+                )
+                "long" -> toast(
+                    activity.getString(
+                        R.string.keypad_read_draft_long
+                    )
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_no_draft_read)
+                )
             }
         }
     }
@@ -9981,7 +10058,7 @@ internal class KeypadLayer(
             "share", "copy_address", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "copy_table", "share_table", "save_table", "copy_list", "share_list", "save_list", "copy_quote", "share_quote", "save_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "copy_formula", "share_formula", "save_formula",
             "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
-            "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "pause_reading", "skip_reading",
+            "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
             "cut_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
