@@ -28,6 +28,30 @@ class PrintChatTest {
     }
 
     @Test
+    fun draftNameNeverCarriesTheDraft() {
+        assertEquals("FlipGPT draft", PrintChat.draftJobName(null))
+        assertEquals("FlipGPT draft", PrintChat.draftJobName("ChatGPT"))
+        assertEquals(
+            "FlipGPT draft - Flip phone ideas",
+            PrintChat.draftJobName("Flip phone: ideas?"),
+        )
+    }
+
+    @Test
+    fun pageBreaksPackLinesAndKeepTallLines() {
+        assertEquals(listOf(0), PrintChat.pageBreaks(emptyList(), 100))
+        assertEquals(
+            listOf(0, 2, 4),
+            PrintChat.pageBreaks(listOf(40, 40, 40, 40, 40), 100),
+        )
+        assertEquals(
+            listOf(0, 1, 2),
+            PrintChat.pageBreaks(listOf(30, 250, 30), 100),
+        )
+        assertEquals(listOf(0), PrintChat.pageBreaks(listOf(10), 0))
+    }
+
+    @Test
     fun longTitleIsCut() {
         val name = PrintChat.jobName("x".repeat(200))
         assertTrue(name.startsWith("FlipGPT - "))

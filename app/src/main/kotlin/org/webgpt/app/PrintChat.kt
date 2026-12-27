@@ -13,6 +13,41 @@ internal object PrintChat {
     const val MAX_TITLE_CHARS = 64
 
     fun jobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) "FlipGPT chat" else "FlipGPT - $usable"
+    }
+
+    /** Same naming for a printed draft; the draft itself never
+     * goes in the name, only the chat title does. */
+    fun draftJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT draft"
+        } else {
+            "FlipGPT draft - $usable"
+        }
+    }
+
+    /**
+     * Start line of each printed page, given every line's height
+     * and the height that fits on one page. A line taller than a
+     * whole page gets a page to itself rather than vanishing.
+     */
+    fun pageBreaks(lineHeights: List<Int>, pageHeight: Int): List<Int> {
+        if (lineHeights.isEmpty() || pageHeight <= 0) return listOf(0)
+        val starts = mutableListOf(0)
+        var used = 0
+        for ((index, height) in lineHeights.withIndex()) {
+            if (used > 0 && used + height > pageHeight) {
+                starts.add(index)
+                used = 0
+            }
+            used += height
+        }
+        return starts
+    }
+
+    private fun usableTitle(title: String?): String? {
         val clean = title.orEmpty()
             .map { ch ->
                 when {
@@ -28,10 +63,9 @@ internal object PrintChat {
             .trimEnd('-', '_', '.', ' ')
         // A generic page title names no chat; the plain name is
         // clearer than filing it under the product name twice.
-        val usable = clean.takeIf {
+        return clean.takeIf {
             it.isNotEmpty() && !it.equals("ChatGPT", ignoreCase = true) &&
                 !it.equals("FlipGPT", ignoreCase = true)
         }
-        return if (usable == null) "FlipGPT chat" else "FlipGPT - $usable"
     }
 }

@@ -1682,6 +1682,79 @@ internal class KeypadLayer(
     }
 
     /**
+     * Print typed text, or save it as a PDF, through Android's
+     * print screen: a draft could be copied, cut, shared, saved
+     * as a text file, kept and read aloud, but a paper/PDF copy
+     * meant sending the message first and printing the chat.
+     * Same draftText read Copy uses (field being edited, else
+     * composer, never behind an open page menu/modal, never a
+     * password, over-long refused whole); the draft stays in the
+     * box, unsent and uncleared. Only on this explicit choice.
+     */
+    private fun printTypedText() {
+        commitPending()
+        val webView = targetView() ?: return
+        val title = webView.title
+        webView.evaluateJavascript(
+            helperJs() + "\nwindow.__flipgpt.draftText();"
+        ) { value ->
+            val raw = parseJsString(value)
+            val split = raw?.indexOf('\n') ?: -1
+            val header = if (raw != null && split >= 0) {
+                raw.substring(0, split)
+            } else {
+                ""
+            }
+            when (header) {
+                "ok" -> {
+                    val text = raw!!.substring(split + 1)
+                    if (text.isBlank()) {
+                        toast(activity.getString(R.string.keypad_print_draft_none))
+                    } else {
+                        val printManager = activity.getSystemService(
+                            Context.PRINT_SERVICE
+                        ) as? PrintManager
+                        if (printManager == null) {
+                            toast(
+                                activity.getString(
+                                    R.string.keypad_print_unavailable
+                                )
+                            )
+                        } else {
+                            try {
+                                val jobName = PrintChat.draftJobName(title)
+                                printManager.print(
+                                    jobName,
+                                    PrintTextAdapter(jobName, text),
+                                    PrintAttributes.Builder().build(),
+                                )
+                            } catch (t: Throwable) {
+                                toast(
+                                    activity.getString(
+                                        R.string.keypad_print_unavailable
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                "menu" -> toast(
+                    activity.getString(R.string.keypad_print_draft_menu_open)
+                )
+                "password" -> toast(
+                    activity.getString(R.string.keypad_print_draft_password)
+                )
+                "long" -> toast(
+                    activity.getString(R.string.keypad_print_draft_long)
+                )
+                else -> toast(
+                    activity.getString(R.string.keypad_print_draft_none)
+                )
+            }
+        }
+    }
+
+    /**
      * Kept draft from the menu: Copy/Cut typed text put a draft on
      * the clipboard, but the next thing copied anywhere replaces it
      * and a reboot clears it — a long keypad draft parked that way
@@ -4349,6 +4422,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_cut_draft),
             activity.getString(R.string.keypad_menu_share_draft),
             activity.getString(R.string.keypad_menu_save_draft),
+            activity.getString(R.string.keypad_menu_print_draft),
             activity.getString(R.string.keypad_menu_kept_draft),
             activity.getString(R.string.keypad_menu_undo),
             activity.getString(R.string.keypad_menu_redo),
@@ -4637,17 +4711,18 @@ internal class KeypadLayer(
             218 -> cutTypedText()
             219 -> shareTypedText()
             220 -> saveTypedText()
-            221 -> showKeptDraftChoices()
-            222 -> undoTyping()
-            223 -> redoTyping()
-            224 -> caretEdge()
-            225 -> showFindDialog()
-            226 -> imageActionsFromMenu()
-            227 -> showSignInHelp()
-            228 -> showMenuSearch()
-            229 -> showMenuRecent()
-            230 -> showMenuAlphabetical()
-            231 -> showHelp()
+            221 -> printTypedText()
+            222 -> showKeptDraftChoices()
+            223 -> undoTyping()
+            224 -> redoTyping()
+            225 -> caretEdge()
+            226 -> showFindDialog()
+            227 -> imageActionsFromMenu()
+            228 -> showSignInHelp()
+            229 -> showMenuSearch()
+            230 -> showMenuRecent()
+            231 -> showMenuAlphabetical()
+            232 -> showHelp()
         }
     }
 
@@ -10169,7 +10244,7 @@ internal class KeypadLayer(
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
-            "cut_draft", "share_draft", "save_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
+            "cut_draft", "share_draft", "save_draft", "print_draft", "kept_draft", "undo", "redo", "caret_edge", "find", "image",
             "signin", "find_action", "recent", "az", "help",
         )
 
