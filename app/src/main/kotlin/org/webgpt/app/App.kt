@@ -190,5 +190,7 @@ class App : Application() {
             "shadow_headings_in_messages"
         const val PREF_CENTER_HEADINGS =
             "center_headings_in_messages"
+        const val PREF_UNDERLINE_HEADINGS =
+            "underline_headings_in_messages"
     }
 }
