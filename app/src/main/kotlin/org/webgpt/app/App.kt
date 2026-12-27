@@ -192,5 +192,7 @@ class App : Application() {
             "center_headings_in_messages"
         const val PREF_UNDERLINE_HEADINGS =
             "underline_headings_in_messages"
+        const val PREF_UPPERCASE_HEADINGS =
+            "uppercase_headings_in_messages"
     }
 }
