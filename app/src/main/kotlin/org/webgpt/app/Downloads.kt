@@ -75,8 +75,9 @@ internal class Downloads(private val activity: MainActivity) {
      * its own thread with its own free-space allowance, so any
      * number could run at once and together write past the
      * reserve each one checked alone. Two run at a time, the
-     * rest queue (see [SaveWorkGate]); image fetches share the
-     * same gate through [runSaveWork].
+     * rest queue (see [SaveWorkGate]); image fetches and the
+     * bridge's file share go through the same gate via
+     * [runSaveWork].
      */
     private val saveWork = SaveWorkGate()
 
@@ -86,15 +87,20 @@ internal class Downloads(private val activity: MainActivity) {
      * cap. Queued and refused jobs say so with a toast; the
      * caller announces a job that starts at once.
      */
-    internal fun runSaveWork(name: String, work: () -> Unit): SaveWorkGate.Submit {
+    internal fun runSaveWork(
+        name: String,
+        queuedRes: Int = R.string.download_queued,
+        fullRes: Int = R.string.download_too_many,
+        work: () -> Unit,
+    ): SaveWorkGate.Submit {
         val job = SaveWorkGate.Job(name, work)
         val result = saveWork.submit(job)
         when (result) {
             SaveWorkGate.Submit.RUN -> startSaveJob(job)
             SaveWorkGate.Submit.QUEUED ->
-                toast(activity.getString(R.string.download_queued))
+                toast(activity.getString(queuedRes))
             SaveWorkGate.Submit.FULL ->
-                toast(activity.getString(R.string.download_too_many), long = true)
+                toast(activity.getString(fullRes), long = true)
         }
         return result
     }

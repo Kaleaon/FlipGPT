@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Locale
-import kotlin.concurrent.thread
 
 private const val TAG = SiteConfig.LOG_TAG
 
@@ -46,7 +45,14 @@ internal fun Activity.shareText(text: String?, url: String?) {
 
 /**
  * Decodes [dataUrl] into the cache directory and shares the file through
- * FileProvider. The decoding runs on a background thread.
+ * FileProvider. The decoding runs through the same save-work gate as
+ * downloads and image fetches (see [Downloads.runSaveWork]): it used to
+ * spawn its own thread per call, so a page could start any number of
+ * shares at once, each holding its whole payload and writing down to
+ * the same free-space reserve the others checked alone. Two file jobs
+ * run at a time now, shares queue behind them, and past the queue cap
+ * a share is refused with a toast instead of stacking without limit.
+ * A queued share is dropped at teardown with the other waiting jobs.
  *
  * The cache name carries the sweep prefix and a stamp (see
  * [ShareFileData.cacheName]): under the page's display name alone the
@@ -56,7 +62,7 @@ internal fun Activity.shareText(text: String?, url: String?) {
  * the size cap are refused with a toast instead of silently doing
  * nothing or loading the whole blob into memory first.
  */
-internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: String?, mime: String?) {
+internal fun MainActivity.shareFile(title: String?, dataUrl: String?, fileName: String?, mime: String?) {
     Log.i(TAG, "shareFile reached: $fileName")
     // The bridge calls this off the UI thread, so toasts post back.
     when (ShareFileData.reject(dataUrl)) {
@@ -74,7 +80,11 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
     }
     val payload = dataUrl!!.substring(dataUrl.indexOf(',') + 1)
 
-    thread(name = "share-file") {
+    downloads.runSaveWork(
+        "share-file",
+        queuedRes = R.string.share_file_queued,
+        fullRes = R.string.share_file_too_many,
+    ) {
         try {
             val realMime = ShareFileData.normalizeMime(mime, FileNames.mimeOfDataUrl(dataUrl!!))
             val extension = FileNames.extensionForMime(realMime)
@@ -88,16 +98,16 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
             val limit = ShareCopy.limitFor(cacheDir.usableSpace)
             if (ShareFileData.decodedSize(payload) > limit) {
                 runOnUiThread { longToast(getString(R.string.share_file_no_room)) }
-                return@thread
+                return@runSaveWork
             }
             val bytes = Base64.decode(payload, Base64.DEFAULT)
             if (bytes.isEmpty()) {
                 runOnUiThread { longToast(getString(R.string.share_file_unreadable)) }
-                return@thread
+                return@runSaveWork
             }
             if (bytes.size.toLong() > limit) {
                 runOnUiThread { longToast(getString(R.string.share_file_no_room)) }
-                return@thread
+                return@runSaveWork
             }
             val file = File(cacheDir, ShareFileData.cacheName(name, System.currentTimeMillis()))
             try {
@@ -110,6 +120,9 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
             }
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             runOnUiThread {
+                // A share that waited in the queue (or decoded slowly)
+                // must not pop the sheet up after the user has left.
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 try {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = realMime
