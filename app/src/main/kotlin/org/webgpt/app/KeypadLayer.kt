@@ -4319,6 +4319,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_section),
             activity.getString(R.string.keypad_menu_share_section),
             activity.getString(R.string.keypad_menu_save_section),
+            activity.getString(R.string.keypad_menu_print_section),
             activity.getString(R.string.keypad_menu_copy_heading),
             activity.getString(R.string.keypad_menu_share_heading),
             activity.getString(R.string.keypad_menu_save_heading),
@@ -4693,50 +4694,51 @@ internal class KeypadLayer(
             193 -> copySection()
             194 -> shareSectionText()
             195 -> saveSectionText()
-            196 -> copyHeading()
-            197 -> shareHeading()
-            198 -> saveHeading()
-            199 -> copyHighlightedLink()
-            200 -> shareHighlightedLink()
-            201 -> saveHighlightedLink()
-            202 -> openHighlightedLink()
-            203 -> readChat()
-            204 -> readMessage()
-            205 -> readSection()
-            206 -> readList()
-            207 -> readTable()
-            208 -> readQuote()
-            209 -> readParagraph()
-            210 -> readFormula()
-            211 -> readHeading()
-            212 -> readCodeBlock()
-            213 -> readHighlightedLink()
-            214 -> readTypedText()
-            215 -> pauseOrResumeReading()
-            216 -> skipReading()
-            217 -> regenerateReply()
-            218 -> continueReply()
-            219 -> replyVersion()
-            220 -> rateReply()
-            221 -> editMessage()
-            222 -> clearTypedText()
-            223 -> deleteLastWord()
-            224 -> copyTypedText()
-            225 -> cutTypedText()
-            226 -> shareTypedText()
-            227 -> saveTypedText()
-            228 -> printTypedText()
-            229 -> showKeptDraftChoices()
-            230 -> undoTyping()
-            231 -> redoTyping()
-            232 -> caretEdge()
-            233 -> showFindDialog()
-            234 -> imageActionsFromMenu()
-            235 -> showSignInHelp()
-            236 -> showMenuSearch()
-            237 -> showMenuRecent()
-            238 -> showMenuAlphabetical()
-            239 -> showHelp()
+            196 -> printSectionText()
+            197 -> copyHeading()
+            198 -> shareHeading()
+            199 -> saveHeading()
+            200 -> copyHighlightedLink()
+            201 -> shareHighlightedLink()
+            202 -> saveHighlightedLink()
+            203 -> openHighlightedLink()
+            204 -> readChat()
+            205 -> readMessage()
+            206 -> readSection()
+            207 -> readList()
+            208 -> readTable()
+            209 -> readQuote()
+            210 -> readParagraph()
+            211 -> readFormula()
+            212 -> readHeading()
+            213 -> readCodeBlock()
+            214 -> readHighlightedLink()
+            215 -> readTypedText()
+            216 -> pauseOrResumeReading()
+            217 -> skipReading()
+            218 -> regenerateReply()
+            219 -> continueReply()
+            220 -> replyVersion()
+            221 -> rateReply()
+            222 -> editMessage()
+            223 -> clearTypedText()
+            224 -> deleteLastWord()
+            225 -> copyTypedText()
+            226 -> cutTypedText()
+            227 -> shareTypedText()
+            228 -> saveTypedText()
+            229 -> printTypedText()
+            230 -> showKeptDraftChoices()
+            231 -> undoTyping()
+            232 -> redoTyping()
+            233 -> caretEdge()
+            234 -> showFindDialog()
+            235 -> imageActionsFromMenu()
+            236 -> showSignInHelp()
+            237 -> showMenuSearch()
+            238 -> showMenuRecent()
+            239 -> showMenuAlphabetical()
+            240 -> showHelp()
         }
     }
 
@@ -6080,6 +6082,55 @@ internal class KeypadLayer(
                 activity.downloads.saveTextFile(
                     ChatSave.sectionFileName(heading ?: title, stamp), text + "\n"
                 )
+            }
+        }
+    }
+
+    /**
+     * Print one section of a reply (or save it as a PDF from the
+     * print screen) — the same headed part Copy section, Share
+     * section, Save section and Read section aloud take
+     * (highlighted heading, section the cursor sits in, else the
+     * section at the reading line, else the newest reply's first
+     * section), laid out by the same adapter printed messages,
+     * code blocks, tables, lists, quotes, paragraphs and
+     * formulas use. Saving keeps it as text in Download; this is
+     * for paper or a PDF of just that section, without printing
+     * the whole message or chat around it. The job name carries
+     * the chat title, never the section. Only on this explicit
+     * menu choice. Next/Previous heading picks an older section.
+     */
+    private fun printSectionText() {
+        val webView = activity.webViewOrNull ?: return
+        val title = webView.title
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.sectionText();") { value ->
+            val text = parseJsString(value)?.trimEnd('\n', '\r')
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_section_print))
+            } else {
+                val printManager = activity.getSystemService(
+                    Context.PRINT_SERVICE
+                ) as? PrintManager
+                if (printManager == null) {
+                    toast(
+                        activity.getString(R.string.keypad_print_unavailable)
+                    )
+                } else {
+                    try {
+                        val jobName = PrintChat.sectionJobName(title)
+                        printManager.print(
+                            jobName,
+                            PrintTextAdapter(jobName, text),
+                            PrintAttributes.Builder().build(),
+                        )
+                    } catch (t: Throwable) {
+                        toast(
+                            activity.getString(
+                                R.string.keypad_print_unavailable
+                            )
+                        )
+                    }
+                }
             }
         }
     }
@@ -10584,7 +10635,7 @@ internal class KeypadLayer(
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "print_code", "copy_table", "share_table", "save_table", "print_table", "copy_list", "share_list", "save_list", "print_list", "copy_quote", "share_quote", "save_quote", "print_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "print_paragraph", "copy_formula", "share_formula", "save_formula", "print_formula",
-            "copy_section", "share_section", "save_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
+            "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",

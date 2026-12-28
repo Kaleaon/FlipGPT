@@ -94,6 +94,17 @@ internal object PrintChat {
         }
     }
 
+    /** Same naming for one printed section; the section itself
+     * never goes in the name, only the chat title does. */
+    fun sectionJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT section"
+        } else {
+            "FlipGPT section - $usable"
+        }
+    }
+
     /** Same naming for a printed draft; the draft itself never
      * goes in the name, only the chat title does. */
     fun draftJobName(title: String?): String {
