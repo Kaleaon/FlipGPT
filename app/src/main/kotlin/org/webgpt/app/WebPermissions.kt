@@ -10,53 +10,106 @@ import androidx.core.app.ActivityCompat
  *  - only for trusted origins (https on a site host, default port),
  *  - the missing Android permission is requested at runtime,
  *  - only what the user actually approved is granted.
+ *
+ * Main page and popups share this handler, so requests that need a
+ * prompt queue in [PermissionQueue] instead of denying whichever
+ * one was already waiting on it. Each queued request is re-checked
+ * when its turn comes: it may need a different permission than the
+ * prompt before it asked for, and by then the user may already have
+ * approved everything it needs.
  */
 internal class WebPermissions(private val activity: MainActivity) {
 
-    private var pending: PermissionRequest? = null
+    private val queue = PermissionQueue<PermissionRequest>()
 
     fun handle(request: PermissionRequest) {
         activity.runOnUiThread {
-            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            if (activity.isFinishing || activity.isDestroyed) {
+                request.denyQuietly()
+                return@runOnUiThread
+            }
             try {
                 val origin = request.origin
                 if (!WebPermissionPolicy.isTrustedOrigin(origin?.scheme, origin?.host, origin?.port ?: -1)) {
                     request.denyQuietly()
                     return@runOnUiThread
                 }
-                val missing = request.resources
-                    .mapNotNull(::androidPermissionFor)
-                    .filterNot(activity::hasPermission)
-                    .distinct()
+                val missing = missingFor(request)
                 if (missing.isEmpty()) {
                     grant(request)
-                } else {
-                    pending?.denyQuietly()
-                    pending = request
-                    ActivityCompat.requestPermissions(activity, missing.toTypedArray(), RequestCodes.MEDIA_FOR_WEB)
+                    return@runOnUiThread
+                }
+                when (queue.add(request)) {
+                    PermissionQueue.Add.PROMPT -> prompt(missing)
+                    PermissionQueue.Add.QUEUED -> Unit // its turn comes
+                    PermissionQueue.Add.FULL -> {
+                        request.denyQuietly()
+                        activity.longToast(
+                            activity.getString(R.string.permission_waiting_full),
+                        )
+                    }
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "onPermissionRequest failed", t)
+                // Never leave the page waiting on an answer that is
+                // not coming, and never strand the queue behind it.
+                val wasActive = queue.remove(request)
+                request.denyQuietly()
+                if (wasActive) advance()
             }
         }
     }
 
     fun onRequestPermissionsResult(requestCode: Int) {
         if (requestCode != RequestCodes.MEDIA_FOR_WEB) return
-        val request = pending ?: return
-        pending = null
+        val request = queue.finishActive() ?: return
         if (activity.isFinishing || activity.isDestroyed) {
             request.denyQuietly()
+            release()
         } else {
             grant(request)
+            advance()
         }
     }
 
-    /** Denies a request still waiting on its prompt (activity teardown). */
+    /** Denies every request still waiting on its prompt (teardown). */
     fun release() {
-        pending?.denyQuietly()
-        pending = null
+        queue.clear().forEach { it.denyQuietly() }
     }
+
+    /**
+     * Starts the turn of the request now active: granted at once if
+     * the user has since approved everything it needs, otherwise
+     * its own prompt goes up.
+     */
+    private fun advance() {
+        while (true) {
+            val next = queue.activeItem ?: return
+            if (activity.isFinishing || activity.isDestroyed) {
+                release()
+                return
+            }
+            val missing = missingFor(next)
+            if (missing.isNotEmpty()) {
+                prompt(missing)
+                return
+            }
+            queue.finishActive()
+            grant(next)
+        }
+    }
+
+    private fun prompt(missing: List<String>) {
+        ActivityCompat.requestPermissions(
+            activity, missing.toTypedArray(), RequestCodes.MEDIA_FOR_WEB,
+        )
+    }
+
+    private fun missingFor(request: PermissionRequest): List<String> =
+        request.resources
+            .mapNotNull(::androidPermissionFor)
+            .filterNot(activity::hasPermission)
+            .distinct()
 
     private fun grant(request: PermissionRequest) {
         val granted = request.resources.filter { resource ->

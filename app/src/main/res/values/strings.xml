@@ -60,6 +60,7 @@
     <string name="download_blob_waiting_full">Too many downloads are already being read from the page, so that one was not started</string>
     <string name="popup_too_many">Too many popup windows are already open, so that one was not opened. Close a popup with the right softkey and try again</string>
     <string name="file_chooser_busy">A file picker is already open, so that attach was not started. Finish or back out of the picker, then try again</string>
+    <string name="permission_waiting_full">Too many camera or microphone requests are already waiting, so that one was not started. Answer the prompt, then try again</string>
     <string name="image_no_room">Not enough room on the phone for that image, so it was stopped</string>
 
     <!-- Update checker -->
