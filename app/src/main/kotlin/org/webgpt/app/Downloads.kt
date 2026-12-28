@@ -201,6 +201,17 @@ internal class Downloads(private val activity: MainActivity) {
         Log.i(TAG, "blob download reached: $name")
         lastBridgeSaveAt = SystemClock.elapsedRealtime()
 
+        // Only the ;base64 form decodes. A percent-encoded data URL
+        // or an empty payload used to be fed to the decoder anyway
+        // and surface as a bare "Download failed" (or an empty file
+        // in Download); refuse it plainly, before anything is named
+        // or written. The size ceiling is the free-space limit,
+        // checked in saveBase64 once the save actually runs.
+        if (ShareFileData.reject(dataUrl, Long.MAX_VALUE) != null) {
+            toast(activity.getString(R.string.download_unreadable), long = true)
+            return
+        }
+
         val mime = FileNames.mimeOfDataUrl(dataUrl)
         val baseName = FileNames.sanitize(name?.takeIf { it.isNotEmpty() } ?: "download_${System.currentTimeMillis()}")
         val filename = withMimeExtension(baseName, mime)
@@ -247,7 +258,26 @@ internal class Downloads(private val activity: MainActivity) {
         thread(name = "blob-save") {
             var target: DownloadFolder.Target? = null
             try {
+                // A blob export can reassemble to ~120 MB in memory
+                // (BlobTransfers); writing it out used to ignore the
+                // free space entirely, unlike a streamed download,
+                // so it could take the phone's last bytes before
+                // failing. Estimate the decoded size from the base64
+                // length and refuse before decoding or opening.
+                val limit = ShareCopy.limitFor(folder.usableBytes())
+                if (ShareFileData.decodedSize(base64) > limit) {
+                    toast(activity.getString(R.string.download_no_room), long = true)
+                    return@thread
+                }
                 val bytes = Base64.decode(base64, Base64.DEFAULT)
+                if (bytes.isEmpty()) {
+                    toast(activity.getString(R.string.download_unreadable), long = true)
+                    return@thread
+                }
+                if (bytes.size.toLong() > limit) {
+                    toast(activity.getString(R.string.download_no_room), long = true)
+                    return@thread
+                }
                 val opened = folder.open(fileName, knownMime(mime))
                 target = opened
                 opened.stream.use { it.write(bytes) }

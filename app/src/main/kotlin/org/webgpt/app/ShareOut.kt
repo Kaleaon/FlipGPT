@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Locale
+import kotlin.concurrent.thread
 
 private const val TAG = SiteConfig.LOG_TAG
 
@@ -61,7 +62,7 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
     }
     val payload = dataUrl!!.substring(dataUrl.indexOf(',') + 1)
 
-    Thread {
+    thread(name = "share-file") {
         try {
             val realMime = ShareFileData.normalizeMime(mime, FileNames.mimeOfDataUrl(dataUrl!!))
             val extension = FileNames.extensionForMime(realMime)
@@ -69,9 +70,32 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
             if (extension != null && !name.lowercase(Locale.ROOT).endsWith(".$extension")) {
                 name += ".$extension"
             }
+            // The share cap bounds memory; the cache volume's free
+            // space bounds the write, as on every other save path,
+            // so a shared file cannot take the phone's last bytes.
+            val limit = ShareCopy.limitFor(cacheDir.usableSpace)
+            if (ShareFileData.decodedSize(payload) > limit) {
+                runOnUiThread { longToast(getString(R.string.share_file_no_room)) }
+                return@thread
+            }
             val bytes = Base64.decode(payload, Base64.DEFAULT)
+            if (bytes.isEmpty()) {
+                runOnUiThread { longToast(getString(R.string.share_file_unreadable)) }
+                return@thread
+            }
+            if (bytes.size.toLong() > limit) {
+                runOnUiThread { longToast(getString(R.string.share_file_no_room)) }
+                return@thread
+            }
             val file = File(cacheDir, ShareFileData.cacheName(name, System.currentTimeMillis()))
-                .apply { writeBytes(bytes) }
+            try {
+                file.writeBytes(bytes)
+            } catch (e: Exception) {
+                // A failed write must not leave a partial cache file
+                // for the sweep to find days later.
+                file.delete()
+                throw e
+            }
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             runOnUiThread {
                 try {
@@ -91,5 +115,5 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
             Log.e(TAG, "shareFile failed", e)
             runOnUiThread { longToast("Share failed: ${e.message}") }
         }
-    }.start()
+    }
 }

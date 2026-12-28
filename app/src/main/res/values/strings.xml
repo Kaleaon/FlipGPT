@@ -45,7 +45,9 @@
     <string name="share_file_unreadable">That file could not be read for sharing</string>
     <string name="share_in_empty">That shared file is empty, so there is nothing to attach</string>
     <string name="share_in_no_room">Not enough room on the phone to copy that shared file</string>
+    <string name="share_file_no_room">Not enough room on the phone to share that file</string>
     <string name="download_no_room">Not enough room on the phone for that download, so it was stopped</string>
+    <string name="download_unreadable">That download was empty or unreadable, so nothing was saved</string>
     <string name="image_no_room">Not enough room on the phone for that image, so it was stopped</string>
 
     <!-- Update checker -->

@@ -123,13 +123,43 @@ internal class ImageActions(private val activity: MainActivity) {
     private fun shareDataUrl(dataUrl: String) {
         thread(name = "image-share-data") {
             try {
+                // Same rules as every other page-handed file
+                // (ShareFileData): only ;base64 decodes, empty is
+                // refused, and the payload is size-checked from its
+                // base64 length before decoding — against the share
+                // cap and against the cache volume's free space, so
+                // an inline image cannot fill the phone either.
+                when (ShareFileData.reject(dataUrl)) {
+                    ShareFileData.Reject.TOO_LARGE -> {
+                        toast(activity.getString(R.string.share_file_too_large), long = true)
+                        return@thread
+                    }
+                    ShareFileData.Reject.NOT_A_DATA_URL,
+                    ShareFileData.Reject.NOT_BASE64,
+                    ShareFileData.Reject.EMPTY -> {
+                        toast(activity.getString(R.string.share_file_unreadable), long = true)
+                        return@thread
+                    }
+                    null -> Unit
+                }
                 val comma = dataUrl.indexOf(',')
-                require(comma >= 0 && dataUrl.substring(0, comma).contains(";base64", ignoreCase = true)) {
-                    "unsupported inline image"
+                val payload = dataUrl.substring(comma + 1)
+                val limit = ShareCopy.limitFor(activity.cacheDir.usableSpace)
+                if (ShareFileData.decodedSize(payload) > limit) {
+                    toast(activity.getString(R.string.image_no_room), long = true)
+                    return@thread
                 }
                 val mime = FileNames.mimeOfDataUrl(dataUrl).takeIf { it.startsWith("image/") } ?: DEFAULT_MIME
                 val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
-                val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
+                val bytes = Base64.decode(payload, Base64.DEFAULT)
+                if (bytes.isEmpty()) {
+                    toast(activity.getString(R.string.share_file_unreadable), long = true)
+                    return@thread
+                }
+                if (bytes.size.toLong() > limit) {
+                    toast(activity.getString(R.string.image_no_room), long = true)
+                    return@thread
+                }
                 val file = File(activity.cacheDir, "shared_image_${System.currentTimeMillis()}.$extension")
                 try {
                     FileOutputStream(file).use { it.write(bytes) }

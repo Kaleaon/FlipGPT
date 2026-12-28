@@ -39,7 +39,17 @@ internal object ShareFileData {
     fun payload(dataUrl: String?): String? =
         if (reject(dataUrl) == null) dataUrl!!.substring(dataUrl.indexOf(',') + 1) else null
 
-    fun reject(dataUrl: String?): Reject? {
+    /**
+     * Why [dataUrl] cannot be decoded under a [maxBytes] ceiling,
+     * or null when it can. Sharing keeps the [MAX_BYTES] default;
+     * saving a blob export to Download passes the free-space limit
+     * instead, because those exports legitimately run larger than
+     * anything worth sharing — but they still may not take the
+     * phone's last free bytes, and a payload that is not base64 or
+     * holds nothing is refused either way. Pass [Long.MAX_VALUE]
+     * to check the shape alone, before the free space is known.
+     */
+    fun reject(dataUrl: String?, maxBytes: Long = MAX_BYTES): Reject? {
         if (dataUrl == null || !dataUrl.startsWith("data:", ignoreCase = true)) {
             return Reject.NOT_A_DATA_URL
         }
@@ -49,8 +59,8 @@ internal object ShareFileData {
         val isBase64 = header.split(';').any { it.trim().equals("base64", ignoreCase = true) }
         if (!isBase64) return Reject.NOT_BASE64
         val body = dataUrl.substring(comma + 1)
-        if (body.isBlank()) return Reject.EMPTY
-        if (decodedSize(body) > MAX_BYTES) return Reject.TOO_LARGE
+        if (body.isBlank() || decodedSize(body) == 0L) return Reject.EMPTY
+        if (decodedSize(body) > maxBytes) return Reject.TOO_LARGE
         return null
     }
 

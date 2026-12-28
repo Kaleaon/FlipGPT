@@ -51,6 +51,30 @@ class ShareFileDataTest {
     }
 
     @Test
+    fun saveCeilingReplacesTheShareCapButNotTheShapeRules() {
+        // "hello" is 5 decoded bytes: over a 4-byte ceiling,
+        // inside a 5-byte one, and shape-only checking passes it.
+        val url = "data:text/plain;base64,aGVsbG8="
+        assertEquals(ShareFileData.Reject.TOO_LARGE, ShareFileData.reject(url, 4L))
+        assertNull(ShareFileData.reject(url, 5L))
+        assertNull(ShareFileData.reject(url, Long.MAX_VALUE))
+        // A blob export larger than the share cap still saves when
+        // the free-space ceiling allows it.
+        val chars = (ShareFileData.MAX_BYTES / 3 + 1) * 4
+        val huge = "data:application/octet-stream;base64," + "A".repeat(chars.toInt())
+        assertEquals(ShareFileData.Reject.TOO_LARGE, ShareFileData.reject(huge))
+        assertNull(ShareFileData.reject(huge, Long.MAX_VALUE))
+        // Shape rules bite under every ceiling.
+        assertEquals(
+            ShareFileData.Reject.NOT_BASE64,
+            ShareFileData.reject("data:text/plain,hello%20there", Long.MAX_VALUE),
+        )
+        assertEquals(ShareFileData.Reject.EMPTY, ShareFileData.reject("data:text/plain;base64,", 5L))
+        // Padding alone decodes to nothing, so it is empty too.
+        assertEquals(ShareFileData.Reject.EMPTY, ShareFileData.reject("data:text/plain;base64,===="))
+    }
+
+    @Test
     fun cacheNameCarriesTheSweepPrefixAndStamp() {
         val name = ShareFileData.cacheName("photo.jpg", 123456789L)
         assertEquals("shared_file_123456789_photo.jpg", name)
