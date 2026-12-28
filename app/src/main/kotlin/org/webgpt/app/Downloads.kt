@@ -117,8 +117,8 @@ internal class Downloads(private val activity: MainActivity) {
     }
 
     private val saveLock = Any()
-    private var lastSaveAt = -DEDUP_WINDOW_MS
-    private var lastSaveLength = -1
+    private var lastSaveAt = -BlobDedup.WINDOW_MS
+    private var lastSaveFingerprint = 0L
 
     /** When the bridge last delivered a blob, to suppress the dead-URL fallback. */
     @Volatile
@@ -257,24 +257,31 @@ internal class Downloads(private val activity: MainActivity) {
         val comma = dataUrl.indexOf(',')
         if (comma < 0) return
 
-        // The anchor-click hook and the download listener can deliver the same blob.
-        if (isRecentDuplicate(dataUrl.length)) {
-            Log.i(TAG, "blob duplicate skipped: $name")
-            return
-        }
         Log.i(TAG, "blob download reached: $name")
-        lastBridgeSaveAt = SystemClock.elapsedRealtime()
 
         // Only the ;base64 form decodes. A percent-encoded data URL
         // or an empty payload used to be fed to the decoder anyway
         // and surface as a bare "Download failed" (or an empty file
         // in Download); refuse it plainly, before anything is named
         // or written. The size ceiling is the free-space limit,
-        // checked in saveBase64 once the save actually runs.
+        // checked in saveBase64 once the save actually runs. A
+        // refused payload records nothing: it must not mark the
+        // dedup slot (or suppress the blob fallback) for a real
+        // download that follows it.
         if (ShareFileData.reject(dataUrl, Long.MAX_VALUE) != null) {
             toast(activity.getString(R.string.download_unreadable), long = true)
             return
         }
+
+        // The anchor-click hook and the download listener can deliver
+        // the same blob. Only the same payload counts (BlobDedup):
+        // matching on length alone silently dropped a different
+        // download that happened to be the same size.
+        if (isRecentDuplicate(dataUrl)) {
+            Log.i(TAG, "blob duplicate skipped: $name")
+            return
+        }
+        lastBridgeSaveAt = SystemClock.elapsedRealtime()
 
         val mime = FileNames.mimeOfDataUrl(dataUrl)
         val baseName = FileNames.sanitize(name?.takeIf { it.isNotEmpty() } ?: "download_${System.currentTimeMillis()}")
@@ -310,11 +317,14 @@ internal class Downloads(private val activity: MainActivity) {
         }
     }
 
-    private fun isRecentDuplicate(length: Int): Boolean = synchronized(saveLock) {
+    private fun isRecentDuplicate(dataUrl: String): Boolean = synchronized(saveLock) {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastSaveAt < DEDUP_WINDOW_MS && length == lastSaveLength) return true
+        val fingerprint = BlobDedup.fingerprint(dataUrl)
+        if (BlobDedup.isDuplicate(lastSaveAt, lastSaveFingerprint, now, fingerprint)) {
+            return true
+        }
         lastSaveAt = now
-        lastSaveLength = length
+        lastSaveFingerprint = fingerprint
         false
     }
 
@@ -553,7 +563,6 @@ internal class Downloads(private val activity: MainActivity) {
         const val TAG = SiteConfig.LOG_TAG
 
         const val BLOB_TIMEOUT_MS = 30_000L
-        const val DEDUP_WINDOW_MS = 4_000L
         const val FALLBACK_SUPPRESS_MS = 8_000L
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 60_000
