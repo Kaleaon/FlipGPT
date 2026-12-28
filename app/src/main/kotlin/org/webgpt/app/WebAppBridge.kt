@@ -111,16 +111,16 @@ internal class WebAppBridge(
 
     /** Blob-download callback: the in-page read finished and delivers a data URL. */
     @JavascriptInterface
-    fun onBlobResult(dataUrl: String?) {
+    fun onBlobResult(dataUrl: String?, id: Int) {
         if (dataUrl == null) return
-        activity.runOnUiThread { if (hostAllowed()) activity.downloads.handleBlobResult(dataUrl) }
+        activity.runOnUiThread { if (hostAllowed()) activity.downloads.handleBlobResult(dataUrl, id) }
     }
 
     /** Blob-download callback: the in-page fetch or read failed. */
     @JavascriptInterface
-    fun onBlobFailed() {
+    fun onBlobFailed(id: Int) {
         // Gated because it changes shared download state. The gate runs on the UI thread.
-        activity.runOnUiThread { if (hostAllowed()) activity.downloads.handleBlobFailed() }
+        activity.runOnUiThread { if (hostAllowed()) activity.downloads.handleBlobFailed(id) }
     }
 
     /** Direct blob download from the anchor-click hook, while the blob URL is still alive. */

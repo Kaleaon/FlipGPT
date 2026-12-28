@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.security.SecureRandom
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -58,7 +59,16 @@ internal class Downloads(private val activity: MainActivity) {
      * discard the first.
      */
     private val pendingSaves = PendingActions()
-    private var pendingBlob: PendingBlob? = null
+
+    /**
+     * Blob downloads waiting for the page to hand their bytes back,
+     * each under its own id. A single slot lost the first of two
+     * overlapping downloads and saved its bytes under the second
+     * one's name; the id rides into the page and back so each
+     * answer lands on the download that asked for it.
+     */
+    private val pendingBlobs = PendingBlobs<PendingBlob>()
+    private val blobIds = SecureRandom()
 
     private val saveLock = Any()
     private var lastSaveAt = -DEDUP_WINDOW_MS
@@ -119,7 +129,6 @@ internal class Downloads(private val activity: MainActivity) {
         mimeType: String?,
         announceStart: Boolean = true,
     ) {
-        if (announceStart) toast("Downloading...")
         // A blob: URL carries no file name and the disposition is usually missing.
         // The extension is fixed later from the payload's MIME type.
         val filename = if (!contentDisposition.isNullOrEmpty()) {
@@ -127,13 +136,22 @@ internal class Downloads(private val activity: MainActivity) {
         } else {
             "download_${System.currentTimeMillis()}"
         }
-        val pending = PendingBlob(filename, announceStart)
-        pendingBlob = pending
-        webView.evaluateJavascript(blobFetchScript(blobUrl), null)
+        // The id is random, not a counter: the bridge is reachable
+        // from page script, and a guessable id would let the page
+        // answer a download it was never asked to read.
+        var id = blobIds.nextInt()
+        while (id == 0 || !pendingBlobs.add(id, PendingBlob(filename, announceStart))) {
+            if (pendingBlobs.isFull) {
+                toast(activity.getString(R.string.download_blob_waiting_full), long = true)
+                return
+            }
+            id = blobIds.nextInt()
+        }
+        if (announceStart) toast("Downloading...")
+        webView.evaluateJavascript(blobFetchScript(blobUrl, id), null)
         // If the bridge never answers (page navigated away, renderer killed), give up.
         webView.postDelayed({
-            if (pendingBlob === pending) {
-                pendingBlob = null
+            if (pendingBlobs.take(id) != null) {
                 toast(
                     "Download did not complete. Try again from the left-softkey menu (Image actions for a picture).",
                     long = true,
@@ -142,12 +160,12 @@ internal class Downloads(private val activity: MainActivity) {
         }, BLOB_TIMEOUT_MS)
     }
 
-    private fun blobFetchScript(blobUrl: String): String {
+    private fun blobFetchScript(blobUrl: String, id: Int): String {
         val bridge = WebAppBridge.NAME
         return """
             (function () {
               function fail() {
-                try { window.$bridge && $bridge.onBlobFailed && $bridge.onBlobFailed(); } catch (e) {}
+                try { window.$bridge && $bridge.onBlobFailed && $bridge.onBlobFailed($id); } catch (e) {}
               }
               try {
                 fetch(${JSONObject.quote(blobUrl)})
@@ -156,7 +174,7 @@ internal class Downloads(private val activity: MainActivity) {
                     var fr = new FileReader();
                     fr.onloadend = function () {
                       try {
-                        if (window.$bridge && $bridge.onBlobResult) { $bridge.onBlobResult(String(fr.result)); }
+                        if (window.$bridge && $bridge.onBlobResult) { $bridge.onBlobResult(String(fr.result), $id); }
                         else { fail(); }
                       } catch (e) { fail(); }
                     };
@@ -170,16 +188,14 @@ internal class Downloads(private val activity: MainActivity) {
     }
 
     /** The page delivered the bytes of the blob requested in [downloadBlobUrl]. */
-    fun handleBlobResult(dataUrl: String) {
-        val pending = pendingBlob ?: return
-        pendingBlob = null
+    fun handleBlobResult(dataUrl: String, id: Int) {
+        val pending = pendingBlobs.take(id) ?: return
         handleBlobDownload(pending.filename, dataUrl, pending.announceStart)
     }
 
     /** The in-page fetch of the blob failed. */
-    fun handleBlobFailed() {
-        if (pendingBlob == null) return
-        pendingBlob = null
+    fun handleBlobFailed(id: Int) {
+        if (pendingBlobs.take(id) == null) return
         toast("Can't download directly. Try again from the left-softkey menu (Image actions for a picture).", long = true)
     }
 
@@ -347,7 +363,7 @@ internal class Downloads(private val activity: MainActivity) {
     /** Drops saves still waiting on a prompt (activity teardown). */
     fun release() {
         pendingSaves.clear()
-        pendingBlob = null
+        pendingBlobs.clear()
     }
 
     /** Fetches [download] with the WebView's cookies and saves it. Runs on a worker thread. */
