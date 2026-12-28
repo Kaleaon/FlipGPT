@@ -98,6 +98,14 @@
     <string name="offline_retry">Retry</string>
     <string name="offline_close">Close app</string>
 
+    <!-- Certificate failure: explained, never continued past -->
+    <string name="ssl_title">Connection not secure</string>
+    <string name="ssl_body_date">The security certificate for %1$s does not match the date, so FlipGPT did not load it. Check that the phone date and time are set correctly, then choose Retry.</string>
+    <string name="ssl_body_mismatch">The security certificate for %1$s was issued for a different site, so FlipGPT did not load it. On public Wi-Fi this can mean the network sign-in page is in the way; sign in to the network first, then choose Retry.</string>
+    <string name="ssl_body_untrusted">The security certificate for %1$s is not trusted, so FlipGPT did not load it. On public Wi-Fi this can mean the network sign-in page is in the way; sign in to the network first, then choose Retry.</string>
+    <string name="ssl_body_invalid">The security certificate for %1$s could not be checked, so FlipGPT did not load it. Choose Retry to try again, or close and try another connection.</string>
+    <string name="ssl_close_window">Close this window</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>

@@ -2,6 +2,7 @@ package org.webgpt.app
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Message
 import android.util.Log
@@ -11,6 +12,7 @@ import android.webkit.JsResult
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -65,6 +67,7 @@ internal class WebClients(private val activity: MainActivity) {
     fun dismissOfflineDialog() {
         offlineDialog?.dismiss()
         offlineDialog = null
+        SslDialogs.dismiss()
     }
 
     /** Installs both clients on [webView] (the initial instance or the one rebuilt after a renderer crash). */
@@ -169,6 +172,37 @@ internal class WebClients(private val activity: MainActivity) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request.isForMainFrame) {
                 showOfflineDialog(request.url?.toString())
             }
+        }
+
+        override fun onReceivedSslError(
+            view: WebView,
+            handler: SslErrorHandler?,
+            error: SslError?,
+        ) {
+            // Cancelled always, explained when it is the site or the
+            // sign-in chain (SslDialogs): the default left a blank
+            // page with no hint the clock or the network was at fault.
+            // Retry returns to the chat that failed, like the offline
+            // dialog, never replaying a sign-in address.
+            val retryTarget = OfflineRetry.target(error?.url, lastSiteUrl)
+            SslDialogs.handle(
+                activity, handler, error,
+                closeLabelRes = R.string.offline_close,
+                onShow = {
+                    val loadingScreen = activity.loadingScreen
+                    loadingScreen.overlay.visibility = android.view.View.GONE
+                    loadingScreen.stopLogoAnimation()
+                },
+                onRetry = {
+                    activity.initialLoadComplete = false
+                    val loadingScreen = activity.loadingScreen
+                    loadingScreen.overlay.visibility = android.view.View.VISIBLE
+                    loadingScreen.startLogoAnimation()
+                    loadingScreen.syncProgressBar()
+                    activity.webView.loadSiteUrl(retryTarget)
+                },
+                onClose = { activity.finishAffinity() },
+            )
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {

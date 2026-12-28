@@ -3,6 +3,7 @@ package org.webgpt.app
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Message
 import android.util.Log
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -228,6 +230,26 @@ internal class PopupManager(private val activity: MainActivity) {
                 // blob: and about:blank popups (the share menu's window) never reach
                 // shouldOverrideUrlLoading, so this is their only attach trigger.
                 attachOnce(popup)
+            }
+
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: SslErrorHandler?,
+                error: SslError?,
+            ) {
+                // A sign-in popup failing its certificate used to go
+                // blank with no explanation. Cancelled always,
+                // explained by SslDialogs; Retry reloads this popup,
+                // closing it hands back to the main page as usual.
+                SslDialogs.handle(
+                    activity, handler, error,
+                    closeLabelRes = R.string.ssl_close_window,
+                    onRetry = { popup.reload() },
+                    onClose = {
+                        remove(popup)
+                        reloadMainAfterLogin(state)
+                    },
+                )
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
