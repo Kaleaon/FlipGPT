@@ -4297,6 +4297,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_open_newest_bookmark),
             activity.getString(R.string.keypad_open_oldest_bookmark),
             activity.getString(R.string.keypad_remove_oldest_bookmark),
+            activity.getString(R.string.keypad_rename_bookmark_this),
             activity.getString(R.string.keypad_menu_copy_chat),
             activity.getString(R.string.keypad_menu_share_chat),
             activity.getString(R.string.keypad_menu_save_chat),
@@ -4683,90 +4684,91 @@ internal class KeypadLayer(
             165 -> openNewestBookmark()
             166 -> openOldestBookmark()
             167 -> removeOldestBookmark()
-            168 -> copyChatText()
-            169 -> shareChatText()
-            170 -> saveChatText()
-            171 -> saveMessageText()
-            172 -> shareMessageText()
-            173 -> printMessageText()
-            174 -> printChat()
-            175 -> openLastSavedFile()
-            176 -> shareLastSavedFile()
-            177 -> copyMessage()
-            178 -> copyCodeBlock()
-            179 -> shareCodeBlock()
-            180 -> saveCodeBlock()
-            181 -> printCodeBlock()
-            182 -> copyTable()
-            183 -> shareTable()
-            184 -> saveTable()
-            185 -> printTable()
-            186 -> copyList()
-            187 -> shareList()
-            188 -> saveList()
-            189 -> printList()
-            190 -> copyQuote()
-            191 -> shareQuote()
-            192 -> saveQuote()
-            193 -> printQuote()
-            194 -> copyParagraph()
-            195 -> shareParagraph()
-            196 -> saveParagraph()
-            197 -> printParagraph()
-            198 -> copyFormula()
-            199 -> shareFormula()
-            200 -> saveFormula()
-            201 -> printFormula()
-            202 -> copySection()
-            203 -> shareSectionText()
-            204 -> saveSectionText()
-            205 -> printSectionText()
-            206 -> copyHeading()
-            207 -> shareHeading()
-            208 -> saveHeading()
-            209 -> printHeading()
-            210 -> copyHighlightedLink()
-            211 -> shareHighlightedLink()
-            212 -> saveHighlightedLink()
-            213 -> printHighlightedLink()
-            214 -> openHighlightedLink()
-            215 -> readChat()
-            216 -> readMessage()
-            217 -> readSection()
-            218 -> readList()
-            219 -> readTable()
-            220 -> readQuote()
-            221 -> readParagraph()
-            222 -> readFormula()
-            223 -> readHeading()
-            224 -> readCodeBlock()
-            225 -> readHighlightedLink()
-            226 -> readTypedText()
-            227 -> pauseOrResumeReading()
-            228 -> skipReading()
-            229 -> regenerateReply()
-            230 -> continueReply()
-            231 -> replyVersion()
-            232 -> rateReply()
-            233 -> editMessage()
-            234 -> clearTypedText()
-            235 -> deleteLastWord()
-            236 -> copyTypedText()
-            237 -> cutTypedText()
-            238 -> shareTypedText()
-            239 -> saveTypedText()
-            240 -> printTypedText()
-            241 -> showKeptDraftChoices()
-            242 -> undoTyping()
-            243 -> redoTyping()
-            244 -> caretEdge()
-            245 -> showFindDialog()
-            246 -> imageActionsFromMenu()
-            247 -> showSignInHelp()
-            248 -> showMenuSearch()
-            249 -> showMenuRecent()
-            250 -> showMenuAlphabetical()
-            251 -> showHelp()
+            168 -> renameBookmarkThisChat()
+            169 -> copyChatText()
+            170 -> shareChatText()
+            171 -> saveChatText()
+            172 -> saveMessageText()
+            173 -> shareMessageText()
+            174 -> printMessageText()
+            175 -> printChat()
+            176 -> openLastSavedFile()
+            177 -> shareLastSavedFile()
+            178 -> copyMessage()
+            179 -> copyCodeBlock()
+            180 -> shareCodeBlock()
+            181 -> saveCodeBlock()
+            182 -> printCodeBlock()
+            183 -> copyTable()
+            184 -> shareTable()
+            185 -> saveTable()
+            186 -> printTable()
+            187 -> copyList()
+            188 -> shareList()
+            189 -> saveList()
+            190 -> printList()
+            191 -> copyQuote()
+            192 -> shareQuote()
+            193 -> saveQuote()
+            194 -> printQuote()
+            195 -> copyParagraph()
+            196 -> shareParagraph()
+            197 -> saveParagraph()
+            198 -> printParagraph()
+            199 -> copyFormula()
+            200 -> shareFormula()
+            201 -> saveFormula()
+            202 -> printFormula()
+            203 -> copySection()
+            204 -> shareSectionText()
+            205 -> saveSectionText()
+            206 -> printSectionText()
+            207 -> copyHeading()
+            208 -> shareHeading()
+            209 -> saveHeading()
+            210 -> printHeading()
+            211 -> copyHighlightedLink()
+            212 -> shareHighlightedLink()
+            213 -> saveHighlightedLink()
+            214 -> printHighlightedLink()
+            215 -> openHighlightedLink()
+            216 -> readChat()
+            217 -> readMessage()
+            218 -> readSection()
+            219 -> readList()
+            220 -> readTable()
+            221 -> readQuote()
+            222 -> readParagraph()
+            223 -> readFormula()
+            224 -> readHeading()
+            225 -> readCodeBlock()
+            226 -> readHighlightedLink()
+            227 -> readTypedText()
+            228 -> pauseOrResumeReading()
+            229 -> skipReading()
+            230 -> regenerateReply()
+            231 -> continueReply()
+            232 -> replyVersion()
+            233 -> rateReply()
+            234 -> editMessage()
+            235 -> clearTypedText()
+            236 -> deleteLastWord()
+            237 -> copyTypedText()
+            238 -> cutTypedText()
+            239 -> shareTypedText()
+            240 -> saveTypedText()
+            241 -> printTypedText()
+            242 -> showKeptDraftChoices()
+            243 -> undoTyping()
+            244 -> redoTyping()
+            245 -> caretEdge()
+            246 -> showFindDialog()
+            247 -> imageActionsFromMenu()
+            248 -> showSignInHelp()
+            249 -> showMenuSearch()
+            250 -> showMenuRecent()
+            251 -> showMenuAlphabetical()
+            252 -> showHelp()
         }
     }
 
@@ -6592,6 +6594,89 @@ internal class KeypadLayer(
             return
         }
         confirmRemoveBookmark(entry)
+    }
+
+    /**
+     * Retitling this chat's bookmark straight from the menu: the
+     * name is captured when the chat is pinned, so renaming the
+     * chat later leaves the pin stale, and a chat pinned under a
+     * generic page title reads the same as every other such pin.
+     * Same guards as bookmarking (never while a sign-in popup is
+     * up, only a usable chat address matches); the box starts on
+     * the current name, blank when that name is only the generic
+     * fallback, and is wired like the menu search box, so
+     * multi-tap types and Center saves. A blank name keeps the
+     * old one instead of flattening it to the fallback.
+     */
+    private fun renameBookmarkThisChat() {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_bookmark_popup))
+            return
+        }
+        val webView = activity.webViewOrNull ?: return
+        val entry = ChatBookmarks.find(bookmarkedChats(), webView.url)
+        if (entry == null) {
+            toast(
+                activity.getString(
+                    if (OfflineRetry.usableChatUrl(webView.url) == null) {
+                        R.string.keypad_no_chat_bookmark
+                    } else {
+                        R.string.keypad_bookmark_not_bookmarked
+                    }
+                )
+            )
+            return
+        }
+        val input = EditText(activity).apply {
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            hint = activity.getString(R.string.keypad_bookmark_rename_hint)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            if (entry.title != ChatBookmarks.FALLBACK_TITLE) {
+                setText(entry.title)
+                setSelection(text.length)
+            }
+        }
+        var submitted = false
+        lateinit var dialog: androidx.appcompat.app.AlertDialog
+        fun submit() {
+            if (submitted) return
+            submitted = true
+            val name = input.text?.toString().orEmpty()
+            dialog.dismiss()
+            if (name.isBlank()) {
+                toast(activity.getString(R.string.keypad_bookmark_rename_blank))
+                return
+            }
+            val renamed = ChatBookmarks.rename(bookmarkedChats(), entry.url, name)
+            if (renamed == null) {
+                toast(activity.getString(R.string.keypad_bookmark_not_bookmarked))
+                return
+            }
+            if (renamed.first.title == entry.title) {
+                toast(activity.getString(R.string.keypad_bookmark_rename_same))
+                return
+            }
+            saveBookmarkedChats(renamed.second)
+            toast(
+                activity.getString(
+                    R.string.keypad_bookmark_renamed, renamed.first.title,
+                )
+            )
+        }
+        dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.keypad_bookmark_rename_title)
+            .setView(input)
+            .setPositiveButton(R.string.keypad_bookmark_rename_save) { _, _ ->
+                submit()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.rightSoftkeyIsBack()
+        dialog.show()
+        input.requestFocus()
+        wireDialogTextBox(input, dialog) { submit() }
     }
 
     private fun openBookmarkedChat(entry: ChatBookmarks.Entry) {
@@ -10959,7 +11044,7 @@ internal class KeypadLayer(
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
-            "share", "copy_address", "save_address", "print_address", "read_address", "open_address_browser", "open_address", "bookmarks", "bookmark_this", "unbookmark_this", "open_newest_bookmark", "open_oldest_bookmark", "remove_oldest_bookmark", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
+            "share", "copy_address", "save_address", "print_address", "read_address", "open_address_browser", "open_address", "bookmarks", "bookmark_this", "unbookmark_this", "open_newest_bookmark", "open_oldest_bookmark", "remove_oldest_bookmark", "rename_bookmark_this", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "print_code", "copy_table", "share_table", "save_table", "print_table", "copy_list", "share_list", "save_list", "print_list", "copy_quote", "share_quote", "save_quote", "print_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "print_paragraph", "copy_formula", "share_formula", "save_formula", "print_formula",
             "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "print_heading", "copy_link", "share_link", "save_link", "print_link", "open_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",

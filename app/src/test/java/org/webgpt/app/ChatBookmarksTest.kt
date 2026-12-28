@@ -93,6 +93,22 @@ class ChatBookmarksTest {
     }
 
     @Test
+    fun renameRetitlesInPlaceAndRefusesUnpinned() {
+        val (_, one) = ChatBookmarks.add(emptyList(), "Flip phones", chat)
+        val (_, two) = ChatBookmarks.add(one, "Second", other)
+        val (renamed, kept) = ChatBookmarks.rename(two, chat, "  Keypad\nnotes  ")!!
+        assertEquals("Keypad notes", renamed.title)
+        assertEquals(listOf(other, chat), kept.map { it.url })
+        assertEquals("Second", kept[0].title)
+        assertEquals(kept, ChatBookmarks.parse(ChatBookmarks.serialize(kept)))
+        assertNull(ChatBookmarks.rename(two, "https://chatgpt.com/c/nope", "X"))
+        assertEquals(
+            ChatBookmarks.FALLBACK_TITLE,
+            ChatBookmarks.rename(two, chat, "ChatGPT")!!.first.title,
+        )
+    }
+
+    @Test
     fun findMatchesOnlyThePinnedChat() {
         val (_, one) = ChatBookmarks.add(emptyList(), "Flip phones", chat)
         val (_, two) = ChatBookmarks.add(one, "Second", other)

@@ -70,6 +70,25 @@ internal object ChatBookmarks {
     fun remove(entries: List<Entry>, url: String): List<Entry> =
         entries.filterNot { it.url == url }
 
+    /**
+     * [entries] with the bookmark at [url] retitled, order kept —
+     * a title captured when the chat was pinned goes stale when
+     * the chat is renamed, and a generic page title leaves every
+     * such pin reading the same. Null when that chat is not
+     * pinned; the new title is flattened and capped like a pin's.
+     */
+    fun rename(
+        entries: List<Entry>,
+        url: String,
+        newTitle: String?,
+    ): Pair<Entry, List<Entry>>? {
+        val current = entries.firstOrNull { it.url == url } ?: return null
+        val renamed = current.copy(title = sanitizeTitle(newTitle))
+        return renamed to entries.map {
+            if (it.url == url) renamed else it
+        }
+    }
+
     fun serialize(entries: List<Entry>): String =
         entries.joinToString("\n") { "${it.title}\t${it.url}" }
 
