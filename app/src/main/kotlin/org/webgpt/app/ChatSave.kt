@@ -6,8 +6,9 @@ package org.webgpt.app
  * text file", "Save table as text file", "Save list as text
  * file", "Save quote as text file", "Save paragraph as text
  * file", "Save formula as text file", "Save heading as
- * text file", "Save highlighted link as text file" and
- * "Save typed text as text file", kept
+ * text file", "Save highlighted link as text file",
+ * "Save typed text as text file" and "Save chat address as
+ * text file", kept
  * pure for
  * JVM tests.
  * Share chat as text hands the conversation to another app; saving
@@ -112,6 +113,14 @@ internal object ChatSave {
      */
     fun draftFileName(title: String?, stamp: String): String =
         named("draft", title, stamp)
+
+    /**
+     * One saved chat address, named apart from every other
+     * save; [title] is the chat title, never the address
+     * itself, so the filename does not carry the chat id.
+     */
+    fun addressFileName(title: String?, stamp: String): String =
+        named("address", title, stamp)
 
     private fun named(kind: String, title: String?, stamp: String): String {
         val clean = title.orEmpty()

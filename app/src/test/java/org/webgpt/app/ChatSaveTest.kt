@@ -213,6 +213,22 @@ class ChatSaveTest {
     }
 
     @Test
+    fun addressFileIsNamedApartAndCarriesChatTitleNotAddress() {
+        assertEquals(
+            "flipgpt-address-Flip phone ideas-20261227-223000.txt",
+            ChatSave.addressFileName("Flip phone: ideas?", "20261227-223000"),
+        )
+        assertEquals(
+            "flipgpt-address-20261227-223000.txt",
+            ChatSave.addressFileName("ChatGPT", "20261227-223000"),
+        )
+        assertEquals(
+            "flipgpt-address-20261227-223000.txt",
+            ChatSave.addressFileName(null, "20261227-223000"),
+        )
+    }
+
+    @Test
     fun longTitleIsCutButStampSurvives() {
         val name = ChatSave.fileName("x".repeat(200), "20261224-115000")
         assertTrue(name.endsWith("-20261224-115000.txt"))
