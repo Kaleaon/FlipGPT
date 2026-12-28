@@ -4327,6 +4327,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(R.string.keypad_menu_share_link),
             activity.getString(R.string.keypad_menu_save_link),
+            activity.getString(R.string.keypad_menu_print_link),
             activity.getString(R.string.keypad_menu_open_link),
             activity.getString(
                 if (speaking || pausedReading || pendingRead != null) {
@@ -4703,44 +4704,45 @@ internal class KeypadLayer(
             201 -> copyHighlightedLink()
             202 -> shareHighlightedLink()
             203 -> saveHighlightedLink()
-            204 -> openHighlightedLink()
-            205 -> readChat()
-            206 -> readMessage()
-            207 -> readSection()
-            208 -> readList()
-            209 -> readTable()
-            210 -> readQuote()
-            211 -> readParagraph()
-            212 -> readFormula()
-            213 -> readHeading()
-            214 -> readCodeBlock()
-            215 -> readHighlightedLink()
-            216 -> readTypedText()
-            217 -> pauseOrResumeReading()
-            218 -> skipReading()
-            219 -> regenerateReply()
-            220 -> continueReply()
-            221 -> replyVersion()
-            222 -> rateReply()
-            223 -> editMessage()
-            224 -> clearTypedText()
-            225 -> deleteLastWord()
-            226 -> copyTypedText()
-            227 -> cutTypedText()
-            228 -> shareTypedText()
-            229 -> saveTypedText()
-            230 -> printTypedText()
-            231 -> showKeptDraftChoices()
-            232 -> undoTyping()
-            233 -> redoTyping()
-            234 -> caretEdge()
-            235 -> showFindDialog()
-            236 -> imageActionsFromMenu()
-            237 -> showSignInHelp()
-            238 -> showMenuSearch()
-            239 -> showMenuRecent()
-            240 -> showMenuAlphabetical()
-            241 -> showHelp()
+            204 -> printHighlightedLink()
+            205 -> openHighlightedLink()
+            206 -> readChat()
+            207 -> readMessage()
+            208 -> readSection()
+            209 -> readList()
+            210 -> readTable()
+            211 -> readQuote()
+            212 -> readParagraph()
+            213 -> readFormula()
+            214 -> readHeading()
+            215 -> readCodeBlock()
+            216 -> readHighlightedLink()
+            217 -> readTypedText()
+            218 -> pauseOrResumeReading()
+            219 -> skipReading()
+            220 -> regenerateReply()
+            221 -> continueReply()
+            222 -> replyVersion()
+            223 -> rateReply()
+            224 -> editMessage()
+            225 -> clearTypedText()
+            226 -> deleteLastWord()
+            227 -> copyTypedText()
+            228 -> cutTypedText()
+            229 -> shareTypedText()
+            230 -> saveTypedText()
+            231 -> printTypedText()
+            232 -> showKeptDraftChoices()
+            233 -> undoTyping()
+            234 -> redoTyping()
+            235 -> caretEdge()
+            236 -> showFindDialog()
+            237 -> imageActionsFromMenu()
+            238 -> showSignInHelp()
+            239 -> showMenuSearch()
+            240 -> showMenuRecent()
+            241 -> showMenuAlphabetical()
+            242 -> showHelp()
         }
     }
 
@@ -6471,6 +6473,47 @@ internal class KeypadLayer(
             activity.downloads.saveTextFile(
                 ChatSave.linkFileName(href, stamp), href + "\n"
             )
+        }
+    }
+
+    /**
+     * Print the highlighted link's address (or save it as a PDF
+     * from the print screen). Copying keeps it on the clipboard,
+     * sharing hands it to another app and saving keeps it as text
+     * in Download; this is for paper or a PDF of just that one
+     * cited address, without printing the whole message or chat
+     * around it. Same highlighted-only rule as copy, share and
+     * save — never a guess at some other link on the page, and
+     * the helper already refuses script/data addresses. The job
+     * name carries the chat title, never the address. Only on
+     * this explicit menu choice.
+     */
+    private fun printHighlightedLink() {
+        val title = targetView()?.title
+        withHighlightedLink(R.string.keypad_no_link_print) { href ->
+            val printManager = activity.getSystemService(
+                Context.PRINT_SERVICE
+            ) as? PrintManager
+            if (printManager == null) {
+                toast(
+                    activity.getString(R.string.keypad_print_unavailable)
+                )
+            } else {
+                try {
+                    val jobName = PrintChat.linkJobName(title)
+                    printManager.print(
+                        jobName,
+                        PrintTextAdapter(jobName, href),
+                        PrintAttributes.Builder().build(),
+                    )
+                } catch (t: Throwable) {
+                    toast(
+                        activity.getString(
+                            R.string.keypad_print_unavailable
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -10686,7 +10729,7 @@ internal class KeypadLayer(
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "print_code", "copy_table", "share_table", "save_table", "print_table", "copy_list", "share_list", "save_list", "print_list", "copy_quote", "share_quote", "save_quote", "print_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "print_paragraph", "copy_formula", "share_formula", "save_formula", "print_formula",
-            "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "print_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
+            "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "print_heading", "copy_link", "share_link", "save_link", "print_link", "open_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
