@@ -19,4 +19,19 @@ internal object PopupLimit {
 
     /** True if one more popup may open beside [open] existing ones. */
     fun canOpen(open: Int): Boolean = open in 0 until MAX_POPUPS
+
+    /**
+     * True if a popup whose main-frame navigation the policy routed
+     * out of the app (or blocked) should be torn down. A popup that
+     * never attached has nothing on screen and nothing left to load,
+     * whatever the address looked like: hostless ones (mailto:, tel:,
+     * intent:) used to survive detached, invisible and unclosable,
+     * each holding a cap slot until even the sign-in popup was
+     * refused. A popup already on screen keeps the old rule — a web
+     * address routed to the browser ends it, a hostless one (the
+     * dialer or mail app opening over it) leaves its page in place
+     * to come back to.
+     */
+    fun shouldRemoveRoutedPopup(attached: Boolean, hasHost: Boolean): Boolean =
+        !attached || hasHost
 }

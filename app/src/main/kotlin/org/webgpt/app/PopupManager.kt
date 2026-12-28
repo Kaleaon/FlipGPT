@@ -345,8 +345,12 @@ internal class PopupManager(private val activity: MainActivity) {
         } catch (_: Exception) {
             null
         }
-        // Only called after the policy routed this URL out of the app, so any host qualifies.
-        if (host != null) {
+        // Only called after the policy routed this URL out of the app.
+        // A popup that never attached is removed whatever the address
+        // (hostless mailto:/tel:/intent: ones used to leak a cap slot
+        // invisibly); one already on screen only ends for a web
+        // address, so a dialer/mail handoff leaves its page to return to.
+        if (PopupLimit.shouldRemoveRoutedPopup(popup.parent != null, host != null)) {
             remove(popup)
             reloadMainAfterLogin(state)
         }

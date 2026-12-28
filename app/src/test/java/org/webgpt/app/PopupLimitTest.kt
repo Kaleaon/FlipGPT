@@ -28,4 +28,18 @@ class PopupLimitTest {
     fun negativeCountIsRefused() {
         assertFalse(PopupLimit.canOpen(-1))
     }
+
+    @Test
+    fun neverAttachedRoutedPopupIsRemovedWhateverTheAddress() {
+        // A web address routed to the browser, and the hostless
+        // mailto:/tel:/intent: shapes that used to leak the slot.
+        assertTrue(PopupLimit.shouldRemoveRoutedPopup(attached = false, hasHost = true))
+        assertTrue(PopupLimit.shouldRemoveRoutedPopup(attached = false, hasHost = false))
+    }
+
+    @Test
+    fun onScreenPopupEndsForWebAddressButSurvivesHostlessHandoff() {
+        assertTrue(PopupLimit.shouldRemoveRoutedPopup(attached = true, hasHost = true))
+        assertFalse(PopupLimit.shouldRemoveRoutedPopup(attached = true, hasHost = false))
+    }
 }
