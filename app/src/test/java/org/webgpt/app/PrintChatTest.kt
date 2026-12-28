@@ -128,6 +128,16 @@ class PrintChatTest {
     }
 
     @Test
+    fun addressNameNeverCarriesTheAddress() {
+        assertEquals("FlipGPT address", PrintChat.addressJobName(null))
+        assertEquals("FlipGPT address", PrintChat.addressJobName("ChatGPT"))
+        assertEquals(
+            "FlipGPT address - Flip phone ideas",
+            PrintChat.addressJobName("Flip phone: ideas?"),
+        )
+    }
+
+    @Test
     fun draftNameNeverCarriesTheDraft() {
         assertEquals("FlipGPT draft", PrintChat.draftJobName(null))
         assertEquals("FlipGPT draft", PrintChat.draftJobName("ChatGPT"))

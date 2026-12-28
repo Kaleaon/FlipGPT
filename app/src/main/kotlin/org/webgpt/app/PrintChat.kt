@@ -127,6 +127,17 @@ internal object PrintChat {
         }
     }
 
+    /** Same naming for a printed chat address; the address
+     * itself never goes in the name, only the chat title does. */
+    fun addressJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT address"
+        } else {
+            "FlipGPT address - $usable"
+        }
+    }
+
     /** Same naming for a printed draft; the draft itself never
      * goes in the name, only the chat title does. */
     fun draftJobName(title: String?): String {
