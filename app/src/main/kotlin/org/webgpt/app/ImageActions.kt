@@ -16,7 +16,6 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.util.Locale
-import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
@@ -31,7 +30,8 @@ import org.json.JSONObject
  * are read by the page and handed over through the bridge.
  *
  * Long-press and dialog callbacks run on the UI thread. Network and disk work
- * runs on a worker thread, and toasts and the chooser are posted back to the UI thread.
+ * runs through the downloads save-work gate (two jobs at a time, the rest
+ * queued), and toasts and the chooser are posted back to the UI thread.
  */
 internal class ImageActions(private val activity: MainActivity) {
 
@@ -121,7 +121,7 @@ internal class ImageActions(private val activity: MainActivity) {
 
     /** Decodes an inline data: image into the cache directory, then opens the share chooser. */
     private fun shareDataUrl(dataUrl: String) {
-        thread(name = "image-share-data") {
+        activity.downloads.runSaveWork("image-share-data") {
             try {
                 // Same rules as every other page-handed file
                 // (ShareFileData): only ;base64 decodes, empty is
@@ -132,13 +132,13 @@ internal class ImageActions(private val activity: MainActivity) {
                 when (ShareFileData.reject(dataUrl)) {
                     ShareFileData.Reject.TOO_LARGE -> {
                         toast(activity.getString(R.string.share_file_too_large), long = true)
-                        return@thread
+                        return@runSaveWork
                     }
                     ShareFileData.Reject.NOT_A_DATA_URL,
                     ShareFileData.Reject.NOT_BASE64,
                     ShareFileData.Reject.EMPTY -> {
                         toast(activity.getString(R.string.share_file_unreadable), long = true)
-                        return@thread
+                        return@runSaveWork
                     }
                     null -> Unit
                 }
@@ -147,18 +147,18 @@ internal class ImageActions(private val activity: MainActivity) {
                 val limit = ShareCopy.limitFor(activity.cacheDir.usableSpace)
                 if (ShareFileData.decodedSize(payload) > limit) {
                     toast(activity.getString(R.string.image_no_room), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val mime = FileNames.mimeOfDataUrl(dataUrl).takeIf { it.startsWith("image/") } ?: DEFAULT_MIME
                 val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
                 val bytes = Base64.decode(payload, Base64.DEFAULT)
                 if (bytes.isEmpty()) {
                     toast(activity.getString(R.string.share_file_unreadable), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 if (bytes.size.toLong() > limit) {
                     toast(activity.getString(R.string.image_no_room), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val file = File(activity.cacheDir, "shared_image_${System.currentTimeMillis()}.$extension")
                 try {
@@ -320,14 +320,14 @@ internal class ImageActions(private val activity: MainActivity) {
             ?.takeIf { it.isNotEmpty() }
             ?: SiteConfig.USER_AGENT
 
-        thread(name = threadName) {
+        activity.downloads.runSaveWork(threadName) {
             var connection: HttpURLConnection? = null
             try {
                 connection = openConnection(url, cookies, userAgent)
                 val code = connection.responseCode
                 if (code !in 200..299) {
                     toast("Failed: HTTP $code", long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val declared = connection.contentType
                     ?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
@@ -335,7 +335,7 @@ internal class ImageActions(private val activity: MainActivity) {
                 if (declared != null && declared.startsWith("text/html")) {
                     Log.e(TAG, "Image request got an HTML interstitial: $url")
                     toast("Failed: the server returned a web page", long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val mime = declared?.takeIf { it.startsWith("image/") } ?: DEFAULT_MIME
                 onImage(connection, mime)

@@ -70,6 +70,46 @@ internal class Downloads(private val activity: MainActivity) {
     private val pendingBlobs = PendingBlobs<PendingBlob>()
     private val blobIds = SecureRandom()
 
+    /**
+     * The download/save jobs actually running. Each used to spawn
+     * its own thread with its own free-space allowance, so any
+     * number could run at once and together write past the
+     * reserve each one checked alone. Two run at a time, the
+     * rest queue (see [SaveWorkGate]); image fetches share the
+     * same gate through [runSaveWork].
+     */
+    private val saveWork = SaveWorkGate()
+
+    /**
+     * Runs [work] on a worker thread when a slot is free, queues
+     * it behind the running jobs, or refuses it past the queue
+     * cap. Queued and refused jobs say so with a toast; the
+     * caller announces a job that starts at once.
+     */
+    internal fun runSaveWork(name: String, work: () -> Unit): SaveWorkGate.Submit {
+        val job = SaveWorkGate.Job(name, work)
+        val result = saveWork.submit(job)
+        when (result) {
+            SaveWorkGate.Submit.RUN -> startSaveJob(job)
+            SaveWorkGate.Submit.QUEUED ->
+                toast(activity.getString(R.string.download_queued))
+            SaveWorkGate.Submit.FULL ->
+                toast(activity.getString(R.string.download_too_many), long = true)
+        }
+        return result
+    }
+
+    private fun startSaveJob(job: SaveWorkGate.Job) {
+        thread(name = job.name) {
+            try {
+                job.work()
+            } finally {
+                // The next waiting job takes over this slot.
+                saveWork.finish()?.let(::startSaveJob)
+            }
+        }
+    }
+
     private val saveLock = Any()
     private var lastSaveAt = -DEDUP_WINDOW_MS
     private var lastSaveLength = -1
@@ -246,7 +286,7 @@ internal class Downloads(private val activity: MainActivity) {
      */
     fun saveTextFile(fileName: String, text: String) {
         withStoragePermission {
-            thread(name = "text-save") {
+            runSaveWork("text-save") {
                 var target: DownloadFolder.Target? = null
                 try {
                     val opened = folder.open(fileName, "text/plain")
@@ -273,7 +313,7 @@ internal class Downloads(private val activity: MainActivity) {
     }
 
     private fun saveBase64(base64: String, fileName: String, mime: String) {
-        thread(name = "blob-save") {
+        runSaveWork("blob-save") {
             var target: DownloadFolder.Target? = null
             try {
                 // A blob export can reassemble to ~120 MB in memory
@@ -285,16 +325,16 @@ internal class Downloads(private val activity: MainActivity) {
                 val limit = ShareCopy.limitFor(folder.usableBytes())
                 if (ShareFileData.decodedSize(base64) > limit) {
                     toast(activity.getString(R.string.download_no_room), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val bytes = Base64.decode(base64, Base64.DEFAULT)
                 if (bytes.isEmpty()) {
                     toast(activity.getString(R.string.download_unreadable), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 if (bytes.size.toLong() > limit) {
                     toast(activity.getString(R.string.download_no_room), long = true)
-                    return@thread
+                    return@runSaveWork
                 }
                 val opened = folder.open(fileName, knownMime(mime))
                 target = opened
@@ -314,10 +354,13 @@ internal class Downloads(private val activity: MainActivity) {
 
     private fun startDownload(download: PendingDownload) = withStoragePermission {
         val fileName = FileNames.fromDownload(download.url, download.contentDisposition, download.mimeType)
-        toast("Downloading: $fileName")
         val cookies = CookieManager.getInstance().getCookie(download.url)
-        thread(name = "download") {
-            downloadBlocking(download, cookies, fileName)
+        // Queued/refused jobs toast from runSaveWork; only a job
+        // starting at once is announced as downloading.
+        if (runSaveWork("download") { downloadBlocking(download, cookies, fileName) } ==
+            SaveWorkGate.Submit.RUN
+        ) {
+            toast("Downloading: $fileName")
         }
     }
 
@@ -364,6 +407,7 @@ internal class Downloads(private val activity: MainActivity) {
     fun release() {
         pendingSaves.clear()
         pendingBlobs.clear()
+        saveWork.clear()
     }
 
     /** Fetches [download] with the WebView's cookies and saves it. Runs on a worker thread. */
