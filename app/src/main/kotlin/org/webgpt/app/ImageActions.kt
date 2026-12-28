@@ -98,8 +98,18 @@ internal class ImageActions(private val activity: MainActivity) {
             val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
             val file = File(activity.cacheDir, "shared_image_${System.currentTimeMillis()}.$extension")
             try {
-                connection.inputStream.use { input ->
-                    FileOutputStream(file).use { input.copyTo(it) }
+                // Bounded like every other copy (ShareCopy): the
+                // server chooses how much it sends, and a share
+                // cache file must not take the phone's last bytes.
+                val limit = ShareCopy.limitFor(activity.cacheDir.usableSpace)
+                if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+                    throw java.io.IOException(activity.getString(R.string.image_no_room))
+                }
+                val total = connection.inputStream.use { input ->
+                    FileOutputStream(file).use { ShareCopy.copy(input, it, limit) }
+                }
+                if (total < 0) {
+                    throw java.io.IOException(activity.getString(R.string.image_no_room))
                 }
             } catch (e: Exception) {
                 file.delete()
@@ -232,14 +242,32 @@ internal class ImageActions(private val activity: MainActivity) {
             val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
             val fileName = "${SiteConfig.IMAGE_FILE_PREFIX}${System.currentTimeMillis()}.$extension"
             var savedTarget: DownloadFolder.Target? = null
-            connection.inputStream.use { input ->
-                val target = folder.open(fileName, mime)
-                savedTarget = target
-                target.stream.use { input.copyTo(it) }
+            try {
+                // Bounded like a file download (ShareCopy), and a
+                // refused or failed save leaves no partial behind.
+                val limit = ShareCopy.limitFor(folder.usableBytes())
+                if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+                    toast(activity.getString(R.string.image_no_room), long = true)
+                    return@fetchImage
+                }
+                val total = connection.inputStream.use { input ->
+                    val target = folder.open(fileName, mime)
+                    savedTarget = target
+                    target.stream.use { ShareCopy.copy(input, it, limit) }
+                }
+                if (total < 0) {
+                    savedTarget?.let(folder::discard)
+                    toast(activity.getString(R.string.image_no_room), long = true)
+                    return@fetchImage
+                }
+            } catch (e: Exception) {
+                savedTarget?.let(folder::discard)
+                throw e
             }
+            val savedName = savedTarget?.name ?: fileName
             folder.scanLegacy(savedTarget?.legacyFile, mime)
-            savedTarget?.let { activity.downloads.rememberSaved(fileName, mime, it) }
-            toast("Saved to Download/$fileName", long = true)
+            savedTarget?.let { activity.downloads.rememberSaved(savedName, mime, it) }
+            toast("Saved to Download/$savedName", long = true)
         }
     }
 

@@ -196,6 +196,31 @@ object FileNames {
         } ?: DEFAULT_MIME
     }
 
+    /**
+     * [name] itself when [taken] says it is free, else the first
+     * "name (n).ext" that is. Below Android 10 a download is a plain
+     * file and opening an existing name truncates the earlier save,
+     * so a repeat download must step aside instead of destroying it
+     * (MediaStore does this itself on newer versions). The counter
+     * goes before a plausible extension, so "report.pdf" repeats as
+     * "report (1).pdf"; a dot that is most of the name is not an
+     * extension and the counter goes at the end.
+     */
+    fun uniqueName(name: String, taken: (String) -> Boolean): String {
+        if (!taken(name)) return name
+        val dot = name.lastIndexOf('.')
+        val ext = if (dot > 0) name.substring(dot) else ""
+        val hasExtension = ext.length in 2..MAX_EXTENSION_LENGTH
+        val stem = if (hasExtension) name.substring(0, dot) else name
+        val suffix = if (hasExtension) ext else ""
+        var n = 1
+        while (true) {
+            val candidate = "$stem ($n)$suffix"
+            if (!taken(candidate)) return candidate
+            n++
+        }
+    }
+
     /** File extension (without the dot) for [mime], or null if unknown. */
     fun extensionForMime(mime: String?): String? {
         if (mime == null) return null

@@ -4,15 +4,18 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * The size rules for copying a file shared into the app. Plain Kotlin,
- * so the rules can be checked without Android.
+ * The size rules for copying a file shared into the app, reused for
+ * streamed downloads and image fetches. Plain Kotlin, so the rules
+ * can be checked without Android.
  *
  * The copy is a duplicate of a file already on the phone, made only so
  * it can be attached to the composer. It must never be the thing that
  * fills the phone: on a keypad phone with a nearly full internal
  * storage, an unbounded copy of a large shared video would eat the
  * last free bytes and break other apps, and a copy that failed halfway
- * left its partial file behind for the 48-hour sweep to find.
+ * left its partial file behind for the 48-hour sweep to find. A
+ * download the server streams without end is the same hazard with a
+ * network tap, so it copies under the same limit.
  */
 internal object ShareCopy {
 
@@ -32,6 +35,16 @@ internal object ShareCopy {
         val reserve = minOf(RESERVE_BYTES, usableBytes / 10)
         return usableBytes - reserve
     }
+
+    /**
+     * Whether a download declaring [declaredBytes] may start under
+     * [maxBytes], so an obviously too-large file is refused before
+     * any of it is written. An undeclared length (zero or less, as
+     * HttpURLConnection reports it) says nothing and may start; the
+     * copy itself still stops at the limit.
+     */
+    fun fits(declaredBytes: Long, maxBytes: Long): Boolean =
+        declaredBytes <= 0 || declaredBytes <= maxBytes
 
     /**
      * Copies [input] to [output], writing at most [maxBytes]. Returns

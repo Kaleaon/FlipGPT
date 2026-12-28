@@ -35,6 +35,17 @@ class ShareCopyTest {
     }
 
     @Test
+    fun declaredLengthOverTheLimitIsRefusedUpFront() {
+        assertEquals(true, ShareCopy.fits(100L, 100L))
+        assertEquals(true, ShareCopy.fits(99L, 100L))
+        assertEquals(false, ShareCopy.fits(101L, 100L))
+        // Undeclared length (HttpURLConnection reports -1) may start;
+        // the copy itself still stops at the limit.
+        assertEquals(true, ShareCopy.fits(-1L, 100L))
+        assertEquals(true, ShareCopy.fits(0L, 0L))
+    }
+
+    @Test
     fun copyUnderAndAtTheLimitSucceeds() {
         val data = ByteArray(200_000) { (it % 251).toByte() }
         for (limit in longArrayOf(data.size.toLong(), data.size + 1L, Long.MAX_VALUE)) {

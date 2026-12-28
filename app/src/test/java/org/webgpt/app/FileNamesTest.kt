@@ -147,6 +147,22 @@ class FileNamesTest {
     }
 
     @Test
+    fun uniqueNameStepsAsideFromEarlierSaves() {
+        // Free name is used as-is.
+        assertEquals("report.pdf", FileNames.uniqueName("report.pdf") { false })
+        // Counter goes before the extension, skipping taken counters.
+        val taken = setOf("report.pdf", "report (1).pdf")
+        assertEquals("report (2).pdf", FileNames.uniqueName("report.pdf") { it in taken })
+        // No extension: counter at the end.
+        assertEquals("download (1)", FileNames.uniqueName("download") { it == "download" })
+        // A dot that is most of the name is not an extension.
+        assertEquals(
+            "a.verylongextensionname (1)",
+            FileNames.uniqueName("a.verylongextensionname") { it == "a.verylongextensionname" },
+        )
+    }
+
+    @Test
     fun fromDownloadPrefersTheHeaderAndCleansIt() {
         assertEquals(
             "_evil.pdf",

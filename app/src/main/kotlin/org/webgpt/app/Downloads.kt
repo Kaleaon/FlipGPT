@@ -218,13 +218,16 @@ internal class Downloads(private val activity: MainActivity) {
     fun saveTextFile(fileName: String, text: String) {
         withStoragePermission {
             thread(name = "text-save") {
+                var target: DownloadFolder.Target? = null
                 try {
-                    val target = folder.open(fileName, "text/plain")
-                    target.stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                    folder.scanLegacy(target.legacyFile, "text/plain")
-                    rememberSaved(fileName, "text/plain", target)
-                    toast("Saved to Download/$fileName", long = true)
+                    val opened = folder.open(fileName, "text/plain")
+                    target = opened
+                    opened.stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    folder.scanLegacy(opened.legacyFile, "text/plain")
+                    rememberSaved(opened.name, "text/plain", opened)
+                    toast("Saved to Download/${opened.name}", long = true)
                 } catch (e: Exception) {
+                    target?.let(folder::discard)
                     Log.e(TAG, "saving text file failed", e)
                     toast("Save failed: ${e.message}", long = true)
                 }
@@ -242,14 +245,17 @@ internal class Downloads(private val activity: MainActivity) {
 
     private fun saveBase64(base64: String, fileName: String, mime: String) {
         thread(name = "blob-save") {
+            var target: DownloadFolder.Target? = null
             try {
                 val bytes = Base64.decode(base64, Base64.DEFAULT)
-                val target = folder.open(fileName, knownMime(mime))
-                target.stream.use { it.write(bytes) }
-                folder.scanLegacy(target.legacyFile, mime)
-                rememberSaved(fileName, mime, target)
-                toast("Saved to Download/$fileName", long = true)
+                val opened = folder.open(fileName, knownMime(mime))
+                target = opened
+                opened.stream.use { it.write(bytes) }
+                folder.scanLegacy(opened.legacyFile, mime)
+                rememberSaved(opened.name, mime, opened)
+                toast("Saved to Download/${opened.name}", long = true)
             } catch (e: Exception) {
+                target?.let(folder::discard)
                 Log.e(TAG, "saving blob failed", e)
                 toast("Download failed: ${e.message}", long = true)
             }
@@ -303,6 +309,8 @@ internal class Downloads(private val activity: MainActivity) {
     /** Fetches [download] with the WebView's cookies and saves it. Runs on a worker thread. */
     private fun downloadBlocking(download: PendingDownload, cookies: String?, fileName: String) {
         var connection: HttpURLConnection? = null
+        var savedTarget: DownloadFolder.Target? = null
+        var completed = false
         try {
             connection = openConnection(download, cookies)
             val code = connection.responseCode
@@ -334,17 +342,36 @@ internal class Downloads(private val activity: MainActivity) {
             }
 
             val displayName = withMimeExtension(name, mime)
-            var savedTarget: DownloadFolder.Target? = null
+            // The server chooses how much it sends, so the copy runs
+            // under the same free-space limit as a shared-file copy
+            // (ShareCopy): a download must never take the phone's
+            // last free bytes. A declared length over the limit is
+            // refused before anything is written.
+            val limit = ShareCopy.limitFor(folder.usableBytes())
+            if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+                toast(activity.getString(R.string.download_no_room), long = true)
+                return
+            }
             val total = connection.inputStream.use { input ->
                 val target = folder.open(displayName, knownMime(mime))
                 savedTarget = target
-                target.stream.use { input.copyTo(it) }
+                target.stream.use { ShareCopy.copy(input, it, limit) }
             }
-            Log.i(TAG, "Downloaded $total bytes ($displayName)")
+            if (total < 0) {
+                savedTarget?.let(folder::discard)
+                savedTarget = null
+                toast(activity.getString(R.string.download_no_room), long = true)
+                return
+            }
+            completed = true
+            val savedName = savedTarget?.name ?: displayName
+            Log.i(TAG, "Downloaded $total bytes ($savedName)")
             folder.scanLegacy(savedTarget?.legacyFile, mime)
-            savedTarget?.let { rememberSaved(displayName, mime, it) }
-            toast("Saved to Download/$displayName", long = true)
+            savedTarget?.let { rememberSaved(savedName, mime, it) }
+            toast("Saved to Download/$savedName", long = true)
         } catch (e: Exception) {
+            // A partial file must not sit in Download looking finished.
+            if (!completed) savedTarget?.let(folder::discard)
             Log.e(TAG, "Download failed", e)
             toast("Download failed: ${e.message}", long = true)
         } finally {
