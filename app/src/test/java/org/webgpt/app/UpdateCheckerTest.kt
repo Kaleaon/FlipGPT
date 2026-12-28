@@ -40,6 +40,20 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun ciStampedVersionComparesAsItsBaseVersion() {
+        // Actions builds stamp run + short commit into the version
+        // name (see app/build.gradle); that identity suffix must not
+        // make the installed build look newer or older than the
+        // release it came from.
+        assertTrue(
+            UpdateChecker.compareVersions("v1.1.0", "1.1.0-ci123.abcdef0") == 0
+        )
+        assertTrue(
+            UpdateChecker.compareVersions("v1.2.0", "1.1.0-ci123.abcdef0") > 0
+        )
+    }
+
+    @Test
     fun newerVersionComparesGreater() {
         assertTrue(UpdateChecker.compareVersions("v1.1.0", "1.0.0") > 0)
         assertTrue(UpdateChecker.compareVersions("1.0.0", "1.0.0") == 0)
