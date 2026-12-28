@@ -52,10 +52,12 @@ internal class Downloads(private val activity: MainActivity) {
     private val folder = DownloadFolder(activity)
 
     /**
-     * The save that waits for the storage permission (Android 9 and below). One slot:
-     * it is cleared on every outcome, and a newer request replaces an older one.
+     * The saves that wait for the storage permission (Android 9 and below).
+     * They queue behind one prompt instead of replacing each other, so a
+     * second download started while the prompt is up cannot silently
+     * discard the first.
      */
-    private var pendingSave: (() -> Unit)? = null
+    private val pendingSaves = PendingActions()
     private var pendingBlob: PendingBlob? = null
 
     private val saveLock = Any()
@@ -317,23 +319,35 @@ internal class Downloads(private val activity: MainActivity) {
             action()
             return
         }
-        pendingSave = action
-        ActivityCompat.requestPermissions(
-            activity,
-            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
-            RequestCodes.STORAGE_FOR_DOWNLOAD,
-        )
+        when (pendingSaves.add(action)) {
+            PendingActions.Add.PROMPT -> ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                RequestCodes.STORAGE_FOR_DOWNLOAD,
+            )
+            // A prompt is already up for the saves ahead of this one;
+            // its answer runs this save too.
+            PendingActions.Add.QUEUED -> Unit
+            PendingActions.Add.FULL ->
+                toast(activity.getString(R.string.download_waiting_full), long = true)
+        }
     }
 
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray) {
         if (requestCode != RequestCodes.STORAGE_FOR_DOWNLOAD) return
-        val save = pendingSave ?: return
-        pendingSave = null
+        val saves = pendingSaves.drain()
+        if (saves.isEmpty()) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            save()
+            saves.forEach { it() }
         } else {
             toast("Download cancelled — storage permission was denied", long = true)
         }
+    }
+
+    /** Drops saves still waiting on a prompt (activity teardown). */
+    fun release() {
+        pendingSaves.clear()
+        pendingBlob = null
     }
 
     /** Fetches [download] with the WebView's cookies and saves it. Runs on a worker thread. */

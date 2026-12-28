@@ -52,6 +52,12 @@ internal class WebPermissions(private val activity: MainActivity) {
         }
     }
 
+    /** Denies a request still waiting on its prompt (activity teardown). */
+    fun release() {
+        pending?.denyQuietly()
+        pending = null
+    }
+
     private fun grant(request: PermissionRequest) {
         val granted = request.resources.filter { resource ->
             androidPermissionFor(resource)?.let(activity::hasPermission) == true

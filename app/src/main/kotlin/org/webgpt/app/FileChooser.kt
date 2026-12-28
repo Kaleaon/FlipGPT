@@ -190,10 +190,20 @@ internal class FileChooser(private val activity: MainActivity) {
         if (callback != null) launch(includeCamera = granted)
     }
 
-    /** Drops the pending callback without answering it (activity teardown). */
+    /**
+     * Answers a still-pending chooser as cancelled and removes its
+     * camera placeholder (activity teardown), so neither the page
+     * nor the cache is left waiting on a prompt that will not come.
+     */
     fun release() {
-        callback = null
         waitingForCameraPermission = false
+        forgetCameraFile(delete = true)
+        try {
+            finish(null)
+        } catch (e: Exception) {
+            Log.e(TAG, "Answering pending file chooser on teardown failed", e)
+            callback = null
+        }
     }
 
     private fun finish(results: Array<Uri>?) {

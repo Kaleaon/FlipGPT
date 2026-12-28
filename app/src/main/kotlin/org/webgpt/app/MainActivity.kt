@@ -764,6 +764,8 @@ class MainActivity : Activity() {
             }
         }
         fileChooser.release()
+        webPermissions.release()
+        downloads.release()
         keypad.shutdown()
         share.clearPending()
         super.onDestroy()
