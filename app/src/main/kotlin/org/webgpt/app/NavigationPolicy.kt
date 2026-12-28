@@ -62,16 +62,41 @@ object NavigationPolicy {
         host != null && SiteConfig.SITE_HOSTS.any { hostIs(host, it) }
 
     /**
-     * True when a popup page has landed back on the site after signing in: the
-     * site's own host (or a subdomain) and not one of its /auth/ pages.
+     * True when a popup page has landed back on the site after signing in: an
+     * https page on the site's own host (or a subdomain) and not one of its
+     * auth pages. Only the path decides that, so a chat whose query or
+     * fragment merely mentions /auth/ still counts as finished, and a plain
+     * http landing never does: the popup handler loads this URL in the main
+     * WebView, so accepting http would downgrade the signed-in session.
      */
     fun isLoginFinishedUrl(url: String): Boolean {
-        val host = parse(url)?.host ?: return false
-        return hostIs(host, SiteConfig.HOME_HOST) && !url.contains("/auth/")
+        val uri = parse(url) ?: return false
+        return isLoginFinishedParts(uri.scheme, uri.host, uri.path)
+    }
+
+    /** Pure core of [isLoginFinishedUrl], split out so JVM tests can pin it. */
+    internal fun isLoginFinishedParts(scheme: String?, host: String?, path: String?): Boolean {
+        if (!"https".equals(scheme, ignoreCase = true)) return false
+        if (host == null || !hostIs(host, SiteConfig.HOME_HOST)) return false
+        val p = path.orEmpty()
+        return p != "/auth" && !p.startsWith("/auth/")
+    }
+
+    /**
+     * The host in the one form comparisons use, or null when it cannot be a
+     * real DNS name. A single trailing dot is the same host ("chatgpt.com."
+     * is chatgpt.com), so it is stripped instead of sending a site link to
+     * the browser; empty labels (".chatgpt.com", "a..chatgpt.com") are not
+     * names a browser would resolve to the site, so they never match.
+     */
+    private fun normalizeHost(host: String): String? {
+        val h = host.lowercase(Locale.ROOT).removeSuffix(".")
+        if (h.isEmpty() || h.startsWith(".") || h.contains("..")) return null
+        return h
     }
 
     private fun hostIs(host: String, domain: String): Boolean {
-        val h = host.lowercase(Locale.ROOT)
+        val h = normalizeHost(host) ?: return false
         return h == domain || h.endsWith(".$domain")
     }
 
@@ -83,19 +108,30 @@ object NavigationPolicy {
     /** True for the pages that mark a popup as a sign-in popup. */
     fun isLoginChainUrl(url: String?): Boolean {
         val uri = parse(url) ?: return false
-        val host = uri.host ?: return false
-        return uri.isHttps() && SiteConfig.SIGN_IN_CHAIN_HOSTS.any { hostIs(host, it) }
+        return isLoginChainParts(uri.scheme, uri.host)
     }
 
-    /** True for an https URL on a [SiteConfig.LOGIN_HOP_HOSTS] host or on accounts.google.<country>. */
-    private fun isLoginHopUrl(uri: Uri): Boolean {
-        val host = uri.host ?: return false
-        if (!uri.isHttps()) return false
+    /** Pure core of [isLoginChainUrl], split out so JVM tests can pin it. */
+    internal fun isLoginChainParts(scheme: String?, host: String?): Boolean =
+        "https".equals(scheme, ignoreCase = true) && host != null &&
+            SiteConfig.SIGN_IN_CHAIN_HOSTS.any { hostIs(host, it) }
+
+    /**
+     * True for a login hop host: a [SiteConfig.LOGIN_HOP_HOSTS] host or
+     * accounts.google.<country>. The caller checks https; a hop is only ever
+     * trusted over https (see [isLoginHopUrl]).
+     */
+    internal fun isLoginHopHost(host: String?): Boolean {
+        if (host == null) return false
         if (SiteConfig.LOGIN_HOP_HOSTS.any { hostIs(host, it) }) return true
-        val h = host.lowercase(Locale.ROOT)
+        val h = normalizeHost(host) ?: return false
         return h.startsWith(GOOGLE_ACCOUNTS_PREFIX) &&
             h.removePrefix(GOOGLE_ACCOUNTS_PREFIX) in GOOGLE_COUNTRY_SUFFIXES
     }
+
+    /** True for an https URL on a login hop host. */
+    private fun isLoginHopUrl(uri: Uri): Boolean =
+        uri.isHttps() && isLoginHopHost(uri.host)
 
     /**
      * True if the page a WebView is on right now belongs to the sign-in chain
@@ -116,9 +152,8 @@ object NavigationPolicy {
      * user taps in a chat goes to the browser. Iframes keep the full allowlist
      * (see [decideFrame]) so embedded Google widgets work.
      */
-    private fun isMainFrameHostAllowed(uri: Uri, signInContext: Boolean): Boolean {
-        val host = uri.host ?: return false
-        if (SiteConfig.MAIN_FRAME_HOSTS.any { hostIs(host, it) } || isLoginHopUrl(uri)) return true
+    private fun isMainFrameHostAllowed(host: String, signInContext: Boolean, loginHop: Boolean): Boolean {
+        if (SiteConfig.MAIN_FRAME_HOSTS.any { hostIs(host, it) } || loginHop) return true
         return signInContext && isAllowedHost(host)
     }
 
@@ -127,22 +162,35 @@ object NavigationPolicy {
      *
      * blob:, data:, about: and javascript: load in place, as in the original
      * release. Blocking them would break any site feature that navigates to
-     * generated content. Only file: and content: are blocked, which keeps local
-     * files out of reach of the page.
+     * generated content. The schemes a user can meaningfully hand to another
+     * app (mailto:, tel:, intent:, ...) open externally. Everything else is
+     * blocked rather than loaded: file:/content: would put local files in
+     * reach of the page, and an unrecognised scheme (chrome:, view-source:,
+     * a random app scheme) loaded in the WebView only ever produced an error
+     * page in place of the chat. A scheme-less URL still loads, as before:
+     * shouldOverrideUrlLoading normally receives absolute URLs, and dropping
+     * a relative one the WebView could have resolved helps nobody.
      */
     fun decideMainFrame(url: String?, signInContext: Boolean): Decision {
         val uri = parse(url) ?: return Decision.LOAD
-        return when (uri.scheme?.lowercase(Locale.ROOT)) {
-            "http", "https" ->
-                if (uri.host != null && !isMainFrameHostAllowed(uri, signInContext)) {
-                    Decision.OPEN_EXTERNALLY
-                } else {
-                    Decision.LOAD
-                }
-            "mailto", "tel", "sms", "geo", "intent", "market" -> Decision.OPEN_EXTERNALLY
-            "file", "content" -> Decision.BLOCK
-            else -> Decision.LOAD
+        return decideMainFrameParts(uri.scheme, uri.host, signInContext, isLoginHopUrl(uri))
+    }
+
+    /** Pure core of [decideMainFrame]; [loginHop] is the https-checked hop test. */
+    internal fun decideMainFrameParts(
+        scheme: String?,
+        host: String?,
+        signInContext: Boolean,
+        loginHop: Boolean,
+    ): Decision = when (scheme?.lowercase(Locale.ROOT)) {
+        "http", "https" -> when {
+            host == null -> Decision.BLOCK
+            isMainFrameHostAllowed(host, signInContext, loginHop) -> Decision.LOAD
+            else -> Decision.OPEN_EXTERNALLY
         }
+        "mailto", "tel", "sms", "geo", "intent", "market" -> Decision.OPEN_EXTERNALLY
+        "blob", "data", "about", "javascript", null -> Decision.LOAD
+        else -> Decision.BLOCK
     }
 
     /**
@@ -150,12 +198,34 @@ object NavigationPolicy {
      * host (blob:, data:) must load. Blocking them broke ChatGPT's embedded
      * investigation panel with "Error loading application: Runtime error", since
      * that panel is an iframe app whose URL has no host.
+     *
+     * The scheme is checked, not just the host: this used to look at the host
+     * alone, so an iframe navigating to file://chatgpt.com/... or
+     * content://chatgpt.com/... loaded on the strength of an allowed-looking
+     * host, and intent:/tel:/market: frames were handed to another app with
+     * no user gesture at all. Only http(s) frames get the host policy; the
+     * generated-content schemes load; everything else is dropped. (The
+     * legacy pre-API-24 callback cannot tell frames from the main frame and
+     * also lands here, so on those versions a main-frame mailto:/tel: is
+     * dropped instead of loaded into an error page; the Schok is API 27 and
+     * takes the request-based callback.)
      */
     fun decideFrame(url: String?): Decision {
         val uri = parse(url) ?: return Decision.LOAD
-        val host = uri.host ?: return Decision.LOAD
-        return if (!isAllowedHost(host) && !isLoginHopUrl(uri)) Decision.OPEN_EXTERNALLY else Decision.LOAD
+        return decideFrameParts(uri.scheme, uri.host, isLoginHopUrl(uri))
     }
+
+    /** Pure core of [decideFrame]; [loginHop] is the https-checked hop test. */
+    internal fun decideFrameParts(scheme: String?, host: String?, loginHop: Boolean): Decision =
+        when (scheme?.lowercase(Locale.ROOT)) {
+            "http", "https" -> when {
+                host == null -> Decision.BLOCK
+                isAllowedHost(host) || loginHop -> Decision.LOAD
+                else -> Decision.OPEN_EXTERNALLY
+            }
+            "blob", "data", "about", "javascript", null -> Decision.LOAD
+            else -> Decision.BLOCK
+        }
 }
 
 /**
