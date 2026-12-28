@@ -1,0 +1,7 @@
+FlipGPT 1.1.0: the keypad layer grows up.
+
+- Full D-pad control: scroll, highlight stepping, softkey menu/back, menu search, Recent and A-Z.
+- Type, paste, send/stop, attach, edit and rate from the menu; multi-tap typing; drafts kept.
+- Jump between messages and parts of replies; copy/share/save/print them; read aloud.
+- Chat list, search, model choice, chat options and bookmarks from the menu.
+- Settings and WebView picker in-app; verified self-update check.

@@ -1,1 +1,1 @@
-Privacy-focused ChatGPT WebView wrapper, built for GMS-free devices.
+ChatGPT in a WebView, driven entirely by a flip-phone keypad.
