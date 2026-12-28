@@ -124,7 +124,10 @@ class ShareHandler(private val activity: MainActivity) {
         if (BuildConfig.EXPERIMENTAL) {
             Log.i(TAG, "handleSharedText: ${text.take(LOG_PREVIEW_CHARS)}${if (text.length > LOG_PREVIEW_CHARS) "..." else ""}")
         }
-        activity.copyShareToClipboard(text)
+        // A refused share (blank, or too long to paste) leaves the
+        // clipboard alone and says so; do not focus the composer for
+        // a paste that cannot happen.
+        if (!activity.copyShareToClipboard(text)) return
         if (activity.webViewOrNull == null || activity.isFinishing) return
         if (activity.initialLoadComplete) {
             waitForComposerReady(20_000, ::settleComposerAfterAutoAttach)
