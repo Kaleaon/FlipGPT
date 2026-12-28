@@ -48,6 +48,7 @@
     <string name="share_in_text_empty">That shared text is empty, so your clipboard was left as it was</string>
     <string name="share_in_text_too_large">That shared text is too long to paste here (%1$d characters), so your clipboard was left as it was</string>
     <string name="share_in_text_failed">That shared text could not be copied, so there is nothing new to paste</string>
+    <string name="share_in_multiple_first">Only the first of %1$d shared files attaches here — share the rest one at a time</string>
     <string name="share_file_no_room">Not enough room on the phone to share that file</string>
     <string name="page_copy_empty">The page sent nothing to copy, so your clipboard was left as it was</string>
     <string name="page_copy_too_large">That copy is too long to take whole (%1$d characters), so your clipboard was left as it was</string>

@@ -20,6 +20,19 @@ import org.json.JSONObject
 internal fun Intent.streamUri(): Uri? = getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
 
 /**
+ * Every stream attached to a multi-file share, in sender order. Some
+ * senders put them only in ClipData, so that is the fallback.
+ */
+@Suppress("DEPRECATION")
+internal fun Intent.streamUris(): List<Uri> {
+    val extra = getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)
+        ?.filterIsInstance<Uri>()
+    if (!extra.isNullOrEmpty()) return extra
+    val clip = clipData ?: return emptyList()
+    return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+}
+
+/**
  * Receives text and files shared into the app (ACTION_SEND, ACTION_PROCESS_TEXT)
  * and gets them into the site's composer.
  *
@@ -56,6 +69,13 @@ class ShareHandler(private val activity: MainActivity) {
     @Volatile var pendingFileMime: String? = null
 
     /**
+     * How many files a multi-file share carried, when more than the
+     * one being attached. Consumed by the ready toast so the rest
+     * are named, never silently dropped. 0 = not a multi-share.
+     */
+    @Volatile var pendingMultiShareTotal = 0
+
+    /**
      * When a file was last injected. The site re-opens its file input after a
      * programmatic attach, and answering that with the pending file would
      * attach it twice and trip ChatGPT's attachment limit.
@@ -77,6 +97,7 @@ class ShareHandler(private val activity: MainActivity) {
         pendingFileB64 = null
         pendingFileName = null
         pendingFileMime = null
+        pendingMultiShareTotal = 0
     }
 
     /** Handles an incoming ACTION_SEND or ACTION_PROCESS_TEXT intent. */
@@ -84,7 +105,9 @@ class ShareHandler(private val activity: MainActivity) {
         val action = intent?.action ?: return
         // A launcher tap (ACTION_MAIN) is not a share. Arming the focus-guard bypass for it
         // would let the keyboard open by itself in an existing chat.
-        if (action != Intent.ACTION_SEND && action != Intent.ACTION_PROCESS_TEXT) return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE &&
+            action != Intent.ACTION_PROCESS_TEXT
+        ) return
         Log.i(TAG, "handleShareIntent: action=$action, type=${intent.type}")
         markShareActive()
 
@@ -101,6 +124,15 @@ class ShareHandler(private val activity: MainActivity) {
                     fileUri = intent.streamUri()
                     fileMime = type ?: "*/*"
                 }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                // The attach pipeline carries one file. Take the first
+                // and remember the total so the ready toast can say the
+                // rest still need sharing one at a time.
+                val uris = intent.streamUris()
+                fileUri = uris.firstOrNull()
+                fileMime = intent.type ?: "*/*"
+                pendingMultiShareTotal = if (uris.size > 1) uris.size else 0
             }
             Intent.ACTION_PROCESS_TEXT ->
                 text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
@@ -188,12 +220,27 @@ class ShareHandler(private val activity: MainActivity) {
     private fun onSharedFileReady(sharedUri: Uri, name: String, mime: String?, b64: String?) {
         pendingShareFileUri = sharedUri // fallback for the manual "+ → Files" flow
         pendingShareReceivedAt = SystemClock.elapsedRealtime()
+        val multiTotal = pendingMultiShareTotal
+        pendingMultiShareTotal = 0
+        val multiNote = if (multiTotal > 1) {
+            activity.getString(R.string.share_in_multiple_first, multiTotal)
+        } else {
+            null
+        }
         if (b64 != null) {
             pendingFileB64 = b64
             pendingFileName = name
             pendingFileMime = mime ?: "application/octet-stream"
             // Tapping "+" now would cancel the automatic injection.
-            activity.longToast("Please wait — the file will attach automatically")
+            activity.longToast(
+                if (multiNote != null) {
+                    "Please wait — the first file will attach automatically. $multiNote"
+                } else {
+                    "Please wait — the file will attach automatically"
+                }
+            )
+        } else if (multiNote != null) {
+            activity.longToast(multiNote)
         }
         if (activity.initialLoadComplete && activity.webViewOrNull != null) {
             if (b64 != null) waitForComposerReady(25_000, ::runFileDropSequence)

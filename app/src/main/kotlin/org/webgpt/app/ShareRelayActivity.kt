@@ -87,12 +87,19 @@ class ShareRelayActivity : Activity() {
     private val shareIntent: Intent?
         @Suppress("DEPRECATION")
         get() = intent.getParcelableExtra<Intent>(EXTRA_SHARE_INTENT)
-            ?: intent.takeIf { it.action == Intent.ACTION_SEND || it.action == Intent.ACTION_PROCESS_TEXT }
+            ?: intent.takeIf {
+                it.action == Intent.ACTION_SEND || it.action == Intent.ACTION_SEND_MULTIPLE ||
+                    it.action == Intent.ACTION_PROCESS_TEXT
+            }
 
     /** Degraded mode when forwarding failed: copy the text, or tell the user the file did not arrive. */
     private fun reportForwardFailure() {
         val original = shareIntent ?: return
-        val text = if (original.streamUri() == null) extractText(original) else null
+        val text = if (original.streamUri() == null && original.streamUris().isEmpty()) {
+            extractText(original)
+        } else {
+            null
+        }
         if (text != null) {
             copyShareToClipboard(text)
         } else {

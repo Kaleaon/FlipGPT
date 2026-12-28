@@ -138,6 +138,7 @@ class MainActivity : Activity() {
             // into the app always starts fresh so it can never land
             // in an old conversation by accident.
             val shareIntent = intent?.action == Intent.ACTION_SEND ||
+                intent?.action == Intent.ACTION_SEND_MULTIPLE ||
                 intent?.action == Intent.ACTION_PROCESS_TEXT
             preserveLastChatOnHome = shareIntent
             webView.loadSiteUrl(
