@@ -47,6 +47,18 @@ internal class PopupManager(private val activity: MainActivity) {
     fun create(resultMsg: Message): Boolean {
         val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
         val mainView = activity.webViewOrNull ?: return false
+        // Each popup is a whole extra WebView on a Go-edition phone,
+        // and a popup can open another, so the count is capped
+        // (PopupLimit). Refusing returns false, which is how
+        // onCreateWindow says no window was made; the page sees
+        // window.open() come back empty instead of the phone
+        // quietly filling with WebViews. The toast says why, since
+        // a sign-in that needed the slot would otherwise just fail.
+        if (!PopupLimit.canOpen(views.size)) {
+            Log.w(TAG, "popup refused: ${views.size} already open")
+            activity.longToast(activity.getString(R.string.popup_too_many))
+            return false
+        }
 
         val popup = WebView(activity)
         // Focusable so the popup, not the main page behind it, holds
@@ -121,6 +133,12 @@ internal class PopupManager(private val activity: MainActivity) {
         val state = PopupState()
         popup.webViewClient = popupWebViewClient(popup, bridge, state)
         popup.webChromeClient = popupChromeClient(popup, state)
+
+        // Same download handling as the main page: an export or
+        // attachment download started inside a popup (the share
+        // menu's window, a sign-in page's file) had no listener at
+        // all, so it silently went nowhere.
+        activity.downloads.attachTo(popup)
 
         views.add(popup)
         transport.webView = popup
@@ -281,6 +299,20 @@ internal class PopupManager(private val activity: MainActivity) {
                 filePathCallback: ValueCallback<Array<Uri>>,
                 fileChooserParams: FileChooserParams?,
             ): Boolean = activity.fileChooser.open(webView, filePathCallback, fileChooserParams)
+
+            // A popup can open a popup: the sign-in chain's next
+            // hop, a share window's own link. Without this the
+            // default client refuses and window.open() inside a
+            // popup silently does nothing. The new popup goes
+            // through the same create() as the main page's, so it
+            // gets the same routing, bridge and PopupLimit cap;
+            // Back closes the newest first, as before.
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message,
+            ): Boolean = create(resultMsg)
         }
 
     /**

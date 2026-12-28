@@ -58,6 +58,7 @@
     <string name="download_unreadable">That download was empty or unreadable, so nothing was saved</string>
     <string name="download_waiting_full">Too many downloads are already waiting on the storage prompt, so that one was not started</string>
     <string name="download_blob_waiting_full">Too many downloads are already being read from the page, so that one was not started</string>
+    <string name="popup_too_many">Too many popup windows are already open, so that one was not opened. Close a popup with the right softkey and try again</string>
     <string name="image_no_room">Not enough room on the phone for that image, so it was stopped</string>
 
     <!-- Update checker -->
