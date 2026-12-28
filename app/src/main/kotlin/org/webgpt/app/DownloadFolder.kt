@@ -6,6 +6,7 @@ import android.os.Build
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
@@ -55,14 +56,41 @@ internal class DownloadFolder(private val activity: MainActivity) {
                 runCatching { resolver.delete(item, null, null) }
                 throw IOException("Failed to open output stream")
             }
-            return Target(stream, null, item, displayName)
+            // MediaStore steps aside from an earlier save of the same
+            // name itself, landing this one under a numbered name;
+            // report the name it actually took, not the one asked
+            // for, so the Saved toast and Open last saved file name
+            // the file that exists.
+            return Target(stream, null, item, insertedName(item, displayName))
         }
         val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         if (!dir.exists()) dir.mkdirs()
-        val name = FileNames.uniqueName(displayName) { File(dir, it).exists() }
-        val file = File(dir, name)
-        return Target(FileOutputStream(file), file, name = name)
+        // Claim the name atomically. Checking a name free and then
+        // opening it is a race: two saves at once could both pass
+        // the check for the same name and truncate each other.
+        // createNewFile only succeeds for the one caller that
+        // creates the file; everyone else steps to the next name.
+        for (name in FileNames.uniqueCandidates(displayName)) {
+            val file = File(dir, name)
+            if (!file.createNewFile()) continue
+            try {
+                return Target(FileOutputStream(file), file, name = name)
+            } catch (e: Exception) {
+                // Claimed but never opened: do not leave the empty
+                // file sitting in Download looking like a save.
+                file.delete()
+                throw e
+            }
+        }
+        throw IOException("No free download name for $displayName")
     }
+
+    /** The display name MediaStore gave [item], or [fallback] if it will not say. */
+    private fun insertedName(item: Uri, fallback: String): String = runCatching {
+        activity.contentResolver.query(
+            item, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: fallback
 
     /**
      * Deletes a target whose save failed or was refused, so a partial

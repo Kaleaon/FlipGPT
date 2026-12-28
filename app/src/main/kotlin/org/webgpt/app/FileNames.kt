@@ -206,8 +206,23 @@ object FileNames {
      * "report (1).pdf"; a dot that is most of the name is not an
      * extension and the counter goes at the end.
      */
-    fun uniqueName(name: String, taken: (String) -> Boolean): String {
-        if (!taken(name)) return name
+    fun uniqueName(name: String, taken: (String) -> Boolean): String =
+        uniqueCandidates(name).first { !taken(it) }
+
+    /**
+     * [name], then "name (1).ext", "name (2).ext", ... without end.
+     * The legacy Download path walks this list claiming each
+     * candidate with an atomic create, instead of checking a name
+     * free and opening it a moment later: two saves running at once
+     * (SaveWorkGate allows two, and image saves run beside them)
+     * could both see the same name free and then truncate and
+     * interleave each other's file. A candidate the storage layer
+     * refuses as already there — an earlier save, a folder, a
+     * dangling link, a case-variant on case-insensitive storage —
+     * is simply stepped over for the next one.
+     */
+    fun uniqueCandidates(name: String): Sequence<String> = sequence {
+        yield(name)
         val dot = name.lastIndexOf('.')
         val ext = if (dot > 0) name.substring(dot) else ""
         val hasExtension = ext.length in 2..MAX_EXTENSION_LENGTH
@@ -215,8 +230,7 @@ object FileNames {
         val suffix = if (hasExtension) ext else ""
         var n = 1
         while (true) {
-            val candidate = "$stem ($n)$suffix"
-            if (!taken(candidate)) return candidate
+            yield("$stem ($n)$suffix")
             n++
         }
     }

@@ -163,6 +163,24 @@ class FileNamesTest {
     }
 
     @Test
+    fun uniqueCandidatesWalkTheSameNamesInOrder() {
+        // The legacy Download claim loop walks these in order,
+        // stepping over each name the storage layer refuses.
+        assertEquals(
+            listOf("report.pdf", "report (1).pdf", "report (2).pdf", "report (3).pdf"),
+            FileNames.uniqueCandidates("report.pdf").take(4).toList(),
+        )
+        assertEquals(
+            listOf("download", "download (1)", "download (2)"),
+            FileNames.uniqueCandidates("download").take(3).toList(),
+        )
+        assertEquals(
+            listOf("a.verylongextensionname", "a.verylongextensionname (1)"),
+            FileNames.uniqueCandidates("a.verylongextensionname").take(2).toList(),
+        )
+    }
+
+    @Test
     fun fromDownloadPrefersTheHeaderAndCleansIt() {
         assertEquals(
             "_evil.pdf",
