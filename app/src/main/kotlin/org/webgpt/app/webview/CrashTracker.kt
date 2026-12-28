@@ -37,7 +37,20 @@ object CrashTracker {
 
     @JvmStatic
     fun increase() {
-        prefs?.edit()?.putInt(PREF_KEY, count + 1)?.apply()
+        write(count + 1)
+    }
+
+    /**
+     * Writes synchronously. apply() only queues the disk write, and the
+     * launch this counter exists for is the one that dies before that queue
+     * drains — the count would never reach [MAX_CRASHES] and the crash loop
+     * would never break. The same goes for a reset lost to a crash right
+     * after a good launch. The prefs file is tiny, so commit() is cheap.
+     */
+    private fun write(value: Int) {
+        val p = prefs ?: return
+        if (count == value) return
+        p.edit().putInt(PREF_KEY, value).commit()
     }
 
     @JvmStatic
@@ -54,6 +67,6 @@ object CrashTracker {
      */
     @JvmStatic
     fun reset() {
-        prefs?.edit()?.putInt(PREF_KEY, 0)?.apply()
+        write(0)
     }
 }
