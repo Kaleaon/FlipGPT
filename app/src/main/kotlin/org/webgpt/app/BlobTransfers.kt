@@ -9,13 +9,35 @@ import android.util.Log
  * The accumulator is bounded because the bridge is callable from web content:
  * without limits, a page could grow memory without end. The caps are the number
  * of concurrent transfers, the size of one chunk, the total size of a transfer,
- * and an idle timeout that drops abandoned transfers.
+ * the size of every transfer held at once, and an idle timeout that drops
+ * abandoned transfers.
+ *
+ * The held-at-once cap matters as much as the per-transfer one: four transfers
+ * each just under the per-transfer cap would otherwise hold four times that
+ * much base64 text in memory at once, on a Go-edition phone whose heap has to
+ * share room with the WebView. The aggregate cap is the same as one full
+ * transfer, so a single large export still fits whole and smaller concurrent
+ * exports share the same budget; the transfer that would push the total past
+ * the cap is the one dropped, never an earlier one already in flight.
  *
  * Chunks must arrive in order, starting at 0. The real sender is a synchronous
  * loop in the injected JavaScript, so anything else is a replay or a splice and
  * ends the transfer.
+ *
+ * The caps are constructor parameters (with the production values as defaults)
+ * so the rules can be checked on the JVM with small numbers instead of
+ * allocating hundreds of megabytes of test strings.
  */
-internal class BlobTransfers {
+internal class BlobTransfers(
+    private val maxTransfers: Int = MAX_TRANSFERS,
+    private val maxChunkChars: Int = MAX_CHUNK_CHARS,
+    private val maxB64Chars: Int = MAX_B64_CHARS,
+    private val maxHeldChars: Int = MAX_HELD_CHARS,
+    private val idleMs: Long = TRANSFER_IDLE_MS,
+    private val logDrop: (String) -> Unit = { reason ->
+        if (BuildConfig.EXPERIMENTAL) Log.d(TAG, "blob transfer dropped: $reason")
+    },
+) {
 
     private class Transfer(var lastAtMs: Long) {
         val buffer = StringBuilder()
@@ -40,15 +62,15 @@ internal class BlobTransfers {
     ): String? {
         if (name.isNullOrEmpty() || name.length > MAX_NAME_CHARS) return null
         if (total < 1 || index < 0 || index >= total) return null
-        if (data == null || data.length > MAX_CHUNK_CHARS) return null
+        if (data == null || data.length > maxChunkChars) return null
 
         synchronized(lock) {
-            transfers.values.removeAll { nowMs - it.lastAtMs > TRANSFER_IDLE_MS }
+            transfers.values.removeAll { nowMs - it.lastAtMs > idleMs }
 
             var transfer = transfers[name]
             if (transfer == null) {
                 if (index != 0) return null
-                if (transfers.size >= MAX_TRANSFERS) return reject("too many concurrent transfers")
+                if (transfers.size >= maxTransfers) return reject("too many concurrent transfers")
                 transfer = Transfer(nowMs)
                 transfers[name] = transfer
             } else if (index != transfer.received) {
@@ -56,9 +78,18 @@ internal class BlobTransfers {
                 return reject("out-of-order chunk")
             }
 
-            if (transfer.buffer.length + data.length > MAX_B64_CHARS) {
+            if (transfer.buffer.length + data.length > maxB64Chars) {
                 transfers.remove(name)
                 return reject("size cap reached")
+            }
+            // Every transfer held at once shares one budget, so concurrent
+            // transfers cannot multiply the memory a single one may take.
+            // At most maxTransfers buffers exist, so summing them is cheap.
+            var heldChars = 0
+            for (held in transfers.values) heldChars += held.buffer.length
+            if (heldChars + data.length > maxHeldChars) {
+                transfers.remove(name)
+                return reject("held-size cap reached")
             }
 
             transfer.buffer.append(data)
@@ -72,7 +103,7 @@ internal class BlobTransfers {
     }
 
     private fun reject(reason: String): String? {
-        if (BuildConfig.EXPERIMENTAL) Log.d(TAG, "blob transfer dropped: $reason")
+        logDrop(reason)
         return null
     }
 
@@ -88,6 +119,12 @@ internal class BlobTransfers {
 
         /** About 120 MB once decoded. */
         const val MAX_B64_CHARS = 160 * 1000 * 1000
+
+        /**
+         * The same budget shared by every transfer held at once: one full
+         * transfer fits, four near-full ones do not.
+         */
+        const val MAX_HELD_CHARS = MAX_B64_CHARS
         const val TRANSFER_IDLE_MS = 60_000L
     }
 }
