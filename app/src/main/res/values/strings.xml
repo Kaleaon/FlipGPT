@@ -714,6 +714,8 @@
     <string name="keypad_read_address_popup">Finish or close the sign-in popup first, then read the chat address</string>
     <string name="keypad_menu_open_address_browser">Open this chat in browser</string>
     <string name="keypad_no_address_browser">No chat address to open in the browser on this page yet</string>
+    <string name="external_open_refused">That kind of link cannot be opened outside FlipGPT</string>
+    <string name="external_open_no_app">No app on this phone can open that link</string>
     <string name="keypad_open_address_browser_popup">Finish or close the sign-in popup first, then open this chat in the browser</string>
     <string name="keypad_menu_open_address">Open copied chat address</string>
     <string name="keypad_no_copied_address">No chat address on the clipboard — copy one first, then choose this</string>

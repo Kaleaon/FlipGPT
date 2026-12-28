@@ -102,7 +102,11 @@ class NavigationPolicyTest {
 
         assertEquals(external, main("mailto"))
         assertEquals(external, main("tel"))
-        assertEquals(external, main("intent", "chatgpt.com"))
+        // intent: names an arbitrary app component to launch; a page
+        // link never gets to choose one.
+        assertEquals(block, main("intent", "chatgpt.com"))
+        assertEquals(external, main("sms"))
+        assertEquals(external, main("geo"))
         assertEquals(external, main("market", "details"))
         assertEquals(load, main("blob"))
         assertEquals(load, main("data"))

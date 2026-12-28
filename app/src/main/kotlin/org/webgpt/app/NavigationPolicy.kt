@@ -163,7 +163,10 @@ object NavigationPolicy {
      * blob:, data:, about: and javascript: load in place, as in the original
      * release. Blocking them would break any site feature that navigates to
      * generated content. The schemes a user can meaningfully hand to another
-     * app (mailto:, tel:, intent:, ...) open externally. Everything else is
+     * app (mailto:, tel:, market:, ...) open externally. An intent: URL is
+     * blocked, not handed over: it names an arbitrary app component for
+     * Android to launch, which a page link must never get to choose.
+     * Everything else is
      * blocked rather than loaded: file:/content: would put local files in
      * reach of the page, and an unrecognised scheme (chrome:, view-source:,
      * a random app scheme) loaded in the WebView only ever produced an error
@@ -188,7 +191,7 @@ object NavigationPolicy {
             isMainFrameHostAllowed(host, signInContext, loginHop) -> Decision.LOAD
             else -> Decision.OPEN_EXTERNALLY
         }
-        "mailto", "tel", "sms", "geo", "intent", "market" -> Decision.OPEN_EXTERNALLY
+        "mailto", "tel", "sms", "geo", "market" -> Decision.OPEN_EXTERNALLY
         "blob", "data", "about", "javascript", null -> Decision.LOAD
         else -> Decision.BLOCK
     }
