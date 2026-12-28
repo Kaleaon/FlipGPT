@@ -23,6 +23,9 @@ internal class FileChooser(private val activity: MainActivity) {
 
     private var callback: ValueCallback<Array<Uri>>? = null
 
+    /** elapsedRealtime when the pending request started; null while idle. */
+    private var busySinceMs: Long? = null
+
     /** What the page asked for; decides the picker filter and camera entry. */
     private var pendingPlan: FilePick.Plan =
         FilePick.plan(null, FilePick.MODE_OPEN, capture = false)
@@ -38,8 +41,28 @@ internal class FileChooser(private val activity: MainActivity) {
         newCallback: ValueCallback<Array<Uri>>,
         params: FileChooserParams? = null,
     ): Boolean {
-        callback?.onReceiveValue(null)
+        // One picker serves the main page and every popup: a second
+        // request beside a live one must not cancel it, overwrite
+        // its plan/camera placeholder, or stack another picker
+        // (ChooserGate). The newcomer is answered as cancelled so
+        // its input resets; only a long-abandoned request is replaced.
+        when (ChooserGate.decide(busySinceMs, SystemClock.elapsedRealtime())) {
+            ChooserGate.Decision.REFUSE_BUSY -> {
+                Log.i(TAG, "file chooser already open; refusing second request")
+                newCallback.onReceiveValue(null)
+                activity.longToast(activity.getString(R.string.file_chooser_busy))
+                return true
+            }
+            ChooserGate.Decision.REPLACE_STALE -> {
+                Log.w(TAG, "replacing abandoned file chooser request")
+                waitingForCameraPermission = false
+                forgetCameraFile(delete = true)
+                finish(null)
+            }
+            ChooserGate.Decision.START -> Unit
+        }
         callback = newCallback
+        busySinceMs = SystemClock.elapsedRealtime()
         pendingPlan = FilePick.plan(
             params?.acceptTypes,
             params?.mode ?: FilePick.MODE_OPEN,
@@ -136,6 +159,8 @@ internal class FileChooser(private val activity: MainActivity) {
     }
 
     private fun createCameraIntent(): Intent? = try {
+        // A relaunch must not orphan the previous placeholder file.
+        forgetCameraFile(delete = true)
         val file = File(activity.cacheDir, "camera_capture_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
         pendingCameraUri = uri
@@ -203,12 +228,18 @@ internal class FileChooser(private val activity: MainActivity) {
         } catch (e: Exception) {
             Log.e(TAG, "Answering pending file chooser on teardown failed", e)
             callback = null
+            busySinceMs = null
         }
     }
 
     private fun finish(results: Array<Uri>?) {
-        callback?.onReceiveValue(results)
+        // Clear first: a callback that re-enters open() (the site
+        // re-triggering its input) must see an idle chooser, and a
+        // throwing callback must not leave the gate busy forever.
+        val pending = callback
         callback = null
+        busySinceMs = null
+        pending?.onReceiveValue(results)
     }
 
     private fun forgetCameraFile(delete: Boolean) {
