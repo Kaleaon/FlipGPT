@@ -4289,6 +4289,7 @@ internal class KeypadLayer(
                     R.string.keypad_menu_read_address
                 }
             ),
+            activity.getString(R.string.keypad_menu_open_address_browser),
             activity.getString(R.string.keypad_menu_open_address),
             activity.getString(R.string.keypad_menu_bookmarks),
             activity.getString(R.string.keypad_menu_copy_chat),
@@ -4669,92 +4670,93 @@ internal class KeypadLayer(
             157 -> savePageAddress()
             158 -> printPageAddress()
             159 -> readPageAddress()
-            160 -> openCopiedAddress()
-            161 -> showBookmarkedChats()
-            162 -> copyChatText()
-            163 -> shareChatText()
-            164 -> saveChatText()
-            165 -> saveMessageText()
-            166 -> shareMessageText()
-            167 -> printMessageText()
-            168 -> printChat()
-            169 -> openLastSavedFile()
-            170 -> shareLastSavedFile()
-            171 -> copyMessage()
-            172 -> copyCodeBlock()
-            173 -> shareCodeBlock()
-            174 -> saveCodeBlock()
-            175 -> printCodeBlock()
-            176 -> copyTable()
-            177 -> shareTable()
-            178 -> saveTable()
-            179 -> printTable()
-            180 -> copyList()
-            181 -> shareList()
-            182 -> saveList()
-            183 -> printList()
-            184 -> copyQuote()
-            185 -> shareQuote()
-            186 -> saveQuote()
-            187 -> printQuote()
-            188 -> copyParagraph()
-            189 -> shareParagraph()
-            190 -> saveParagraph()
-            191 -> printParagraph()
-            192 -> copyFormula()
-            193 -> shareFormula()
-            194 -> saveFormula()
-            195 -> printFormula()
-            196 -> copySection()
-            197 -> shareSectionText()
-            198 -> saveSectionText()
-            199 -> printSectionText()
-            200 -> copyHeading()
-            201 -> shareHeading()
-            202 -> saveHeading()
-            203 -> printHeading()
-            204 -> copyHighlightedLink()
-            205 -> shareHighlightedLink()
-            206 -> saveHighlightedLink()
-            207 -> printHighlightedLink()
-            208 -> openHighlightedLink()
-            209 -> readChat()
-            210 -> readMessage()
-            211 -> readSection()
-            212 -> readList()
-            213 -> readTable()
-            214 -> readQuote()
-            215 -> readParagraph()
-            216 -> readFormula()
-            217 -> readHeading()
-            218 -> readCodeBlock()
-            219 -> readHighlightedLink()
-            220 -> readTypedText()
-            221 -> pauseOrResumeReading()
-            222 -> skipReading()
-            223 -> regenerateReply()
-            224 -> continueReply()
-            225 -> replyVersion()
-            226 -> rateReply()
-            227 -> editMessage()
-            228 -> clearTypedText()
-            229 -> deleteLastWord()
-            230 -> copyTypedText()
-            231 -> cutTypedText()
-            232 -> shareTypedText()
-            233 -> saveTypedText()
-            234 -> printTypedText()
-            235 -> showKeptDraftChoices()
-            236 -> undoTyping()
-            237 -> redoTyping()
-            238 -> caretEdge()
-            239 -> showFindDialog()
-            240 -> imageActionsFromMenu()
-            241 -> showSignInHelp()
-            242 -> showMenuSearch()
-            243 -> showMenuRecent()
-            244 -> showMenuAlphabetical()
-            245 -> showHelp()
+            160 -> openPageAddressInBrowser()
+            161 -> openCopiedAddress()
+            162 -> showBookmarkedChats()
+            163 -> copyChatText()
+            164 -> shareChatText()
+            165 -> saveChatText()
+            166 -> saveMessageText()
+            167 -> shareMessageText()
+            168 -> printMessageText()
+            169 -> printChat()
+            170 -> openLastSavedFile()
+            171 -> shareLastSavedFile()
+            172 -> copyMessage()
+            173 -> copyCodeBlock()
+            174 -> shareCodeBlock()
+            175 -> saveCodeBlock()
+            176 -> printCodeBlock()
+            177 -> copyTable()
+            178 -> shareTable()
+            179 -> saveTable()
+            180 -> printTable()
+            181 -> copyList()
+            182 -> shareList()
+            183 -> saveList()
+            184 -> printList()
+            185 -> copyQuote()
+            186 -> shareQuote()
+            187 -> saveQuote()
+            188 -> printQuote()
+            189 -> copyParagraph()
+            190 -> shareParagraph()
+            191 -> saveParagraph()
+            192 -> printParagraph()
+            193 -> copyFormula()
+            194 -> shareFormula()
+            195 -> saveFormula()
+            196 -> printFormula()
+            197 -> copySection()
+            198 -> shareSectionText()
+            199 -> saveSectionText()
+            200 -> printSectionText()
+            201 -> copyHeading()
+            202 -> shareHeading()
+            203 -> saveHeading()
+            204 -> printHeading()
+            205 -> copyHighlightedLink()
+            206 -> shareHighlightedLink()
+            207 -> saveHighlightedLink()
+            208 -> printHighlightedLink()
+            209 -> openHighlightedLink()
+            210 -> readChat()
+            211 -> readMessage()
+            212 -> readSection()
+            213 -> readList()
+            214 -> readTable()
+            215 -> readQuote()
+            216 -> readParagraph()
+            217 -> readFormula()
+            218 -> readHeading()
+            219 -> readCodeBlock()
+            220 -> readHighlightedLink()
+            221 -> readTypedText()
+            222 -> pauseOrResumeReading()
+            223 -> skipReading()
+            224 -> regenerateReply()
+            225 -> continueReply()
+            226 -> replyVersion()
+            227 -> rateReply()
+            228 -> editMessage()
+            229 -> clearTypedText()
+            230 -> deleteLastWord()
+            231 -> copyTypedText()
+            232 -> cutTypedText()
+            233 -> shareTypedText()
+            234 -> saveTypedText()
+            235 -> printTypedText()
+            236 -> showKeptDraftChoices()
+            237 -> undoTyping()
+            238 -> redoTyping()
+            239 -> caretEdge()
+            240 -> showFindDialog()
+            241 -> imageActionsFromMenu()
+            242 -> showSignInHelp()
+            243 -> showMenuSearch()
+            244 -> showMenuRecent()
+            245 -> showMenuAlphabetical()
+            246 -> showHelp()
         }
     }
 
@@ -6329,6 +6331,32 @@ internal class KeypadLayer(
             toast(activity.getString(R.string.keypad_no_address_read))
         } else {
             speakReply(text)
+        }
+    }
+
+    /**
+     * Open this chat in the phone browser. Copying, sharing,
+     * saving, printing and reading the address all hand it to
+     * something else, but opening the same chat outside FlipGPT
+     * meant copying the address, switching apps and pasting it
+     * there. Same usable-address rule as copy, share, save,
+     * print and read: only a chat address from the main view,
+     * never a sign-in address with one-time parameters — and
+     * while a sign-in popup is open it refuses outright, so
+     * leaving for the browser never strands that sign-in
+     * half-done. The chat here stays where it is. Only on this
+     * explicit menu choice.
+     */
+    private fun openPageAddressInBrowser() {
+        if (activity.popups.hasOpenPopup()) {
+            toast(activity.getString(R.string.keypad_open_address_browser_popup))
+            return
+        }
+        val url = OfflineRetry.usableChatUrl(activity.webViewOrNull?.url)
+        if (url == null) {
+            toast(activity.getString(R.string.keypad_no_address_browser))
+        } else {
+            activity.openInBrowser(url)
         }
     }
 
@@ -10839,7 +10867,7 @@ internal class KeypadLayer(
             "reload", "forward", "stop_loading", "text_size", "page_zoom", "scroll_amount", "volume_scroll", "reading_speed", "reading_pitch",
             "keep_screen", "screen_brightness", "buzz", "auto_read", "highlight_size",
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
-            "share", "copy_address", "save_address", "print_address", "read_address", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
+            "share", "copy_address", "save_address", "print_address", "read_address", "open_address_browser", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "print_code", "copy_table", "share_table", "save_table", "print_table", "copy_list", "share_list", "save_list", "print_list", "copy_quote", "share_quote", "save_quote", "print_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "print_paragraph", "copy_formula", "share_formula", "save_formula", "print_formula",
             "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "print_heading", "copy_link", "share_link", "save_link", "print_link", "open_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
