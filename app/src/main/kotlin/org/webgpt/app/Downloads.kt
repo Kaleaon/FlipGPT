@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -307,7 +306,7 @@ internal class Downloads(private val activity: MainActivity) {
         try {
             connection = openConnection(download, cookies)
             val code = connection.responseCode
-            if (code !in 200..399) {
+            if (code !in 200..299) {
                 toast("Download failed: HTTP $code", long = true)
                 return
             }
@@ -357,17 +356,23 @@ internal class Downloads(private val activity: MainActivity) {
         val scheme = Uri.parse(download.url).scheme?.lowercase(Locale.ROOT)
         require(scheme == "http" || scheme == "https") { "unsupported link" }
         val agent = download.userAgent?.takeIf { it.isNotEmpty() } ?: SiteConfig.USER_AGENT
-        return (URL(download.url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("User-Agent", agent)
-            if (!cookies.isNullOrEmpty()) setRequestProperty("Cookie", cookies)
-            setRequestProperty("Accept", "*/*")
-            setRequestProperty("Referer", SiteConfig.HOME_URL)
+        // Redirects are followed by hand (RedirectFetch) so the
+        // site's cookies and the chat Referer never ride a hop to
+        // another host or down to plain http.
+        return RedirectFetch.open(download.url) { connection, privateHeaders ->
+            connection.requestMethod = "GET"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.setRequestProperty("User-Agent", agent)
+            if (privateHeaders && !cookies.isNullOrEmpty()) {
+                connection.setRequestProperty("Cookie", cookies)
+            }
+            connection.setRequestProperty("Accept", "*/*")
+            if (privateHeaders) {
+                connection.setRequestProperty("Referer", SiteConfig.HOME_URL)
+            }
             // Byte-exact downloads: no transparent gzip around a binary file.
-            setRequestProperty("Accept-Encoding", "identity")
+            connection.setRequestProperty("Accept-Encoding", "identity")
         }
     }
 

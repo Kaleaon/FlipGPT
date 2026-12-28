@@ -10,8 +10,6 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
@@ -80,12 +78,17 @@ object SelfUpdater {
         // Clear any earlier attempt so a stale APK can never be installed.
         dir.listFiles()?.forEach { it.delete() }
         val part = File(dir, "flipgpt-update.apk.part")
-        val conn = URL(apkUrl).openConnection() as HttpURLConnection
+        // Redirects are followed by hand (RedirectFetch) and must
+        // stay https: GitHub's release download redirects to its
+        // storage host, and that hop must not be able to drop the
+        // APK download to plain http. (The signer check in verify
+        // is still the gate; this keeps the bytes encrypted too.)
+        val conn = RedirectFetch.open(apkUrl, httpsOnly = true) { connection, _ ->
+            connection.setRequestProperty("User-Agent", SiteConfig.UPDATER_USER_AGENT)
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+        }
         try {
-            conn.setRequestProperty("User-Agent", SiteConfig.UPDATER_USER_AGENT)
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            conn.instanceFollowRedirects = true
             if (conn.responseCode !in 200..299) {
                 throw IllegalStateException("Download failed (HTTP ${conn.responseCode})")
             }

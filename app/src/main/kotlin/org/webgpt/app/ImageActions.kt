@@ -15,7 +15,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -268,7 +267,7 @@ internal class ImageActions(private val activity: MainActivity) {
             try {
                 connection = openConnection(url, cookies, userAgent)
                 val code = connection.responseCode
-                if (code !in 200..399) {
+                if (code !in 200..299) {
                     toast("Failed: HTTP $code", long = true)
                     return@thread
                 }
@@ -296,17 +295,23 @@ internal class ImageActions(private val activity: MainActivity) {
         val clean = url.trim()
         val scheme = Uri.parse(clean).scheme?.lowercase(Locale.ROOT)
         require(scheme == "http" || scheme == "https") { "unsupported image link (${scheme ?: "no scheme"})" }
-        return (URL(clean).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            if (!cookies.isNullOrEmpty()) setRequestProperty("Cookie", cookies)
-            setRequestProperty("User-Agent", userAgent)
-            setRequestProperty("Referer", SiteConfig.HOME_URL)
-            setRequestProperty("Accept", "image/*,*/*")
+        // Redirects are followed by hand (RedirectFetch) so the
+        // site's cookies and the chat Referer never ride a hop to
+        // another host or down to plain http.
+        return RedirectFetch.open(clean) { connection, privateHeaders ->
+            connection.requestMethod = "GET"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            if (privateHeaders && !cookies.isNullOrEmpty()) {
+                connection.setRequestProperty("Cookie", cookies)
+            }
+            connection.setRequestProperty("User-Agent", userAgent)
+            if (privateHeaders) {
+                connection.setRequestProperty("Referer", SiteConfig.HOME_URL)
+            }
+            connection.setRequestProperty("Accept", "image/*,*/*")
             // Byte-exact image data: no transparent gzip around the file.
-            setRequestProperty("Accept-Encoding", "identity")
+            connection.setRequestProperty("Accept-Encoding", "identity")
         }
     }
 
