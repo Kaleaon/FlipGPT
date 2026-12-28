@@ -33,6 +33,12 @@ object SelfUpdater {
     private const val TAG = "SelfUpdater"
     private const val APK_MIME = "application/vnd.android.package-archive"
 
+    // One download at a time, process-wide: Settings' busy flag is
+    // per-activity, so leaving and reopening Settings mid-download
+    // used to allow a second download into the same cache folder
+    // and .part file as the first. See UpdateFlight.
+    private val flight = UpdateFlight()
+
     /** A downloaded APK that passed every verification check. */
     data class Verified(val file: File, val versionName: String, val versionCode: Long)
 
@@ -45,6 +51,9 @@ object SelfUpdater {
      * Downloads [apkUrl] into the app cache, verifies it, and reports on
      * a worker thread. [onProgress] gets 0..100 (or -1 when the server
      * gives no length) on the worker thread; the caller hops to the UI.
+     * When a download is already running this one does not start:
+     * [onDone] is called at once, on the caller's thread, with the
+     * refusal, and the running download is left untouched.
      */
     fun downloadAndVerify(
         context: Context,
@@ -54,15 +63,36 @@ object SelfUpdater {
         onDone: (Result) -> Unit,
     ) {
         val appContext = context.applicationContext
-        thread(name = "self-update") {
-            val result = try {
-                val file = download(appContext, apkUrl, expectedSize, onProgress)
-                verify(appContext, file)
-            } catch (e: Exception) {
-                Log.e(TAG, "self-update failed", e)
-                Result.Failed(e.message ?: e.javaClass.simpleName)
+        val token = flight.tryBegin()
+        if (token == null) {
+            onDone(
+                Result.Failed(
+                    appContext.getString(R.string.update_already_downloading)
+                )
+            )
+            return
+        }
+        try {
+            thread(name = "self-update") {
+                try {
+                    val result = try {
+                        val file = download(appContext, apkUrl, expectedSize, onProgress)
+                        verify(appContext, file)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "self-update failed", e)
+                        Result.Failed(e.message ?: e.javaClass.simpleName)
+                    }
+                    onDone(result)
+                } finally {
+                    flight.finish(token)
+                }
             }
-            onDone(result)
+        } catch (e: Exception) {
+            // The worker never started; free the slot instead of
+            // refusing every later download until the app restarts.
+            flight.finish(token)
+            Log.e(TAG, "self-update failed to start", e)
+            onDone(Result.Failed(e.message ?: e.javaClass.simpleName))
         }
     }
 
