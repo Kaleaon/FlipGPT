@@ -76,6 +76,17 @@ class ShareHandler(private val activity: MainActivity) {
     @Volatile var pendingMultiShareTotal = 0
 
     /**
+     * The newest shared file wins. Starting a share supersedes
+     * every copy still running, and [copyLock] keeps the copies
+     * themselves one at a time, so two shares in quick succession
+     * cannot race into the pending slot (the slow first file
+     * landing over the second) or hold two cache copies and two
+     * base64 payloads at once.
+     */
+    private val latestShareIn = LatestShareIn()
+    private val copyLock = Any()
+
+    /**
      * When a file was last injected. The site re-opens its file input after a
      * programmatic attach, and answering that with the pending file would
      * attach it twice and trip ChatGPT's attachment limit.
@@ -98,6 +109,18 @@ class ShareHandler(private val activity: MainActivity) {
         pendingFileName = null
         pendingFileMime = null
         pendingMultiShareTotal = 0
+    }
+
+    /**
+     * Teardown: forget the pending share and supersede any copy
+     * still running, so it stops at its next chunk and cannot land
+     * in a destroyed activity. [clearPending] alone must not do
+     * this — it also runs when an old attach window expires, and a
+     * fresh share may legitimately be copying at that moment.
+     */
+    fun release() {
+        latestShareIn.invalidate()
+        clearPending()
     }
 
     /** Handles an incoming ACTION_SEND or ACTION_PROCESS_TEXT intent. */
@@ -152,6 +175,9 @@ class ShareHandler(private val activity: MainActivity) {
      * back while it finishes, which closes the keyboard.
      */
     private fun handleSharedText(text: String) {
+        // The newest share wins across kinds too: a file copy still
+        // running must not land and attach after this text share.
+        latestShareIn.invalidate()
         // Shared content is only logged in experimental builds (privacy).
         if (BuildConfig.EXPERIMENTAL) {
             Log.i(TAG, "handleSharedText: ${text.take(LOG_PREVIEW_CHARS)}${if (text.length > LOG_PREVIEW_CHARS) "..." else ""}")
@@ -172,62 +198,95 @@ class ShareHandler(private val activity: MainActivity) {
      * Copies the shared file into the cache dir on a worker thread, then queues
      * the automatic attach. Files over [MAX_INJECT_BYTES] are not injected; the
      * user attaches those through "+ → Files" and the chooser hands the file over.
+     *
+     * The newest share wins: starting this copy supersedes any
+     * earlier one still running, which stops at its next chunk and
+     * lands nowhere, and [copyLock] runs the copies one at a time
+     * so the superseded one has let go of the disk before this one
+     * writes. A superseded share says nothing — the newer share's
+     * own toast is the one that matters.
      */
     private fun handleSharedFile(fileUri: Uri, mime: String?) {
         Log.i(TAG, "handleSharedFile: $fileUri ($mime)")
+        val token = latestShareIn.begin()
+        // And a text share still waiting for the page must not
+        // focus the composer over this file share.
+        pendingAutoFocusText = false
+        // Captured now, not read back when the copy lands: a newer
+        // share would have overwritten the field by then.
+        val multiTotal = pendingMultiShareTotal
+        pendingMultiShareTotal = 0
         thread(name = "share-file-copy") {
-            try {
-                val copy = when (val result = copyToCache(fileUri, mime)) {
-                    is ShareCopyResult.Copied -> result.file
-                    ShareCopyResult.Unreadable -> {
-                        activity.runOnUiThread { activity.longToast("Cannot read the shared file") }
-                        return@thread
-                    }
-                    ShareCopyResult.Empty -> {
-                        activity.runOnUiThread {
-                            activity.longToast(activity.getString(R.string.share_in_empty))
+            synchronized(copyLock) {
+                if (!latestShareIn.isCurrent(token)) return@thread
+                try {
+                    val copy = when (val result = copyToCache(fileUri, mime, token)) {
+                        is ShareCopyResult.Copied -> result.file
+                        ShareCopyResult.Superseded -> return@thread
+                        ShareCopyResult.Unreadable -> {
+                            activity.runOnUiThread { activity.longToast("Cannot read the shared file") }
+                            return@thread
                         }
-                        return@thread
-                    }
-                    ShareCopyResult.NoRoom -> {
-                        activity.runOnUiThread {
-                            activity.longToast(activity.getString(R.string.share_in_no_room))
+                        ShareCopyResult.Empty -> {
+                            activity.runOnUiThread {
+                                activity.longToast(activity.getString(R.string.share_in_empty))
+                            }
+                            return@thread
                         }
-                        return@thread
-                    }
-                }
-                val sharedUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", copy)
-                val b64 = if (copy.length() < MAX_INJECT_BYTES) {
-                    // Streamed: holding the raw copy and its base64
-                    // text at once is the memory peak on this phone.
-                    copy.inputStream().use { source ->
-                        ShareBase64.encode(source, copy.length()) { bytes, length ->
-                            Base64.encodeToString(bytes, 0, length, Base64.NO_WRAP)
+                        ShareCopyResult.NoRoom -> {
+                            activity.runOnUiThread {
+                                activity.longToast(activity.getString(R.string.share_in_no_room))
+                            }
+                            return@thread
                         }
                     }
-                } else {
-                    null
+                    if (!latestShareIn.isCurrent(token)) return@thread
+                    val sharedUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", copy)
+                    val b64 = if (copy.length() < MAX_INJECT_BYTES) {
+                        // Streamed: holding the raw copy and its base64
+                        // text at once is the memory peak on this phone.
+                        copy.inputStream().use { source ->
+                            ShareBase64.encode(source, copy.length()) { bytes, length ->
+                                Base64.encodeToString(bytes, 0, length, Base64.NO_WRAP)
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                    if (!latestShareIn.isCurrent(token)) return@thread
+                    val resolvedMime = if (mime != null && '/' in mime) {
+                        mime
+                    } else {
+                        val ext = MimeTypeMap.getFileExtensionFromUrl("file://x/${copy.name}")
+                        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                    }
+                    activity.runOnUiThread {
+                        onSharedFileReady(token, sharedUri, copy.name, resolvedMime, b64, multiTotal)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "handleSharedFile failed", e)
+                    if (latestShareIn.isCurrent(token)) {
+                        activity.runOnUiThread { activity.longToast("Failed to process file: ${e.message}") }
+                    }
                 }
-                val resolvedMime = if (mime != null && '/' in mime) {
-                    mime
-                } else {
-                    val ext = MimeTypeMap.getFileExtensionFromUrl("file://x/${copy.name}")
-                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                }
-                activity.runOnUiThread { onSharedFileReady(sharedUri, copy.name, resolvedMime, b64) }
-            } catch (e: Exception) {
-                Log.e(TAG, "handleSharedFile failed", e)
-                activity.runOnUiThread { activity.longToast("Failed to process file: ${e.message}") }
             }
         }
     }
 
     /** Runs on the UI thread once the copy is ready. */
-    private fun onSharedFileReady(sharedUri: Uri, name: String, mime: String?, b64: String?) {
+    private fun onSharedFileReady(
+        token: Long,
+        sharedUri: Uri,
+        name: String,
+        mime: String?,
+        b64: String?,
+        multiTotal: Int,
+    ) {
+        // A newer share arrived while this copy was finishing (or
+        // the activity is going away): it owns the pending slot.
+        if (!latestShareIn.isCurrent(token) || activity.isFinishing) return
         pendingShareFileUri = sharedUri // fallback for the manual "+ → Files" flow
         pendingShareReceivedAt = SystemClock.elapsedRealtime()
-        val multiTotal = pendingMultiShareTotal
-        pendingMultiShareTotal = 0
         val multiNote = if (multiTotal > 1) {
             activity.getString(R.string.share_in_multiple_first, multiTotal)
         } else {
@@ -266,6 +325,9 @@ class ShareHandler(private val activity: MainActivity) {
         data object Unreadable : ShareCopyResult
         data object Empty : ShareCopyResult
         data object NoRoom : ShareCopyResult
+
+        /** A newer share took over; this copy stopped and lands nowhere. */
+        data object Superseded : ShareCopyResult
     }
 
     /**
@@ -278,7 +340,7 @@ class ShareHandler(private val activity: MainActivity) {
      * comes from the free space on the cache volume ([ShareCopy]):
      * this duplicate must never be what fills the phone.
      */
-    private fun copyToCache(uri: Uri, mime: String?): ShareCopyResult {
+    private fun copyToCache(uri: Uri, mime: String?, token: Long): ShareCopyResult {
         var name = "shared_file_${System.currentTimeMillis()}"
         val originalName = displayNameOf(uri)
         if (!originalName.isNullOrEmpty()) {
@@ -296,12 +358,20 @@ class ShareHandler(private val activity: MainActivity) {
         val copied = try {
             input.use { source ->
                 FileOutputStream(partial).use { sink ->
-                    ShareCopy.copy(source, sink, ShareCopy.limitFor(dir.usableSpace))
+                    ShareCopy.copy(source, sink, ShareCopy.limitFor(dir.usableSpace)) {
+                        latestShareIn.isCurrent(token)
+                    }
                 }
             }
         } catch (e: Exception) {
             partial.delete()
             throw e
+        }
+        if (copied == -2L) {
+            // Superseded mid-copy: the partial goes, the newer
+            // share's copy is the only one that lands.
+            partial.delete()
+            return ShareCopyResult.Superseded
         }
         if (copied < 0) {
             partial.delete()

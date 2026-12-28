@@ -767,7 +767,7 @@ class MainActivity : Activity() {
         webPermissions.release()
         downloads.release()
         keypad.shutdown()
-        share.clearPending()
+        share.release()
         super.onDestroy()
     }
 

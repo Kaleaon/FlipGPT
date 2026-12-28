@@ -51,12 +51,22 @@ internal object ShareCopy {
      * the byte count, or -1 as soon as the source proves larger than
      * [maxBytes] (the output then holds exactly [maxBytes] and the
      * caller deletes it). A source of exactly [maxBytes] succeeds.
+     * [shouldContinue] is asked before every chunk; once it says no
+     * (a newer share superseded this copy) the copy stops and
+     * returns -2, so the caller can delete the partial instead of
+     * finishing a file nobody is waiting for any more.
      */
-    fun copy(input: InputStream, output: OutputStream, maxBytes: Long): Long {
+    fun copy(
+        input: InputStream,
+        output: OutputStream,
+        maxBytes: Long,
+        shouldContinue: () -> Boolean = { true },
+    ): Long {
         require(maxBytes >= 0) { "maxBytes must not be negative" }
         val buffer = ByteArray(64 * 1024)
         var total = 0L
         while (true) {
+            if (!shouldContinue()) return -2L
             val read = input.read(buffer)
             if (read < 0) return total
             if (read == 0) continue

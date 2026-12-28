@@ -71,4 +71,31 @@ class ShareCopyTest {
         assertEquals(-1L, ShareCopy.copy(ByteArrayInputStream(data), none, 0L))
         assertEquals(0, none.size())
     }
+
+    @Test
+    fun supersededCopyStopsAtTheNextChunk() {
+        val data = ByteArray(200_000) { (it % 251).toByte() }
+        // Refused from the start: nothing is read or written.
+        val refused = ByteArrayOutputStream()
+        assertEquals(
+            -2L,
+            ShareCopy.copy(ByteArrayInputStream(data), refused, Long.MAX_VALUE) { false },
+        )
+        assertEquals(0, refused.size())
+        // Superseded after two chunks: the partial holds only those.
+        var checks = 0
+        val partial = ByteArrayOutputStream()
+        assertEquals(
+            -2L,
+            ShareCopy.copy(ByteArrayInputStream(data), partial, Long.MAX_VALUE) { ++checks <= 2 },
+        )
+        assertEquals(2 * 64 * 1024, partial.size())
+        // A copy nobody supersedes still runs to the end.
+        val whole = ByteArrayOutputStream()
+        assertEquals(
+            data.size.toLong(),
+            ShareCopy.copy(ByteArrayInputStream(data), whole, Long.MAX_VALUE) { true },
+        )
+        assertArrayEquals(data, whole.toByteArray())
+    }
 }
