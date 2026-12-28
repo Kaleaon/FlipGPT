@@ -7,7 +7,7 @@ import androidx.core.app.ActivityCompat
 
 /**
  * Handles the site's camera and microphone requests:
- *  - only for allowlisted origins,
+ *  - only for trusted origins (https on a site host, default port),
  *  - the missing Android permission is requested at runtime,
  *  - only what the user actually approved is granted.
  */
@@ -19,7 +19,8 @@ internal class WebPermissions(private val activity: MainActivity) {
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
             try {
-                if (!NavigationPolicy.isSiteHost(request.origin?.host)) {
+                val origin = request.origin
+                if (!WebPermissionPolicy.isTrustedOrigin(origin?.scheme, origin?.host, origin?.port ?: -1)) {
                     request.denyQuietly()
                     return@runOnUiThread
                 }
@@ -44,7 +45,11 @@ internal class WebPermissions(private val activity: MainActivity) {
         if (requestCode != RequestCodes.MEDIA_FOR_WEB) return
         val request = pending ?: return
         pending = null
-        grant(request)
+        if (activity.isFinishing || activity.isDestroyed) {
+            request.denyQuietly()
+        } else {
+            grant(request)
+        }
     }
 
     private fun grant(request: PermissionRequest) {
