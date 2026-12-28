@@ -468,7 +468,8 @@ internal class Downloads(private val activity: MainActivity) {
             // last free bytes. A declared length over the limit is
             // refused before anything is written.
             val limit = ShareCopy.limitFor(folder.usableBytes())
-            if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+            val declared = connection.contentLengthLong
+            if (!ShareCopy.fits(declared, limit)) {
                 toast(activity.getString(R.string.download_no_room), long = true)
                 return
             }
@@ -481,6 +482,16 @@ internal class Downloads(private val activity: MainActivity) {
                 savedTarget?.let(folder::discard)
                 savedTarget = null
                 toast(activity.getString(R.string.download_no_room), long = true)
+                return
+            }
+            // An empty answer, or fewer bytes than the server
+            // declared, is a dropped/expired download — not a save.
+            // Discard it instead of toasting Saved over a zero-byte
+            // or truncated file (ShareCopy.complete).
+            if (!ShareCopy.complete(declared, total, connection.contentEncoding)) {
+                savedTarget?.let(folder::discard)
+                savedTarget = null
+                toast(activity.getString(R.string.download_incomplete), long = true)
                 return
             }
             completed = true

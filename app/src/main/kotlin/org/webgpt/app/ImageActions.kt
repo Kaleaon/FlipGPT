@@ -122,7 +122,8 @@ internal class ImageActions(private val activity: MainActivity) {
                 // server chooses how much it sends, and a share
                 // cache file must not take the phone's last bytes.
                 val limit = ShareCopy.limitFor(activity.cacheDir.usableSpace)
-                if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+                val declared = connection.contentLengthLong
+                if (!ShareCopy.fits(declared, limit)) {
                     throw java.io.IOException(activity.getString(R.string.image_no_room))
                 }
                 val total = connection.inputStream.use { input ->
@@ -130,6 +131,12 @@ internal class ImageActions(private val activity: MainActivity) {
                 }
                 if (total < 0) {
                     throw java.io.IOException(activity.getString(R.string.image_no_room))
+                }
+                // Empty or short of the declared length: sharing a
+                // zero-byte/truncated image helps nobody; the catch
+                // below deletes the cache file (ShareCopy.complete).
+                if (!ShareCopy.complete(declared, total, connection.contentEncoding)) {
+                    throw java.io.IOException(activity.getString(R.string.image_incomplete))
                 }
             } catch (e: Exception) {
                 file.delete()
@@ -341,7 +348,8 @@ internal class ImageActions(private val activity: MainActivity) {
                 // Bounded like a file download (ShareCopy), and a
                 // refused or failed save leaves no partial behind.
                 val limit = ShareCopy.limitFor(folder.usableBytes())
-                if (!ShareCopy.fits(connection.contentLengthLong, limit)) {
+                val declared = connection.contentLengthLong
+                if (!ShareCopy.fits(declared, limit)) {
                     toast(activity.getString(R.string.image_no_room), long = true)
                     return@fetchImage
                 }
@@ -353,6 +361,13 @@ internal class ImageActions(private val activity: MainActivity) {
                 if (total < 0) {
                     savedTarget?.let(folder::discard)
                     toast(activity.getString(R.string.image_no_room), long = true)
+                    return@fetchImage
+                }
+                // Empty or short of the declared length is not a
+                // saved image (ShareCopy.complete).
+                if (!ShareCopy.complete(declared, total, connection.contentEncoding)) {
+                    savedTarget?.let(folder::discard)
+                    toast(activity.getString(R.string.image_incomplete), long = true)
                     return@fetchImage
                 }
             } catch (e: Exception) {

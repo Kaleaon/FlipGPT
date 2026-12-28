@@ -46,6 +46,26 @@ class ShareCopyTest {
     }
 
     @Test
+    fun emptyOrShortStreamedCopyIsNotComplete() {
+        // Empty body is never a save, declared or not.
+        assertEquals(false, ShareCopy.complete(-1L, 0L, null))
+        assertEquals(false, ShareCopy.complete(0L, 0L, "identity"))
+        assertEquals(false, ShareCopy.complete(100L, 0L, null))
+        // Short of the declared length, unencoded: dropped mid-file.
+        assertEquals(false, ShareCopy.complete(100L, 99L, null))
+        assertEquals(false, ShareCopy.complete(100L, 99L, "identity"))
+        assertEquals(false, ShareCopy.complete(100L, 99L, "IDENTITY"))
+        // Whole file, undeclared length, or more than declared
+        // (compressed anyway) all keep.
+        assertEquals(true, ShareCopy.complete(100L, 100L, null))
+        assertEquals(true, ShareCopy.complete(-1L, 1L, null))
+        assertEquals(true, ShareCopy.complete(100L, 250L, null))
+        // An encoded body is not judged against its wire length.
+        assertEquals(true, ShareCopy.complete(100L, 99L, "gzip"))
+        assertEquals(false, ShareCopy.complete(100L, 0L, "gzip"))
+    }
+
+    @Test
     fun copyUnderAndAtTheLimitSucceeds() {
         val data = ByteArray(200_000) { (it % 251).toByte() }
         for (limit in longArrayOf(data.size.toLong(), data.size + 1L, Long.MAX_VALUE)) {

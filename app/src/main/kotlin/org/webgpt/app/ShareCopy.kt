@@ -47,6 +47,27 @@ internal object ShareCopy {
         declaredBytes <= 0 || declaredBytes <= maxBytes
 
     /**
+     * Whether a streamed copy that landed [copiedBytes] is a whole
+     * file worth keeping. An empty body (a 204, an expired link
+     * answering nothing) is not a save, however the server labelled
+     * it — the blob/data paths already refuse empty payloads, and a
+     * zero-byte file in Download only looks like the download
+     * worked. When the server declared a length and sent the body
+     * unencoded (both streamed paths ask for identity encoding),
+     * fewer bytes than declared means the connection dropped
+     * mid-file: the partial must not be reported as saved. More
+     * bytes than declared is kept (a server that compressed anyway
+     * declares the smaller wire length), and an encoded body is
+     * not judged against its wire length at all.
+     */
+    fun complete(declaredBytes: Long, copiedBytes: Long, contentEncoding: String?): Boolean {
+        if (copiedBytes <= 0) return false
+        val unencoded = contentEncoding.isNullOrBlank() ||
+            contentEncoding.equals("identity", ignoreCase = true)
+        return !unencoded || declaredBytes <= 0 || copiedBytes >= declaredBytes
+    }
+
+    /**
      * Copies [input] to [output], writing at most [maxBytes]. Returns
      * the byte count, or -1 as soon as the source proves larger than
      * [maxBytes] (the output then holds exactly [maxBytes] and the
