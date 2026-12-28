@@ -104,12 +104,15 @@ class SettingsActivity : Activity() {
         val openWebViewManager = savedInstanceState == null &&
             intent.getBooleanExtra(EXTRA_WEBVIEW_MANAGER, false)
         if (openWebViewManager) {
-            webViewManagerButton.post { showWebViewManager() }
+            webViewManagerButton.post {
+                if (!isFinishing && !isDestroyed) showWebViewManager()
+            }
         }
         if (!openWebViewManager && savedInstanceState == null &&
             intent.getBooleanExtra(EXTRA_CHECK_UPDATES, false)
         ) {
             checkUpdateButton.post {
+                if (isFinishing || isDestroyed) return@post
                 checkUpdateButton.requestFocus()
                 checkForUpdates()
             }
@@ -216,6 +219,12 @@ class SettingsActivity : Activity() {
         apkSize: Long,
         errorMessage: String?
     ) {
+        // The check ran on a worker thread: Back may have closed
+        // Settings meanwhile, and a dialog on a finished activity
+        // crashes instead of showing. Nothing is lost by dropping
+        // the result -- reopening Settings re-checks on request,
+        // and no download was started yet.
+        if (isFinishing || isDestroyed) return
         setUpdateBusy(false)
         when {
             errorMessage != null -> updateStatus.text = "Check failed: $errorMessage"
@@ -270,6 +279,7 @@ class SettingsActivity : Activity() {
             this, apkUrl, apkSize,
             onProgress = { percent ->
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     updateStatus.text = if (percent in 0..100) {
                         getString(R.string.update_downloading_percent, percent)
                     } else {
@@ -279,6 +289,11 @@ class SettingsActivity : Activity() {
             },
             onDone = { result ->
                 runOnUiThread {
+                    // Back during the download: the verified APK
+                    // stays in cache for the next check to sweep,
+                    // but no install dialog may land on a finished
+                    // activity (that crashes, it does not show).
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     setUpdateBusy(false)
                     when (result) {
                         is SelfUpdater.Result.Ok -> askInstall(result.verified)
@@ -294,6 +309,7 @@ class SettingsActivity : Activity() {
 
     /** The ask-before-installing gate; the system installer asks again. */
     private fun askInstall(verified: SelfUpdater.Verified) {
+        if (isFinishing || isDestroyed) return
         updateStatus.text = getString(R.string.update_ready, verified.versionName)
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.update_ready_title)
