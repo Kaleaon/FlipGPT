@@ -41,6 +41,8 @@
     <string name="image_actions_hint">Up/Down or Left/Right choose (wraps at the ends), Center selects, Right softkey cancels.</string>
     <string name="action_share_image">Share image</string>
     <string name="action_download_image">Download image</string>
+    <string name="share_file_too_large">That file is too large to share from here</string>
+    <string name="share_file_unreadable">That file could not be read for sharing</string>
 
     <!-- Update checker -->
     <string name="check_for_updates">Check for updates</string>

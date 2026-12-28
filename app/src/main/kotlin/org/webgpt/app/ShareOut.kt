@@ -34,23 +34,44 @@ internal fun Activity.shareText(text: String?, url: String?) {
 /**
  * Decodes [dataUrl] into the cache directory and shares the file through
  * FileProvider. The decoding runs on a background thread.
+ *
+ * The cache name carries the sweep prefix and a stamp (see
+ * [ShareFileData.cacheName]): under the page's display name alone the
+ * file matched no sweep prefix and stayed on the phone for good, and
+ * a repeat share overwrote the copy a receiving app might still be
+ * reading. Payloads that are not base64, are empty, or decode past
+ * the size cap are refused with a toast instead of silently doing
+ * nothing or loading the whole blob into memory first.
  */
 internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: String?, mime: String?) {
     Log.i(TAG, "shareFile reached: $fileName")
-    if (dataUrl == null || !dataUrl.startsWith("data:")) return
-    val comma = dataUrl.indexOf(',')
-    if (comma < 0) return
+    // The bridge calls this off the UI thread, so toasts post back.
+    when (ShareFileData.reject(dataUrl)) {
+        ShareFileData.Reject.TOO_LARGE -> {
+            runOnUiThread { longToast(getString(R.string.share_file_too_large)) }
+            return
+        }
+        ShareFileData.Reject.NOT_A_DATA_URL,
+        ShareFileData.Reject.NOT_BASE64,
+        ShareFileData.Reject.EMPTY -> {
+            runOnUiThread { longToast(getString(R.string.share_file_unreadable)) }
+            return
+        }
+        null -> Unit
+    }
+    val payload = dataUrl!!.substring(dataUrl.indexOf(',') + 1)
 
     Thread {
         try {
-            val realMime = if (mime != null && mime.contains('/')) mime else FileNames.mimeOfDataUrl(dataUrl)
+            val realMime = ShareFileData.normalizeMime(mime, FileNames.mimeOfDataUrl(dataUrl!!))
             val extension = FileNames.extensionForMime(realMime)
             var name = FileNames.sanitizeShared(fileName?.takeIf { it.isNotEmpty() } ?: "shared_file")
             if (extension != null && !name.lowercase(Locale.ROOT).endsWith(".$extension")) {
                 name += ".$extension"
             }
-            val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
-            val file = File(cacheDir, name).apply { writeBytes(bytes) }
+            val bytes = Base64.decode(payload, Base64.DEFAULT)
+            val file = File(cacheDir, ShareFileData.cacheName(name, System.currentTimeMillis()))
+                .apply { writeBytes(bytes) }
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             runOnUiThread {
                 try {
