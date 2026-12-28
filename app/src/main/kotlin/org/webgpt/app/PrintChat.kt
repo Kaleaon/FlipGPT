@@ -61,6 +61,17 @@ internal object PrintChat {
         }
     }
 
+    /** Same naming for one printed quote; the quote itself never
+     * goes in the name, only the chat title does. */
+    fun quoteJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT quote"
+        } else {
+            "FlipGPT quote - $usable"
+        }
+    }
+
     /** Same naming for a printed draft; the draft itself never
      * goes in the name, only the chat title does. */
     fun draftJobName(title: String?): String {
