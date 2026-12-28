@@ -48,6 +48,12 @@ class App : Application() {
     companion object {
         private const val TAG = SiteConfig.LOG_TAG
         const val PREFS_NAME = "webgpt_prefs"
+
+        // Written (never read) by restartApp() just before it kills the
+        // process: committing one changed value writes the whole prefs
+        // file synchronously, flushing every apply() still queued for
+        // disk -- menu toggles included -- so none die with the process.
+        const val PREF_RESTART_FLUSH = "restart_flush_at"
         const val PREF_WEBVIEW_OPTIMIZE = "webview_optimize"
         const val PREF_LOADING_PROGRESS = "loading_progress"
         const val PREF_MULTITAP = "multitap_typing"

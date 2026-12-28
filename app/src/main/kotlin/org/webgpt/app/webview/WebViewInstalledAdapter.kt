@@ -61,7 +61,11 @@ class WebViewInstalledAdapter(
             if (pos < 0 || pos >= values.size) return@setOnClickListener
             val info = values[pos]
             selectedWebView = info
-            prefs.edit().putString(WebViewUtil.PREF_WEBVIEW_IMPL, info.packageName).apply()
+            // commit(), not apply(): closing this picker restarts the
+            // process (killProcess) at once, and an apply() still queued
+            // for disk would die with it -- the old provider would load
+            // again and the pick would look ignored.
+            prefs.edit().putString(WebViewUtil.PREF_WEBVIEW_IMPL, info.packageName).commit()
             notifyItemRangeChanged(0, values.size)
         }
         // The whole row is the touch/D-pad target, not the radio button:

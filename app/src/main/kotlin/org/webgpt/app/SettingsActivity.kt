@@ -65,7 +65,10 @@ class SettingsActivity : Activity() {
             "Reopen last chat", default = true,
         ) { checked ->
             if (!checked) {
-                appPrefs.edit().remove(App.PREF_LAST_CHAT).apply()
+                // commit(): "Apply & restart" kills the process, and a
+                // queued apply() removal could die with it, keeping the
+                // address the user just opted out of storing.
+                appPrefs.edit().remove(App.PREF_LAST_CHAT).commit()
             }
         }
 
@@ -184,7 +187,11 @@ class SettingsActivity : Activity() {
             contentDescription = label
             isChecked = appPrefs.getBoolean(key, default)
             setOnCheckedChangeListener { _, checked ->
-                appPrefs.edit().putBoolean(key, checked).apply()
+                // commit(): these toggles are exactly what "Apply &
+                // restart" then kills the process to apply; a queued
+                // apply() write could die with it and the toggle would
+                // silently revert on the fresh launch.
+                appPrefs.edit().putBoolean(key, checked).commit()
                 onChanged?.invoke(checked)
                 Log.i(TAG, "$label -> $checked")
             }
