@@ -21,6 +21,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * the safe button, and the prompt box is wired like the Find box —
  * Center submits, multi-tap types when it is on.
  *
+ * Page-supplied text is bounded by [JsDialogText] before it is shown,
+ * so a huge message cannot freeze the dialog that must answer it.
+ *
  * The page is blocked until its result is answered, so each result is
  * answered exactly once: a button answers it, backing out cancels it,
  * and a finishing activity cancels instead of showing anything.
@@ -40,7 +43,7 @@ internal object JsDialogs {
         }
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(title(activity, url))
-            .setMessage(message.orEmpty())
+            .setMessage(JsDialogText.message(message))
             .setPositiveButton(android.R.string.ok) { _, _ -> answer() }
             .setOnCancelListener { answer() }
             .create()
@@ -52,7 +55,7 @@ internal object JsDialogs {
 
     fun confirm(activity: MainActivity, url: String?, message: String?, result: JsResult): Boolean =
         confirmLike(
-            activity, title(activity, url), message.orEmpty(),
+            activity, title(activity, url), JsDialogText.message(message),
             activity.getString(android.R.string.ok),
             activity.getString(android.R.string.cancel),
             result,
@@ -66,7 +69,7 @@ internal object JsDialogs {
     ): Boolean = confirmLike(
         activity,
         activity.getString(R.string.js_leave_title),
-        message?.takeIf { it.isNotBlank() }
+        JsDialogText.message(message).takeIf { it.isNotBlank() }
             ?: activity.getString(R.string.js_leave_body),
         activity.getString(R.string.js_leave),
         activity.getString(R.string.js_stay),
@@ -120,7 +123,7 @@ internal object JsDialogs {
         val input = EditText(activity).apply {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT
-            setText(defaultValue.orEmpty())
+            setText(JsDialogText.promptDefault(defaultValue))
             setSelection(text.length)
         }
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
@@ -142,7 +145,7 @@ internal object JsDialogs {
         }
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(title(activity, url))
-            .setMessage(message.orEmpty())
+            .setMessage(JsDialogText.message(message))
             .setView(frame)
             .setPositiveButton(android.R.string.ok) { _, _ -> answer(true) }
             .setNegativeButton(android.R.string.cancel) { _, _ -> answer(false) }
@@ -167,7 +170,6 @@ internal object JsDialogs {
         } catch (_: Exception) {
             null
         }
-        return host?.takeIf { it.isNotBlank() }
-            ?: activity.getString(R.string.app_name)
+        return JsDialogText.title(host, activity.getString(R.string.app_name))
     }
 }
