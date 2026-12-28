@@ -198,7 +198,13 @@ class ShareHandler(private val activity: MainActivity) {
                 }
                 val sharedUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", copy)
                 val b64 = if (copy.length() < MAX_INJECT_BYTES) {
-                    Base64.encodeToString(copy.readBytes(), Base64.NO_WRAP)
+                    // Streamed: holding the raw copy and its base64
+                    // text at once is the memory peak on this phone.
+                    copy.inputStream().use { source ->
+                        ShareBase64.encode(source, copy.length()) { bytes, length ->
+                            Base64.encodeToString(bytes, 0, length, Base64.NO_WRAP)
+                        }
+                    }
                 } else {
                     null
                 }
