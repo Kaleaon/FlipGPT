@@ -3,8 +3,11 @@ package org.webgpt.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.webgpt.app.webview.UpdateChecker
+import java.io.ByteArrayInputStream
+import java.io.IOException
 
 /**
  * Self-update selection logic (Joe, Dec 24, 2026). The download,
@@ -51,6 +54,41 @@ class UpdateCheckerTest {
         assertTrue(
             UpdateChecker.compareVersions("v1.2.0", "1.1.0-ci123.abcdef0") > 0
         )
+    }
+
+    @Test
+    fun cappedReadAcceptsUpToTheCap() {
+        assertEquals(
+            "",
+            UpdateChecker.readCapped(ByteArrayInputStream(ByteArray(0)), 0),
+        )
+        assertEquals(
+            "[]",
+            UpdateChecker.readCapped(
+                ByteArrayInputStream("[]".toByteArray(Charsets.UTF_8)), 2
+            ),
+        )
+        // The cap counts bytes: one two-byte character needs two.
+        assertEquals(
+            "é",
+            UpdateChecker.readCapped(
+                ByteArrayInputStream("é".toByteArray(Charsets.UTF_8)), 2
+            ),
+        )
+    }
+
+    @Test
+    fun cappedReadRefusesPastTheCap() {
+        for ((body, cap) in listOf("[]" to 1, "é" to 1, "x" to 0)) {
+            try {
+                UpdateChecker.readCapped(
+                    ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), cap
+                )
+                fail("readCapped accepted ${body.length} chars at cap $cap")
+            } catch (expected: IOException) {
+                // Refused, as it must be.
+            }
+        }
     }
 
     @Test

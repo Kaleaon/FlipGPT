@@ -5,8 +5,11 @@ import android.content.Context
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilenameFilter
+import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -25,6 +28,11 @@ object UpdateChecker {
     private const val TAG = "UpdateChecker"
     private const val REPO_API = "https://api.github.com/repos/${SiteConfig.RELEASES_REPO}/releases"
     private const val USER_AGENT = SiteConfig.UPDATER_USER_AGENT
+
+    // A releases list is small JSON. Anything past this is not a
+    // releases list worth holding whole in memory on a Go-edition
+    // phone, whatever the server (or a redirect target) claims.
+    private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
     fun interface Callback {
         /**
@@ -91,10 +99,44 @@ object UpdateChecker {
             conn.setRequestProperty("User-Agent", USER_AGENT)
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
-            return conn.inputStream.bufferedReader().use { it.readText() }
+            // The API answers directly; a redirect would hand the
+            // check to some other host, so it is an error here, not
+            // a hop to follow. Error bodies are never read either:
+            // the status alone is the failure, and an error page
+            // has no size limit worth trusting.
+            conn.instanceFollowRedirects = false
+            if (conn.responseCode !in 200..299) {
+                throw IOException("Update check failed (HTTP ${conn.responseCode})")
+            }
+            if (conn.contentLength > MAX_RESPONSE_BYTES) {
+                throw IOException("Update check answer is too large")
+            }
+            return conn.inputStream.use { readCapped(it, MAX_RESPONSE_BYTES) }
         } finally {
             conn.disconnect()
         }
+    }
+
+    /**
+     * Reads [input] as UTF-8, refusing past [maxBytes] bytes. The
+     * cap counts bytes, not characters, and trips as soon as it is
+     * crossed rather than after the whole body has landed. Pure
+     * for JVM tests.
+     */
+    @JvmStatic
+    fun readCapped(input: InputStream, maxBytes: Int): String {
+        require(maxBytes >= 0) { "maxBytes must not be negative" }
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) throw IOException("Update check answer is too large")
+            out.write(buffer, 0, read)
+        }
+        return out.toString(Charsets.UTF_8.name())
     }
 
     /** The chosen APK asset as (download URL, size bytes), or null. */
