@@ -1,6 +1,7 @@
 package org.webgpt.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +90,17 @@ class ChatBookmarksTest {
         val (_, two) = ChatBookmarks.add(one, "Second", other)
         assertEquals(listOf(chat), ChatBookmarks.remove(two, other).map { it.url })
         assertEquals(two, ChatBookmarks.remove(two, "https://chatgpt.com/c/nope"))
+    }
+
+    @Test
+    fun findMatchesOnlyThePinnedChat() {
+        val (_, one) = ChatBookmarks.add(emptyList(), "Flip phones", chat)
+        val (_, two) = ChatBookmarks.add(one, "Second", other)
+        assertEquals("Flip phones", ChatBookmarks.find(two, chat)?.title)
+        assertEquals("Second", ChatBookmarks.find(two, other)?.title)
+        assertNull(ChatBookmarks.find(two, "https://chatgpt.com/c/nope"))
+        assertNull(ChatBookmarks.find(two, "https://chatgpt.com/auth/login"))
+        assertNull(ChatBookmarks.find(two, null))
+        assertNull(ChatBookmarks.find(emptyList(), chat))
     }
 }

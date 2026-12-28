@@ -61,6 +61,12 @@ internal object ChatBookmarks {
             (listOf(Entry(sanitizeTitle(title), usable)) + entries)
     }
 
+    /** The bookmark for the chat at [url], if it is pinned. */
+    fun find(entries: List<Entry>, url: String?): Entry? {
+        val usable = OfflineRetry.usableChatUrl(url) ?: return null
+        return entries.firstOrNull { it.url == usable }
+    }
+
     fun remove(entries: List<Entry>, url: String): List<Entry> =
         entries.filterNot { it.url == url }
 
