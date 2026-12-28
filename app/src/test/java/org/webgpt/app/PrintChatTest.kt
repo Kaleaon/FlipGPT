@@ -88,6 +88,16 @@ class PrintChatTest {
     }
 
     @Test
+    fun formulaNameNeverCarriesTheFormula() {
+        assertEquals("FlipGPT formula", PrintChat.formulaJobName(null))
+        assertEquals("FlipGPT formula", PrintChat.formulaJobName("ChatGPT"))
+        assertEquals(
+            "FlipGPT formula - Flip phone ideas",
+            PrintChat.formulaJobName("Flip phone: ideas?"),
+        )
+    }
+
+    @Test
     fun draftNameNeverCarriesTheDraft() {
         assertEquals("FlipGPT draft", PrintChat.draftJobName(null))
         assertEquals("FlipGPT draft", PrintChat.draftJobName("ChatGPT"))
