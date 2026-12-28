@@ -142,10 +142,24 @@ class ShareHandler(private val activity: MainActivity) {
         Log.i(TAG, "handleSharedFile: $fileUri ($mime)")
         thread(name = "share-file-copy") {
             try {
-                val copy = copyToCache(fileUri, mime)
-                if (copy == null) {
-                    activity.runOnUiThread { activity.longToast("Cannot read the shared file") }
-                    return@thread
+                val copy = when (val result = copyToCache(fileUri, mime)) {
+                    is ShareCopyResult.Copied -> result.file
+                    ShareCopyResult.Unreadable -> {
+                        activity.runOnUiThread { activity.longToast("Cannot read the shared file") }
+                        return@thread
+                    }
+                    ShareCopyResult.Empty -> {
+                        activity.runOnUiThread {
+                            activity.longToast(activity.getString(R.string.share_in_empty))
+                        }
+                        return@thread
+                    }
+                    ShareCopyResult.NoRoom -> {
+                        activity.runOnUiThread {
+                            activity.longToast(activity.getString(R.string.share_in_no_room))
+                        }
+                        return@thread
+                    }
                 }
                 val sharedUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", copy)
                 val b64 = if (copy.length() < MAX_INJECT_BYTES) {
@@ -190,8 +204,25 @@ class ShareHandler(private val activity: MainActivity) {
         }, 25_000)
     }
 
-    /** Copies [uri] into the cache dir under a sanitized name. Returns null if it cannot be opened. */
-    private fun copyToCache(uri: Uri, mime: String?): File? {
+    /** How a shared-file copy ended. */
+    private sealed interface ShareCopyResult {
+        data class Copied(val file: File) : ShareCopyResult
+        data object Unreadable : ShareCopyResult
+        data object Empty : ShareCopyResult
+        data object NoRoom : ShareCopyResult
+    }
+
+    /**
+     * Copies [uri] into the cache dir under a sanitized name.
+     *
+     * The copy lands in a partial file first and is renamed over the
+     * final name only once it is whole, so a refused, empty or failed
+     * copy deletes its partial instead of leaving it behind (or
+     * truncating an earlier share of the same name). The size limit
+     * comes from the free space on the cache volume ([ShareCopy]):
+     * this duplicate must never be what fills the phone.
+     */
+    private fun copyToCache(uri: Uri, mime: String?): ShareCopyResult {
         var name = "shared_file_${System.currentTimeMillis()}"
         val originalName = displayNameOf(uri)
         if (!originalName.isNullOrEmpty()) {
@@ -201,10 +232,38 @@ class ShareHandler(private val activity: MainActivity) {
             val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
             if (!ext.isNullOrEmpty()) name += ".$ext"
         }
-        val out = File(CacheCleaner.sharedFilesDir(activity), name)
-        val input = activity.contentResolver.openInputStream(uri) ?: return null
-        input.use { source -> FileOutputStream(out).use { source.copyTo(it) } }
-        return out
+        val dir = CacheCleaner.sharedFilesDir(activity)
+        val out = File(dir, name)
+        val partial = File(dir, ".partial-${System.currentTimeMillis()}")
+        val input = activity.contentResolver.openInputStream(uri)
+            ?: return ShareCopyResult.Unreadable
+        val copied = try {
+            input.use { source ->
+                FileOutputStream(partial).use { sink ->
+                    ShareCopy.copy(source, sink, ShareCopy.limitFor(dir.usableSpace))
+                }
+            }
+        } catch (e: Exception) {
+            partial.delete()
+            throw e
+        }
+        if (copied < 0) {
+            partial.delete()
+            return ShareCopyResult.NoRoom
+        }
+        if (copied == 0L) {
+            partial.delete()
+            return ShareCopyResult.Empty
+        }
+        if (!partial.renameTo(out)) {
+            // Some filesystems refuse to rename over an existing file.
+            out.delete()
+            if (!partial.renameTo(out)) {
+                partial.delete()
+                return ShareCopyResult.Unreadable
+            }
+        }
+        return ShareCopyResult.Copied(out)
     }
 
     private fun displayNameOf(uri: Uri): String? {
