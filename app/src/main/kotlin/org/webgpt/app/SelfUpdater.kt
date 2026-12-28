@@ -31,7 +31,6 @@ import kotlin.concurrent.thread
 object SelfUpdater {
 
     private const val TAG = "SelfUpdater"
-    private const val MAX_APK_BYTES = 100L * 1024 * 1024
     private const val APK_MIME = "application/vnd.android.package-archive"
 
     /** A downloaded APK that passed every verification check. */
@@ -103,7 +102,18 @@ object SelfUpdater {
                 reported > 0 -> reported
                 else -> -1L
             }
-            if (total > MAX_APK_BYTES) throw IllegalStateException("Update file is too large")
+            // The APK ceiling alone could still fill a nearly
+            // full phone, so the download also stays inside the
+            // free-space limit other streamed saves use.
+            val limit = UpdateDownload.limitFor(dir.usableSpace)
+            fun overLimit(): IllegalStateException = IllegalStateException(
+                if (UpdateDownload.shortOfRoom(limit)) {
+                    "Not enough free space for the update"
+                } else {
+                    "Update file is too large"
+                }
+            )
+            if (total > limit) throw overLimit()
             var done = 0L
             var lastPercent = -2
             conn.inputStream.use { input ->
@@ -113,11 +123,9 @@ object SelfUpdater {
                         val read = input.read(buffer)
                         if (read < 0) break
                         done += read
-                        if (done > MAX_APK_BYTES) {
-                            throw IllegalStateException("Update file is too large")
-                        }
+                        if (done > limit) throw overLimit()
                         output.write(buffer, 0, read)
-                        val percent = if (total > 0) (done * 100 / total).toInt() else -1
+                        val percent = UpdateDownload.percent(done, total)
                         if (percent != lastPercent) {
                             lastPercent = percent
                             onProgress(percent)
@@ -135,7 +143,10 @@ object SelfUpdater {
             conn.disconnect()
         }
         val apk = File(dir, "flipgpt-update.apk")
-        check(part.renameTo(apk)) { "Could not finish the download" }
+        if (!part.renameTo(apk)) {
+            part.delete()
+            throw IllegalStateException("Could not finish the download")
+        }
         return apk
     }
 
