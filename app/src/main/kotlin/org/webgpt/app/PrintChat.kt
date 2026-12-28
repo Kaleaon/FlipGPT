@@ -39,6 +39,17 @@ internal object PrintChat {
         }
     }
 
+    /** Same naming for one printed table; the table itself
+     * never goes in the name, only the chat title does. */
+    fun tableJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT table"
+        } else {
+            "FlipGPT table - $usable"
+        }
+    }
+
     /** Same naming for a printed draft; the draft itself never
      * goes in the name, only the chat title does. */
     fun draftJobName(title: String?): String {

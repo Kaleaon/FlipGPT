@@ -48,6 +48,16 @@ class PrintChatTest {
     }
 
     @Test
+    fun tableNameNeverCarriesTheTable() {
+        assertEquals("FlipGPT table", PrintChat.tableJobName(null))
+        assertEquals("FlipGPT table", PrintChat.tableJobName("ChatGPT"))
+        assertEquals(
+            "FlipGPT table - Flip phone ideas",
+            PrintChat.tableJobName("Flip phone: ideas?"),
+        )
+    }
+
+    @Test
     fun draftNameNeverCarriesTheDraft() {
         assertEquals("FlipGPT draft", PrintChat.draftJobName(null))
         assertEquals("FlipGPT draft", PrintChat.draftJobName("ChatGPT"))
