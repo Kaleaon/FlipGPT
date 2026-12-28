@@ -108,6 +108,16 @@ class PrintChatTest {
     }
 
     @Test
+    fun headingNameNeverCarriesTheHeading() {
+        assertEquals("FlipGPT heading", PrintChat.headingJobName(null))
+        assertEquals("FlipGPT heading", PrintChat.headingJobName("ChatGPT"))
+        assertEquals(
+            "FlipGPT heading - Flip phone ideas",
+            PrintChat.headingJobName("Flip phone: ideas?"),
+        )
+    }
+
+    @Test
     fun draftNameNeverCarriesTheDraft() {
         assertEquals("FlipGPT draft", PrintChat.draftJobName(null))
         assertEquals("FlipGPT draft", PrintChat.draftJobName("ChatGPT"))

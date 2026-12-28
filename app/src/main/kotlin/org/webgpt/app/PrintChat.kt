@@ -105,6 +105,17 @@ internal object PrintChat {
         }
     }
 
+    /** Same naming for one printed heading; the heading itself
+     * never goes in the name, only the chat title does. */
+    fun headingJobName(title: String?): String {
+        val usable = usableTitle(title)
+        return if (usable == null) {
+            "FlipGPT heading"
+        } else {
+            "FlipGPT heading - $usable"
+        }
+    }
+
     /** Same naming for a printed draft; the draft itself never
      * goes in the name, only the chat title does. */
     fun draftJobName(title: String?): String {

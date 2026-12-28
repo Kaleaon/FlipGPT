@@ -4323,6 +4323,7 @@ internal class KeypadLayer(
             activity.getString(R.string.keypad_menu_copy_heading),
             activity.getString(R.string.keypad_menu_share_heading),
             activity.getString(R.string.keypad_menu_save_heading),
+            activity.getString(R.string.keypad_menu_print_heading),
             activity.getString(R.string.keypad_menu_copy_link),
             activity.getString(R.string.keypad_menu_share_link),
             activity.getString(R.string.keypad_menu_save_link),
@@ -4698,47 +4699,48 @@ internal class KeypadLayer(
             197 -> copyHeading()
             198 -> shareHeading()
             199 -> saveHeading()
-            200 -> copyHighlightedLink()
-            201 -> shareHighlightedLink()
-            202 -> saveHighlightedLink()
-            203 -> openHighlightedLink()
-            204 -> readChat()
-            205 -> readMessage()
-            206 -> readSection()
-            207 -> readList()
-            208 -> readTable()
-            209 -> readQuote()
-            210 -> readParagraph()
-            211 -> readFormula()
-            212 -> readHeading()
-            213 -> readCodeBlock()
-            214 -> readHighlightedLink()
-            215 -> readTypedText()
-            216 -> pauseOrResumeReading()
-            217 -> skipReading()
-            218 -> regenerateReply()
-            219 -> continueReply()
-            220 -> replyVersion()
-            221 -> rateReply()
-            222 -> editMessage()
-            223 -> clearTypedText()
-            224 -> deleteLastWord()
-            225 -> copyTypedText()
-            226 -> cutTypedText()
-            227 -> shareTypedText()
-            228 -> saveTypedText()
-            229 -> printTypedText()
-            230 -> showKeptDraftChoices()
-            231 -> undoTyping()
-            232 -> redoTyping()
-            233 -> caretEdge()
-            234 -> showFindDialog()
-            235 -> imageActionsFromMenu()
-            236 -> showSignInHelp()
-            237 -> showMenuSearch()
-            238 -> showMenuRecent()
-            239 -> showMenuAlphabetical()
-            240 -> showHelp()
+            200 -> printHeading()
+            201 -> copyHighlightedLink()
+            202 -> shareHighlightedLink()
+            203 -> saveHighlightedLink()
+            204 -> openHighlightedLink()
+            205 -> readChat()
+            206 -> readMessage()
+            207 -> readSection()
+            208 -> readList()
+            209 -> readTable()
+            210 -> readQuote()
+            211 -> readParagraph()
+            212 -> readFormula()
+            213 -> readHeading()
+            214 -> readCodeBlock()
+            215 -> readHighlightedLink()
+            216 -> readTypedText()
+            217 -> pauseOrResumeReading()
+            218 -> skipReading()
+            219 -> regenerateReply()
+            220 -> continueReply()
+            221 -> replyVersion()
+            222 -> rateReply()
+            223 -> editMessage()
+            224 -> clearTypedText()
+            225 -> deleteLastWord()
+            226 -> copyTypedText()
+            227 -> cutTypedText()
+            228 -> shareTypedText()
+            229 -> saveTypedText()
+            230 -> printTypedText()
+            231 -> showKeptDraftChoices()
+            232 -> undoTyping()
+            233 -> redoTyping()
+            234 -> caretEdge()
+            235 -> showFindDialog()
+            236 -> imageActionsFromMenu()
+            237 -> showSignInHelp()
+            238 -> showMenuSearch()
+            239 -> showMenuRecent()
+            240 -> showMenuAlphabetical()
+            241 -> showHelp()
         }
     }
 
@@ -5997,6 +5999,55 @@ internal class KeypadLayer(
                 activity.downloads.saveTextFile(
                     ChatSave.headingFileName(text, stamp), text + "\n"
                 )
+            }
+        }
+    }
+
+    /**
+     * Print just one heading line from a reply (or save it as a
+     * PDF from the print screen) — the same heading Copy heading,
+     * Share heading, Save heading and Read heading aloud take
+     * (highlighted heading, the section the cursor sits in, or a
+     * highlighted message's first heading; else the heading at
+     * the reading line, the first on screen, then the newest
+     * reply's first), laid out by the same adapter printed
+     * sections use. Saving keeps it as text in Download; this is
+     * for paper or a PDF of just that title line, without the
+     * section under it. The job name carries the chat title,
+     * never the heading. Only on this explicit menu choice.
+     * Next/Previous heading picks an older heading.
+     */
+    private fun printHeading() {
+        val webView = activity.webViewOrNull ?: return
+        val title = webView.title
+        webView.evaluateJavascript(helperJs() + "\nwindow.__flipgpt.headingText();") { value ->
+            val text = parseJsString(value)?.trim()
+            if (text.isNullOrBlank()) {
+                toast(activity.getString(R.string.keypad_no_heading_print))
+            } else {
+                val printManager = activity.getSystemService(
+                    Context.PRINT_SERVICE
+                ) as? PrintManager
+                if (printManager == null) {
+                    toast(
+                        activity.getString(R.string.keypad_print_unavailable)
+                    )
+                } else {
+                    try {
+                        val jobName = PrintChat.headingJobName(title)
+                        printManager.print(
+                            jobName,
+                            PrintTextAdapter(jobName, text),
+                            PrintAttributes.Builder().build(),
+                        )
+                    } catch (t: Throwable) {
+                        toast(
+                            activity.getString(
+                                R.string.keypad_print_unavailable
+                            )
+                        )
+                    }
+                }
             }
         }
     }
@@ -10635,7 +10686,7 @@ internal class KeypadLayer(
             "highlight_color", "multitap", "reopen_last_chat", "loading_progress", "webview_optimize", "load_images", "media_autoplay", "saved_copies", "desktop_site", "hide_status_bar", "lock_upright", "hide_scroll_bars", "calm_motion", "line_spacing", "underline_links", "wrap_code", "bold_text", "fit_tables", "fit_pictures", "space_paragraphs", "outline_messages", "bigger_code", "widen_messages", "fold_words", "hide_page_header", "dim_pictures", "shade_replies", "bigger_headings", "shade_table_headings", "stripe_table_rows", "sticky_table_headings", "table_grid_lines", "pad_table_cells", "sticky_table_first_column", "top_align_table_cells", "bold_table_first_column", "bigger_table_text", "one_line_table_cells", "tabular_table_numbers", "left_align_table_cells", "roomier_table_rows", "space_list_items", "indent_nested_lists", "stripe_list_items", "bigger_list_markers", "rule_between_list_items", "bar_beside_quotes", "shade_quotes", "italic_quotes", "bigger_quotes", "space_around_quotes", "bold_quotes", "indent_quotes", "pad_inside_quotes", "outline_quotes", "line_under_quotes", "line_above_quotes", "round_corners_quotes", "shadow_under_quotes", "shade_code_blocks", "outline_code_blocks", "shadow_code_blocks", "space_code_blocks", "pad_inside_code_blocks", "round_corners_code_blocks", "indent_code_blocks", "bar_beside_code_blocks", "line_under_code_blocks", "line_above_code_blocks", "right_line_code_blocks", "space_above_headings", "space_below_headings", "line_under_headings", "line_above_headings", "bar_beside_headings", "right_line_headings", "outline_headings", "shade_headings", "shadow_headings", "center_headings", "underline_headings", "uppercase_headings", "space_heading_letters", "italic_headings", "bold_headings", "pad_inside_headings", "round_corners_headings", "indent_headings", "space_heading_words", "reset_reading_tweaks", "settings", "check_updates", "webview_provider", "restart_app", "clear_cache", "clear_history", "sign_out",
             "share", "copy_address", "open_address", "bookmarks", "copy_chat", "share_chat", "save_chat", "save_message", "share_message", "print_message", "print_chat", "open_saved", "share_saved", "copy_reply",
             "copy_code", "share_code", "save_code", "print_code", "copy_table", "share_table", "save_table", "print_table", "copy_list", "share_list", "save_list", "print_list", "copy_quote", "share_quote", "save_quote", "print_quote", "copy_paragraph", "share_paragraph", "save_paragraph", "print_paragraph", "copy_formula", "share_formula", "save_formula", "print_formula",
-            "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
+            "copy_section", "share_section", "save_section", "print_section", "copy_heading", "share_heading", "save_heading", "print_heading", "copy_link", "share_link", "save_link", "open_link", "read_chat", "read_reply", "read_section",
             "read_list", "read_table", "read_quote", "read_paragraph", "read_formula", "read_heading", "read_code", "read_link", "read_draft", "pause_reading", "skip_reading",
             "regenerate", "continue", "version", "rate",
             "edit_message", "clear_draft", "delete_word", "copy_draft",
