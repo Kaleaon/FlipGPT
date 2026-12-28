@@ -71,12 +71,28 @@ internal class WebAppBridge(
         }
     }
 
-    /** navigator.share({ text }) fallback: copies silently, the site shows its own "Copied!". */
+    /**
+     * navigator.share({ text }) fallback: copies silently, the site shows
+     * its own "Copied!". Blank or over-cap text ([PageText]) is refused
+     * whole with a toast instead, so the clipboard the user already had
+     * survives and a failed copy is never dressed up as a success.
+     */
     @JavascriptInterface
     fun copyToClipboard(text: String?) {
-        if (text == null) return
         // hostAllowed() reads WebView state, so the check runs on the UI thread.
-        activity.runOnUiThread { if (hostAllowed()) activity.copyText(text) }
+        activity.runOnUiThread {
+            if (!hostAllowed()) return@runOnUiThread
+            when (PageText.copyAction(text)) {
+                PageText.Copy.EMPTY ->
+                    activity.longToast(activity.getString(R.string.page_copy_empty))
+                PageText.Copy.TOO_LARGE -> activity.longToast(
+                    activity.getString(R.string.page_copy_too_large, text!!.length),
+                )
+                PageText.Copy.COPY -> if (!activity.copyText(text!!)) {
+                    activity.longToast(activity.getString(R.string.page_copy_failed))
+                }
+            }
+        }
     }
 
     /** navigator.share({ text, url }): opens the system share sheet. */

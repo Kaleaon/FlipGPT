@@ -49,6 +49,10 @@
     <string name="share_in_text_too_large">That shared text is too long to paste here (%1$d characters), so your clipboard was left as it was</string>
     <string name="share_in_text_failed">That shared text could not be copied, so there is nothing new to paste</string>
     <string name="share_file_no_room">Not enough room on the phone to share that file</string>
+    <string name="page_copy_empty">The page sent nothing to copy, so your clipboard was left as it was</string>
+    <string name="page_copy_too_large">That copy is too long to take whole (%1$d characters), so your clipboard was left as it was</string>
+    <string name="page_copy_failed">That copy could not be put on the clipboard</string>
+    <string name="page_share_text_too_large">That share is too long to send whole (%1$d characters), so nothing was shared</string>
     <string name="download_no_room">Not enough room on the phone for that download, so it was stopped</string>
     <string name="download_unreadable">That download was empty or unreadable, so nothing was saved</string>
     <string name="image_no_room">Not enough room on the phone for that image, so it was stopped</string>

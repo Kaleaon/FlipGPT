@@ -12,13 +12,25 @@ import kotlin.concurrent.thread
 
 private const val TAG = SiteConfig.LOG_TAG
 
-/** Opens the system share sheet with [text] and/or [url]. */
+/**
+ * Opens the system share sheet with [text] and/or [url]. A message
+ * past [PageText]'s ceiling is refused whole with a toast: it
+ * cannot cross to another app in an intent, and truncating a
+ * share silently would send something the sender never wrote.
+ */
 internal fun Activity.shareText(text: String?, url: String?) {
+    when (PageText.shareAction(text, url)) {
+        PageText.Share.EMPTY -> return
+        PageText.Share.TOO_LARGE -> {
+            longToast(getString(R.string.page_share_text_too_large, PageText.shareChars(text, url)))
+            return
+        }
+        PageText.Share.SHARE -> Unit
+    }
     val message = listOfNotNull(
         text?.takeIf { it.isNotEmpty() },
         url?.takeIf { it.isNotEmpty() },
     ).joinToString("\n")
-    if (message.isEmpty()) return
     try {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -102,7 +114,8 @@ internal fun Activity.shareFile(title: String?, dataUrl: String?, fileName: Stri
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = realMime
                         putExtra(Intent.EXTRA_STREAM, uri)
-                        if (!title.isNullOrEmpty()) putExtra(Intent.EXTRA_TEXT, title)
+                        // An overlong caption is dropped, never the file.
+                        PageText.shareTitle(title)?.let { putExtra(Intent.EXTRA_TEXT, it) }
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     startActivity(Intent.createChooser(send, "Share"))
