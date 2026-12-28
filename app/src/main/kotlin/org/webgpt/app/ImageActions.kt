@@ -15,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.security.SecureRandom
 import java.util.Locale
 import org.json.JSONObject
 
@@ -37,12 +38,25 @@ internal class ImageActions(private val activity: MainActivity) {
 
     private val folder = DownloadFolder(activity)
 
+    /**
+     * Blob image shares waiting for the page to hand their bytes
+     * back, each under its own id (see [PendingBlobs]). The read
+     * used to go through the bridge's generic shareFile with no
+     * failure path at all: a blob the page could no longer read
+     * (revoked, or living in a popup while the read ran in the
+     * main page, where that blob does not exist) simply never
+     * answered, and "Loading image to share..." was the last the
+     * user heard of it.
+     */
+    private val pendingShares = PendingBlobs<Unit>()
+    private val shareIds = SecureRandom()
+
     fun attachTo(webView: WebView) {
         webView.setOnLongClickListener {
             val result = webView.hitTestResult
             val imageUrl = result.extra
             if (result.type == WebView.HitTestResult.IMAGE_TYPE && !imageUrl.isNullOrEmpty()) {
-                showDialog(imageUrl)
+                showDialog(imageUrl, webView)
                 true
             } else {
                 false
@@ -50,8 +64,14 @@ internal class ImageActions(private val activity: MainActivity) {
         }
     }
 
-    /** Also opened from the D-pad menu (no long-press on a keypad phone). */
-    internal fun showDialog(imageUrl: String) {
+    /**
+     * Also opened from the D-pad menu (no long-press on a keypad
+     * phone). [source] is the view the image was found in — the
+     * main page or a popup: a blob: image only exists in that
+     * view's page, so its read must run there, not in whichever
+     * view happens to be main.
+     */
+    internal fun showDialog(imageUrl: String, source: WebView?) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_image_actions, null)
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.image_actions_title)
@@ -61,12 +81,12 @@ internal class ImageActions(private val activity: MainActivity) {
         view.findViewById<View>(R.id.action_share)?.setOnClickListener {
             dialog.dismiss()
             toast("Loading image to share...")
-            shareImage(imageUrl)
+            shareImage(imageUrl, source)
         }
         view.findViewById<View>(R.id.action_download)?.setOnClickListener {
             dialog.dismiss()
             toast("Downloading image...")
-            downloadImage(imageUrl)
+            downloadImage(imageUrl, source)
         }
         view.findViewById<View>(R.id.action_cancel)?.setOnClickListener {
             dialog.dismiss()
@@ -84,17 +104,17 @@ internal class ImageActions(private val activity: MainActivity) {
     // ---- share ----------------------------------------------------------------------------
 
     /** Fetches [url] into the cache directory, then opens the share chooser. */
-    private fun shareImage(url: String) {
+    private fun shareImage(url: String, source: WebView?) {
         val trimmed = url.trim()
         if (trimmed.startsWith("data:", ignoreCase = true)) {
             shareDataUrl(trimmed)
             return
         }
         if (trimmed.startsWith("blob:", ignoreCase = true)) {
-            shareBlobImage(trimmed)
+            shareBlobImage(trimmed, source)
             return
         }
-        fetchImage("image-share", url) { connection, mime ->
+        fetchImage("image-share", url, source) { connection, mime ->
             val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
             val file = File(activity.cacheDir, "shared_image_${System.currentTimeMillis()}.$extension")
             try {
@@ -176,25 +196,66 @@ internal class ImageActions(private val activity: MainActivity) {
     }
 
     /**
-     * A blob: URL only exists inside the page, so the page reads it and hands the bytes back as a
-     * data URL through the bridge's existing `shareFile`, which writes the cache file and opens the
-     * chooser (`Activity.shareFile` in ShareOut.kt). Conversation images in ChatGPT are blob: URLs.
-     * The bridge call has no failure callback: if the page cannot read the blob, nothing more
-     * happens after the "Loading image to share..." toast.
+     * A blob: URL only exists inside the page it came from, so
+     * that page reads it and hands the bytes back as a data URL
+     * under this share's id; [handleBlobShareResult] then runs
+     * the same bounded decode-and-chooser path as an inline
+     * image. Conversation images in ChatGPT are blob: URLs. A
+     * read the page cannot finish answers through
+     * [handleBlobShareFailed], and a page that never answers at
+     * all (navigated away, popup closed, renderer killed) times
+     * out — either way the user hears it failed instead of
+     * waiting on a share that is not coming.
      */
-    private fun shareBlobImage(blobUrl: String) {
-        val webView = activity.webViewOrNull
+    private fun shareBlobImage(blobUrl: String, source: WebView?) {
+        val webView = source ?: activity.webViewOrNull
         if (webView == null) {
             toast("Failed: page not ready", long = true)
             return
         }
-        webView.evaluateJavascript(blobShareScript(blobUrl), null)
+        // The id is random, not a counter: the bridge is reachable
+        // from page script, and a guessable id would let the page
+        // answer a share it was never asked to read.
+        var id = shareIds.nextInt()
+        while (id == 0 || !pendingShares.add(id, Unit)) {
+            if (pendingShares.isFull) {
+                toast(activity.getString(R.string.image_share_waiting_full), long = true)
+                return
+            }
+            id = shareIds.nextInt()
+        }
+        webView.evaluateJavascript(blobShareScript(blobUrl, id), null)
+        webView.postDelayed({
+            if (pendingShares.take(id) != null) {
+                toast(activity.getString(R.string.image_share_failed), long = true)
+            }
+        }, BLOB_SHARE_TIMEOUT_MS)
     }
 
-    private fun blobShareScript(blobUrl: String): String {
+    /** The page delivered the bytes of the image share asked for in [shareBlobImage]. */
+    internal fun handleBlobShareResult(dataUrl: String, id: Int) {
+        if (pendingShares.take(id) == null) return
+        shareDataUrl(dataUrl)
+    }
+
+    /** The in-page read of a shared image failed. */
+    internal fun handleBlobShareFailed(id: Int) {
+        if (pendingShares.take(id) == null) return
+        toast(activity.getString(R.string.image_share_failed), long = true)
+    }
+
+    /** Drops image shares still waiting on the page (activity teardown). */
+    internal fun release() {
+        pendingShares.clear()
+    }
+
+    private fun blobShareScript(blobUrl: String, id: Int): String {
         val bridge = WebAppBridge.NAME
         return """
             (function () {
+              function fail() {
+                try { window.$bridge && $bridge.onImageShareFailed && $bridge.onImageShareFailed($id); } catch (e) {}
+              }
               try {
                 fetch(${JSONObject.quote(blobUrl)})
                   .then(function (r) { return r.blob(); })
@@ -202,25 +263,27 @@ internal class ImageActions(private val activity: MainActivity) {
                     var fr = new FileReader();
                     fr.onloadend = function () {
                       try {
-                        if (window.$bridge && $bridge.shareFile) {
-                          $bridge.shareFile(
-                            '',
-                            String(fr.result),
-                            ${JSONObject.quote(SiteConfig.IMAGE_FILE_PREFIX)} + Date.now(),
-                            String((b && b.type) || '')
-                          );
-                        }
-                      } catch (e) {}
+                        if (fr.error || !fr.result) { fail(); }
+                        else if (window.$bridge && $bridge.onImageShareResult) {
+                          $bridge.onImageShareResult(String(fr.result), $id);
+                        } else { fail(); }
+                      } catch (e) { fail(); }
                     };
+                    fr.onerror = fail;
                     fr.readAsDataURL(b);
                   })
-                  .catch(function () {});
-              } catch (e) {}
+                  .catch(fail);
+              } catch (e) { fail(); }
             })();
         """.trimIndent()
     }
 
     private fun shareFile(file: File, mime: String) {
+        // The fetch/decode behind this ran on a worker: a share
+        // that finished after the user left must not pop the
+        // chooser up over whatever they went to (same guard as
+        // the bridge file share in ShareOut.kt).
+        if (activity.isFinishing || activity.isDestroyed) return
         try {
             val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -239,7 +302,7 @@ internal class ImageActions(private val activity: MainActivity) {
     // ---- download -------------------------------------------------------------------------
 
     /** Fetches [url] and saves it into the public Download folder. */
-    private fun downloadImage(url: String) {
+    private fun downloadImage(url: String, source: WebView?) {
         // data: and blob: images have no network URL. The download pipeline already decodes them.
         // The menu has already shown "Downloading image...", so the pipeline skips its own start
         // toasts: the user sees that one and then "Saved to Download/...".
@@ -254,7 +317,9 @@ internal class ImageActions(private val activity: MainActivity) {
             return
         }
         if (trimmed.startsWith("blob:", ignoreCase = true)) {
-            val webView = activity.webViewOrNull
+            // Read in the view the image came from: a popup's blob
+            // does not exist in the main page.
+            val webView = source ?: activity.webViewOrNull
             if (webView != null) {
                 // The disposition only carries the name; the extension is fixed from the payload's MIME type.
                 val disposition = "attachment; filename=\"${SiteConfig.IMAGE_FILE_PREFIX}${System.currentTimeMillis()}\""
@@ -264,11 +329,11 @@ internal class ImageActions(private val activity: MainActivity) {
             }
             return
         }
-        activity.downloads.withStoragePermission { fetchAndSaveImage(url) }
+        activity.downloads.withStoragePermission { fetchAndSaveImage(url, source) }
     }
 
-    private fun fetchAndSaveImage(url: String) {
-        fetchImage("image-download", url) { connection, mime ->
+    private fun fetchAndSaveImage(url: String, source: WebView?) {
+        fetchImage("image-download", url, source) { connection, mime ->
             val extension = FileNames.extensionForMime(mime) ?: DEFAULT_EXTENSION
             val fileName = "${SiteConfig.IMAGE_FILE_PREFIX}${System.currentTimeMillis()}.$extension"
             var savedTarget: DownloadFolder.Target? = null
@@ -312,11 +377,12 @@ internal class ImageActions(private val activity: MainActivity) {
     private fun fetchImage(
         threadName: String,
         url: String,
+        source: WebView?,
         onImage: (connection: HttpURLConnection, mime: String) -> Unit,
     ) {
         // Both are read on the UI thread, where WebView and CookieManager are safe to use.
         val cookies = CookieManager.getInstance().getCookie(url)
-        val userAgent = activity.webViewOrNull?.settings?.userAgentString
+        val userAgent = (source ?: activity.webViewOrNull)?.settings?.userAgentString
             ?.takeIf { it.isNotEmpty() }
             ?: SiteConfig.USER_AGENT
 
@@ -385,6 +451,7 @@ internal class ImageActions(private val activity: MainActivity) {
 
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 60_000
+        const val BLOB_SHARE_TIMEOUT_MS = 30_000L
 
         /** Used when the server names no image type, as in the Java original. */
         const val DEFAULT_MIME = "image/png"

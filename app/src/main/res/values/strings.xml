@@ -66,6 +66,8 @@
     <string name="file_chooser_busy">A file picker is already open, so that attach was not started. Finish or back out of the picker, then try again</string>
     <string name="permission_waiting_full">Too many camera or microphone requests are already waiting, so that one was not started. Answer the prompt, then try again</string>
     <string name="image_no_room">Not enough room on the phone for that image, so it was stopped</string>
+    <string name="image_share_failed">That image could not be read from the page, so nothing was shared. Try again from Image actions</string>
+    <string name="image_share_waiting_full">Too many images are already being read from the page, so that share was not started</string>
 
     <!-- Update checker -->
     <string name="check_for_updates">Check for updates</string>

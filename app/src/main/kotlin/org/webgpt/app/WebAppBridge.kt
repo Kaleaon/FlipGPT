@@ -116,6 +116,24 @@ internal class WebAppBridge(
         activity.runOnUiThread { if (hostAllowed()) activity.downloads.handleBlobResult(dataUrl, id) }
     }
 
+    /** Image-share callback: the page read the blob image and delivers a data URL. */
+    @JavascriptInterface
+    fun onImageShareResult(dataUrl: String?, id: Int) {
+        if (dataUrl == null) return
+        activity.runOnUiThread {
+            if (hostAllowed()) activity.imageActions.handleBlobShareResult(dataUrl, id)
+        }
+    }
+
+    /** Image-share callback: the in-page fetch or read failed. */
+    @JavascriptInterface
+    fun onImageShareFailed(id: Int) {
+        // Gated because it changes shared image-share state. The gate runs on the UI thread.
+        activity.runOnUiThread {
+            if (hostAllowed()) activity.imageActions.handleBlobShareFailed(id)
+        }
+    }
+
     /** Blob-download callback: the in-page fetch or read failed. */
     @JavascriptInterface
     fun onBlobFailed(id: Int) {

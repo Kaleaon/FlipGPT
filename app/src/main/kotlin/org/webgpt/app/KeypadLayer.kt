@@ -1083,7 +1083,7 @@ internal class KeypadLayer(
                 result == "editable" -> showKeyboard()
                 result != null && result.startsWith("image:") -> {
                     val src = result.removePrefix("image:")
-                    if (src.isNotEmpty()) imageActions.showDialog(src)
+                    if (src.isNotEmpty()) imageActions.showDialog(src, webView)
                 }
             }
         }
@@ -7883,7 +7883,7 @@ internal class KeypadLayer(
             if (src.isNullOrEmpty()) {
                 toast(activity.getString(R.string.keypad_no_image))
             } else {
-                imageActions.showDialog(src)
+                imageActions.showDialog(src, webView)
             }
         }
     }

@@ -87,7 +87,7 @@ class MainActivity : Activity() {
     // re-attached to the replacement WebView.
     private val webClients = WebClients(this)
     internal val downloads = Downloads(this)
-    private val imageActions = ImageActions(this)
+    internal val imageActions = ImageActions(this)
 
     /** D-pad / softkey layer: keypad phones have no touch or long-press. */
     internal val keypad = KeypadLayer(this, imageActions)
@@ -766,6 +766,7 @@ class MainActivity : Activity() {
         fileChooser.release()
         webPermissions.release()
         downloads.release()
+        imageActions.release()
         keypad.shutdown()
         share.release()
         super.onDestroy()
