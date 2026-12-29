@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
@@ -351,6 +352,15 @@ internal class PopupManager(private val activity: MainActivity) {
 
             override fun onPermissionRequest(request: PermissionRequest) {
                 activity.webPermissions.handle(request)
+            }
+
+            // Same location answer as the main page
+            // (GeolocationDenial): never shared, said out loud.
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: GeolocationPermissions.Callback?,
+            ) {
+                GeolocationDenial.handle(activity, origin, callback)
             }
 
             // Same page-dialog handling as the main view (JsDialogs):

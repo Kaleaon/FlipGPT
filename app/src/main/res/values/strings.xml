@@ -107,6 +107,9 @@
     <string name="ssl_body_invalid">The security certificate for %1$s could not be checked, so FlipGPT did not load it. Choose Retry to try again, or close and try another connection.</string>
     <string name="ssl_close_window">Close this window</string>
 
+    <!-- Page asked for location: denied, and said so -->
+    <string name="geolocation_denied">This page asked for your location. FlipGPT does not share it.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>

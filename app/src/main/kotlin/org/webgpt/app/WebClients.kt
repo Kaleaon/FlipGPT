@@ -10,6 +10,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -93,6 +94,16 @@ internal class WebClients(private val activity: MainActivity) {
 
         override fun onPermissionRequest(request: PermissionRequest) {
             activity.webPermissions.handle(request)
+        }
+
+        // Location is never shared (no permission held); the page
+        // is told no at once and the user is told it asked
+        // (GeolocationDenial), instead of the silent default.
+        override fun onGeolocationPermissionsShowPrompt(
+            origin: String?,
+            callback: GeolocationPermissions.Callback?,
+        ) {
+            GeolocationDenial.handle(activity, origin, callback)
         }
 
         // Page dialogs FlipGPT's way: right softkey backs out, safe
