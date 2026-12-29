@@ -34,6 +34,10 @@
     <string name="downloads_summary">Chats, images and files FlipGPT saved are in the phone Download folder.</string>
     <string name="downloads_open">Open downloads folder</string>
     <string name="downloads_failed">Could not open the downloads folder</string>
+    <string name="keyboard_settings_title">Keyboard settings</string>
+    <string name="keyboard_settings_summary">Choose which keyboard the phone uses for typing. If keypad typing gives digits instead of letters, pick a keyboard with letter typing here, or turn on Multi-tap keypad typing above.</string>
+    <string name="keyboard_settings_open">Open keyboard settings</string>
+    <string name="keyboard_settings_failed">Could not open the keyboard settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
