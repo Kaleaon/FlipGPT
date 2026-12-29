@@ -282,6 +282,20 @@ internal class PopupManager(private val activity: MainActivity) {
                 ClientCertDenial.handle(activity, request)
             }
 
+            // Same automatic sign-in answer as the main page
+            // (LoginRequestNotice): no account used, and said so,
+            // instead of a sign-in window sitting stuck. The
+            // account and arguments the page supplied are
+            // deliberately not passed on.
+            override fun onReceivedLoginRequest(
+                view: WebView,
+                realm: String?,
+                account: String?,
+                args: String?,
+            ) {
+                LoginRequestNotice.handle(activity, view.url, realm)
+            }
+
             // Same redirect-loop answer as the main page
             // (RedirectLoopNotice): the load stops and is said so,
             // instead of a sign-in window bouncing silently; Back

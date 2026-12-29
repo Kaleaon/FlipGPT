@@ -205,6 +205,21 @@ internal class WebClients(private val activity: MainActivity) {
             ClientCertDenial.handle(activity, request)
         }
 
+        // A page asking FlipGPT to sign the user in automatically
+        // with an account on the phone used to meet the platform
+        // default, which does nothing, so sign-in just sat there.
+        // No account is used, and the user is told it asked
+        // (LoginRequestNotice). The account and arguments the page
+        // supplied are deliberately not passed on.
+        override fun onReceivedLoginRequest(
+            view: WebView,
+            realm: String?,
+            account: String?,
+            args: String?,
+        ) {
+            LoginRequestNotice.handle(activity, view.url, realm)
+        }
+
         // A page bouncing itself between addresses used to be
         // cancelled silently by the platform default, so it simply
         // never arrived. The load stops and the user is told which

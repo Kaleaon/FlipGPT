@@ -140,6 +140,10 @@
     <string name="http_error_other">%1$s would not show that page (error %2$d). Try again later, or go back.</string>
     <string name="http_error_unnamed">That page would not load (error %1$d). Try again later, or go back.</string>
 
+    <!-- Page asked for automatic sign-in with a phone account: not done, and said so -->
+    <string name="login_request_host">%1$s asked FlipGPT to sign you in automatically. FlipGPT does not do that; sign in on the page instead.</string>
+    <string name="login_request">This page asked FlipGPT to sign you in automatically. FlipGPT does not do that; sign in on the page instead.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>
