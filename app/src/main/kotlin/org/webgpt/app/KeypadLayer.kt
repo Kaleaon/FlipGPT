@@ -33,6 +33,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.WeakHashMap
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -96,6 +97,13 @@ internal class KeypadLayer(
     // boxes (Find in page) so both surfaces type the same way.
     private val handler = Handler(Looper.getMainLooper())
     private val multiTap = MultiTap.State()
+
+    // Dismiss work for native text boxes, per dialog. A dialog can
+    // hold two boxes (the HTTP sign-in prompt); each box registers
+    // its own multi-tap hand-back, and setOnDismissListener alone
+    // would keep only the last one registered.
+    private val dialogDismissWork =
+        WeakHashMap<androidx.appcompat.app.AlertDialog, MutableList<() -> Unit>>()
     private val commitPendingRunnable = Runnable { commitPending() }
 
     // Find-in-page state: the word whose matches are highlighted, and
@@ -7731,10 +7739,14 @@ internal class KeypadLayer(
     ) {
         val state = MultiTap.State(multiTap.mode)
         val commit = Runnable { MultiTap.commit(state) }
-        dialog.setOnDismissListener {
+        val dismissWork = dialogDismissWork.getOrPut(dialog) { mutableListOf() }
+        dismissWork.add {
             handler.removeCallbacks(commit)
             MultiTap.commit(state)
             multiTap.mode = state.mode
+        }
+        dialog.setOnDismissListener {
+            dialogDismissWork.remove(dialog)?.forEach { it() }
         }
         input.setOnKeyListener { _, code, event ->
             // Center/Enter submits (Find next), same as without

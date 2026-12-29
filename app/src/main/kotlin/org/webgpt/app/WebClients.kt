@@ -11,6 +11,7 @@ import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -174,6 +175,18 @@ internal class WebClients(private val activity: MainActivity) {
             }
             val signInContext = NavigationPolicy.isSignInContextUrl(view.url)
             return NavigationPolicy.decideMainFrame(url, signInContext).apply(activity, url)
+        }
+
+        // A server asking for a username and password (401) used
+        // to be cancelled silently by the platform default, leaving
+        // a bare error page. HttpAuthDialogs asks FlipGPT's way.
+        override fun onReceivedHttpAuthRequest(
+            view: WebView,
+            handler: HttpAuthHandler?,
+            host: String?,
+            realm: String?,
+        ) {
+            HttpAuthDialogs.handle(activity, handler, host, realm)
         }
 
         @Deprecated("Legacy callback for API < 23")

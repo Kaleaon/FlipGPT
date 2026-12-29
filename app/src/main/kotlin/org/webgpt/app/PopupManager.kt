@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
@@ -254,6 +255,18 @@ internal class PopupManager(private val activity: MainActivity) {
                 // blob: and about:blank popups (the share menu's window) never reach
                 // shouldOverrideUrlLoading, so this is their only attach trigger.
                 attachOnce(popup)
+            }
+
+            // Same HTTP sign-in prompt as the main page
+            // (HttpAuthDialogs): a popup hitting a 401 asks instead
+            // of sitting on the bare error.
+            override fun onReceivedHttpAuthRequest(
+                view: WebView,
+                handler: HttpAuthHandler?,
+                host: String?,
+                realm: String?,
+            ) {
+                HttpAuthDialogs.handle(activity, handler, host, realm)
             }
 
             @Deprecated("Legacy callback for API < 23")
