@@ -129,6 +129,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.wifi_settings_button)
             .setOnClickListener { openWifiSettings() }
 
+        // Away from a router the chat rides on mobile
+        // data; this is the way to that phone screen
+        // without digging through the Settings app on a
+        // keypad (see MobileNetworkSettingsLink).
+        findViewById<Button>(R.id.mobile_network_settings_button)
+            .setOnClickListener { openMobileNetworkSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -302,6 +309,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.wifi_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openMobileNetworkSettings() {
+        for (action in MobileNetworkSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No mobile network screen on this phone:
+                // fall through to the wider network
+                // settings, then the general phone
+                // settings, instead of crashing Settings.
+                Log.e(TAG, "open mobile network settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.mobile_network_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
