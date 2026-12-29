@@ -14,6 +14,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.HttpAuthHandler
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -70,6 +71,7 @@ internal class WebClients(private val activity: MainActivity) {
         offlineDialog?.dismiss()
         offlineDialog = null
         SslDialogs.dismiss()
+        SafeBrowsingDialogs.dismiss()
     }
 
     /** Installs both clients on [webView] (the initial instance or the one rebuilt after a renderer crash). */
@@ -252,6 +254,26 @@ internal class WebClients(private val activity: MainActivity) {
                     activity.webView.loadSiteUrl(retryTarget)
                 },
                 onClose = { activity.finishAffinity() },
+            )
+        }
+
+        override fun onSafeBrowsingHit(
+            view: WebView,
+            request: WebResourceRequest,
+            threatType: Int,
+            callback: SafeBrowsingResponse,
+        ) {
+            // Turned back always, explained when it is the page
+            // itself (SafeBrowsingDialogs): the default bounced a
+            // flagged link with nothing said, which on a keypad
+            // reads as the link doing nothing.
+            SafeBrowsingDialogs.handle(
+                activity, request, threatType, callback,
+                onShow = {
+                    val loadingScreen = activity.loadingScreen
+                    loadingScreen.overlay.visibility = android.view.View.GONE
+                    loadingScreen.stopLogoAnimation()
+                },
             )
         }
 

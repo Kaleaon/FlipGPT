@@ -16,6 +16,7 @@ import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -321,6 +322,19 @@ internal class PopupManager(private val activity: MainActivity) {
                         reloadMainAfterLogin(state)
                     },
                 )
+            }
+
+            override fun onSafeBrowsingHit(
+                view: WebView,
+                request: WebResourceRequest,
+                threatType: Int,
+                callback: SafeBrowsingResponse,
+            ) {
+                // Same as the main page (SafeBrowsingDialogs): a
+                // flagged sign-in hop is turned back and explained
+                // instead of bouncing silently; Back then closes
+                // the window as usual.
+                SafeBrowsingDialogs.handle(activity, request, threatType, callback)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {

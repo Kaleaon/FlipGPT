@@ -107,6 +107,13 @@
     <string name="ssl_body_invalid">The security certificate for %1$s could not be checked, so FlipGPT did not load it. Choose Retry to try again, or close and try another connection.</string>
     <string name="ssl_close_window">Close this window</string>
 
+    <!-- Safe Browsing hit: turned back, explained, never continued -->
+    <string name="safe_browsing_title">Unsafe page blocked</string>
+    <string name="safe_browsing_body_malware">%1$s is flagged as spreading harmful software, so FlipGPT did not load it and went back instead. There is no continue option.</string>
+    <string name="safe_browsing_body_phishing">%1$s is flagged as a fake sign-in page, so FlipGPT did not load it and went back instead. Do not enter your password there. There is no continue option.</string>
+    <string name="safe_browsing_body_unwanted">%1$s is flagged for unwanted software, so FlipGPT did not load it and went back instead. There is no continue option.</string>
+    <string name="safe_browsing_body_unknown">%1$s is flagged as unsafe, so FlipGPT did not load it and went back instead. There is no continue option.</string>
+
     <!-- Page asked for location: denied, and said so -->
     <string name="geolocation_denied">This page asked for your location. FlipGPT does not share it.</string>
 
