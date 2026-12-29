@@ -296,6 +296,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.tts_settings_button)
             .setOnClickListener { openTtsSettings() }
 
+        // Every chat renders inside the phone
+        // WebView, so a stale or broken provider
+        // can leave pages blank; this is the way
+        // to that screen without digging through
+        // the Settings app on a keypad (see
+        // WebViewSettingsLink).
+        findViewById<Button>(R.id.webview_settings_button)
+            .setOnClickListener { openWebViewSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -800,6 +809,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.tts_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openWebViewSettings() {
+        for (action in WebViewSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No WebView screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open WebView settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.webview_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
