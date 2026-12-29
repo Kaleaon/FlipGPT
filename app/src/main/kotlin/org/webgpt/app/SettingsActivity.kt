@@ -157,6 +157,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.display_settings_button)
             .setOnClickListener { openDisplaySettings() }
 
+        // Saved chats, downloads and the page cache fill a
+        // small phone; this is the way to see what is taking
+        // the space without digging through the Settings app
+        // on a keypad (see StorageSettingsLink).
+        findViewById<Button>(R.id.storage_settings_button)
+            .setOnClickListener { openStorageSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -392,6 +399,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.display_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openStorageSettings() {
+        for (action in StorageSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No storage screen on this phone: fall through
+                // to the next screen, instead of crashing
+                // Settings.
+                Log.e(TAG, "open storage settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.storage_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
