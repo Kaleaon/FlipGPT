@@ -193,6 +193,21 @@ internal class PopupManager(private val activity: MainActivity) {
         return true
     }
 
+    /**
+     * Recolors every popup's pre-paint background after a
+     * night-mode flip, attached or not: a popup colored at
+     * creation would otherwise flash the old mode's color on
+     * its next navigation.
+     */
+    fun applyBackgroundToAll(dark: Boolean) {
+        for (popup in views.toList()) {
+            try {
+                activity.applyWebViewBackground(popup, dark)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     fun pauseAll() {
         for (popup in views.toList()) {
             try {

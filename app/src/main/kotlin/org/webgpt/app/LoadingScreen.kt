@@ -3,12 +3,14 @@ package org.webgpt.app
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import android.view.animation.LinearInterpolator
 import android.widget.ImageView
+import androidx.core.content.ContextCompat
 import com.google.android.material.progressindicator.LinearProgressIndicator
 
 /**
@@ -27,7 +29,47 @@ internal class LoadingScreen(private val activity: MainActivity) {
 
     /** Black logo on the light background, white logo on the dark one. */
     fun updateLogoForTheme() {
-        logo.setImageResource(if (activity.isDarkMode) R.drawable.logo_white else R.drawable.logo_black)
+        updateLogoForTheme(activity.isDarkMode)
+    }
+
+    private fun updateLogoForTheme(dark: Boolean) {
+        logo.setImageResource(if (dark) R.drawable.logo_white else R.drawable.logo_black)
+    }
+
+    /**
+     * A night-mode flip while the activity survives it: the logo,
+     * the overlay background and the progress colors were all
+     * resolved from the old mode at inflation, so the white logo
+     * landed on the light overlay (and the other way round).
+     * Re-resolve each from the new mode. The overlay background
+     * is the theme's colorBackground, exactly what the layout
+     * asked for; the progress colors are the same pinned
+     * day/night pair the layout names.
+     */
+    fun updateThemeColors(dark: Boolean) {
+        updateLogoForTheme(dark)
+        val value = TypedValue()
+        if (activity.theme.resolveAttribute(
+                android.R.attr.colorBackground, value, true,
+            )
+        ) {
+            val color = when {
+                value.type in TypedValue.TYPE_FIRST_COLOR_INT..
+                    TypedValue.TYPE_LAST_COLOR_INT -> value.data
+                value.resourceId != 0 ->
+                    ContextCompat.getColor(activity, value.resourceId)
+                else -> null
+            }
+            color?.let { overlay.setBackgroundColor(it) }
+        }
+        progressBar.setIndicatorColor(
+            ContextCompat.getColor(
+                activity, R.color.loading_progress_indicator,
+            )
+        )
+        progressBar.trackColor = ContextCompat.getColor(
+            activity, R.color.loading_progress_track,
+        )
     }
 
     /**

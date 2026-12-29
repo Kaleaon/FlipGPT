@@ -106,9 +106,16 @@ class MainActivity : Activity() {
     /** Pairs the global JavaScript-timer pause with onPause/onResume. */
     private val pageTimers = PageTimers()
 
+    /** Tells a real night-mode flip from other configuration changes. */
+    private val nightFlip = NightFlip()
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Seed the tracker with the mode the first colors are
+        // painted in, so onConfigurationChanged only recolors on
+        // a genuine flip away from it.
+        nightFlip.observe(isDarkMode)
 
         installSplash()
         if (isFinishing) return
@@ -610,8 +617,13 @@ class MainActivity : Activity() {
      * which flashes on every reload, renderer rebuild and popup navigation
      * before the site's CSS paints. Only that pre-paint flash depends on it.
      */
-    internal fun applyWebViewBackground(target: WebView) {
-        target.setBackgroundColor(pageBackground)
+    internal fun applyWebViewBackground(
+        target: WebView,
+        dark: Boolean = isDarkMode,
+    ) {
+        target.setBackgroundColor(
+            if (dark) DARK_BACKGROUND else LIGHT_BACKGROUND
+        )
     }
 
     /**
@@ -621,8 +633,8 @@ class MainActivity : Activity() {
      * "black flash"). This is the reliable first defense; [ResumeSnapshot] is
      * the stronger mask on top when its PixelCopy finishes in time.
      */
-    private fun applyBackgroundColors() {
-        val color = pageBackground
+    private fun applyBackgroundColors(dark: Boolean = isDarkMode) {
+        val color = if (dark) DARK_BACKGROUND else LIGHT_BACKGROUND
         try {
             window.setBackgroundDrawable(ColorDrawable(color))
         } catch (t: Throwable) {
@@ -660,10 +672,6 @@ class MainActivity : Activity() {
 
     private fun Int.withFlag(flag: Int, enabled: Boolean): Int =
         if (enabled) this or flag else this and flag.inv()
-
-    /** The color the page itself paints behind its content, per theme. */
-    private val pageBackground: Int
-        get() = if (isDarkMode) DARK_BACKGROUND else LIGHT_BACKGROUND
 
     override fun onPause() {
         super.onPause()
@@ -744,8 +752,21 @@ class MainActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         // uiMode is in configChanges, so the activity and WebView survive a dark-mode
         // switch. Everything that was themed at creation is re-applied by hand.
-        if (::loadingScreen.isInitialized) loadingScreen.updateLogoForTheme()
-        applyBackgroundColors()
+        // The WebViews' own pre-paint backgrounds and the loading
+        // overlay were colored once, at creation: without this a
+        // flip to dark left a white flash behind every reload and
+        // popup, and the loading logo swapped onto the old mode's
+        // overlay. Only a genuine night flip needs it (NightFlip);
+        // the window and bars below are cheap and stay unconditional.
+        val dark = NightFlip.isNight(newConfig.uiMode)
+        if (nightFlip.observe(dark)) {
+            webViewOrNull?.let { applyWebViewBackground(it, dark) }
+            popups.applyBackgroundToAll(dark)
+            if (::loadingScreen.isInitialized) {
+                loadingScreen.updateThemeColors(dark)
+            }
+        }
+        applyBackgroundColors(dark)
         applySystemBarColors()
     }
 
