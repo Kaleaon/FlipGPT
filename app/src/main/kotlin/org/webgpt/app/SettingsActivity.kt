@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -112,6 +113,14 @@ class SettingsActivity : Activity() {
         checkUpdateButton.setOnClickListener { checkForUpdates() }
 
         findViewById<TextView>(R.id.about_version).text = appVersion
+
+        // One press puts the version, package, Android
+        // release and phone model on the clipboard for a
+        // bug report, instead of typing them off this
+        // screen on a keypad. Nothing about the chat or
+        // the account is part of it (see AppInfoText).
+        findViewById<Button>(R.id.copy_version_button)
+            .setOnClickListener { copyVersionInfo() }
 
         // The toggles persist on their own. This button restarts the process so
         // changes that need a fresh start (the optimize hook) take effect.
@@ -422,6 +431,36 @@ class SettingsActivity : Activity() {
             Log.e(TAG, "installer launch failed", e)
             updateStatus.text = getString(R.string.update_failed, e.message ?: "installer")
         }
+    }
+
+    private fun copyVersionInfo() {
+        val info = try {
+            packageManager.getPackageInfo(packageName, 0)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+        @Suppress("DEPRECATION")
+        val code = when {
+            info == null -> 0L
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                info.longVersionCode
+            else -> info.versionCode.toLong()
+        }
+        val text = AppInfoText.format(
+            versionName = info?.versionName,
+            versionCode = code,
+            packageName = packageName,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+        )
+        val message = if (copyText(text)) {
+            R.string.copy_version_copied
+        } else {
+            R.string.copy_version_failed
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private val appVersion: String

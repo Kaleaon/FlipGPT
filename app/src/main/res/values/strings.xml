@@ -30,6 +30,10 @@
     <string name="app_settings_summary">Permissions (camera, microphone, storage), notifications and storage for FlipGPT in the phone settings. Use this if a permission was refused and FlipGPT no longer asks.</string>
     <string name="app_settings_open">Open phone app settings</string>
     <string name="app_settings_failed">Could not open the phone app settings</string>
+    <string name="copy_version_button">Copy version info</string>
+    <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
+    <string name="copy_version_copied">Version info copied — paste it into your report</string>
+    <string name="copy_version_failed">Could not copy the version info</string>
     <string name="webview_restart_required">Restart required to apply the new WebView</string>
     <string name="webview_pick_another">Select another WebView implementation to stop the crashes</string>
 
