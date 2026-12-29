@@ -143,6 +143,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.bluetooth_settings_button)
             .setOnClickListener { openBluetoothSettings() }
 
+        // Voice mode, reading aloud and the reply-finished
+        // buzz depend on the phone sound settings; this is
+        // the way there without digging through the Settings
+        // app on a keypad (see SoundSettingsLink).
+        findViewById<Button>(R.id.sound_settings_button)
+            .setOnClickListener { openSoundSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -348,6 +355,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.bluetooth_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openSoundSettings() {
+        for (action in SoundSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No sound screen on this phone: fall through
+                // to the general phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open sound settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.sound_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
