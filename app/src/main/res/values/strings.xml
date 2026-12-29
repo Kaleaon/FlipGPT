@@ -98,6 +98,10 @@
     <string name="device_info_settings_summary">The Android version, build and model a bug report asks for are on this phone screen. Check them here, then come back.</string>
     <string name="device_info_settings_open">Open about phone settings</string>
     <string name="device_info_settings_failed">Could not open the about phone settings</string>
+    <string name="airplane_mode_settings_title">Airplane mode settings</string>
+    <string name="airplane_mode_settings_summary">Airplane mode left on means no chat at all, and it looks like the page is broken. Check the switch here, then come back and reload.</string>
+    <string name="airplane_mode_settings_open">Open airplane mode settings</string>
+    <string name="airplane_mode_settings_failed">Could not open the airplane mode settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
