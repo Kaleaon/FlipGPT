@@ -66,6 +66,10 @@
     <string name="accessibility_settings_summary">Large text, magnification and the speech voice are phone-wide switches behind bigger page text and replies read aloud. Adjust them here, then come back.</string>
     <string name="accessibility_settings_open">Open accessibility settings</string>
     <string name="accessibility_settings_failed">Could not open the accessibility settings</string>
+    <string name="battery_settings_title">Battery settings</string>
+    <string name="battery_settings_summary">Keep screen on, voice mode and long replies draw on a small battery, and battery saver can slow the page. Check the charge and saver here, then come back.</string>
+    <string name="battery_settings_open">Open battery settings</string>
+    <string name="battery_settings_failed">Could not open the battery settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
