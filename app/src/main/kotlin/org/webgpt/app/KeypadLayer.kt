@@ -168,6 +168,64 @@ internal class KeypadLayer(
             handleTextKey(event)
             return true
         }
+        // Headset / media keys drive Read aloud while a reading
+        // exists (see MediaKeys): the button a listener already
+        // has in hand, instead of opening the menu over the
+        // interruption. With no reading they fall through
+        // untouched, keeping the phone's own meaning. Key-up is
+        // consumed too, so the WebView never sees half a press;
+        // repeats are dropped, one press one action.
+        if (MediaKeys.isMediaKey(code)) {
+            val state = when {
+                pausedReading -> MediaKeys.State.PAUSED
+                speaking -> MediaKeys.State.SPEAKING
+                pendingRead != null -> MediaKeys.State.PENDING
+                else -> MediaKeys.State.IDLE
+            }
+            val mediaAction = MediaKeys.action(code, state)
+                ?: return false
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                event.repeatCount == 0
+            ) {
+                when (mediaAction) {
+                    MediaKeys.Action.PAUSE,
+                    MediaKeys.Action.RESUME,
+                    MediaKeys.Action.TOGGLE -> pauseOrResumeReading()
+                    MediaKeys.Action.STOP -> {
+                        stopReading()
+                        toast(
+                            activity.getString(
+                                R.string.keypad_reading_stopped
+                            )
+                        )
+                    }
+                    // A reading paused before the voice was ready
+                    // holds raw text, no parts to skip between.
+                    MediaKeys.Action.SKIP_FORWARD ->
+                        if (pausedText != null) {
+                            toast(
+                                activity.getString(
+                                    R.string.keypad_reading_not_started
+                                )
+                            )
+                        } else {
+                            skipReadingBy(1)
+                        }
+                    MediaKeys.Action.SKIP_BACK ->
+                        if (pausedText != null) {
+                            toast(
+                                activity.getString(
+                                    R.string.keypad_reading_not_started
+                                )
+                            )
+                        } else {
+                            skipReadingBy(-1)
+                        }
+                    MediaKeys.Action.NONE -> Unit
+                }
+            }
+            return true
+        }
         // Volume keys scroll only when opted in (menu or Settings), and never
         // while Read aloud is speaking — then they must stay volume
         // keys, so the voice can be turned up or down. Otherwise
