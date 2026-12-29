@@ -21,6 +21,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AlertDialog
@@ -220,6 +221,19 @@ internal class WebClients(private val activity: MainActivity) {
                 loadingScreen.overlay.visibility = android.view.View.GONE
                 loadingScreen.stopLogoAnimation()
             }
+        }
+
+        // A load the site itself answered with an HTTP error
+        // (404, 403, 500...) used to render the server's bare
+        // error page with nothing said. Explained by toast, page
+        // left as sent (HttpErrorNotice); main frame only, so API
+        // failures never toast over a working chat.
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            HttpErrorNotice.handle(activity, request, errorResponse)
         }
 
         @Deprecated("Legacy callback for API < 23")

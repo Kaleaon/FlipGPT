@@ -23,6 +23,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -291,6 +292,17 @@ internal class PopupManager(private val activity: MainActivity) {
                 continueMsg: Message?,
             ) {
                 RedirectLoopNotice.handle(activity, view?.url, cancelMsg)
+            }
+
+            // Same HTTP-error explanation as the main page
+            // (HttpErrorNotice): a sign-in window the site
+            // answered 403/500 says so instead of bouncing bare.
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse,
+            ) {
+                HttpErrorNotice.handle(activity, request, errorResponse)
             }
 
             @Deprecated("Legacy callback for API < 23")

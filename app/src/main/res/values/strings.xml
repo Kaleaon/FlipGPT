@@ -131,6 +131,15 @@
     <string name="redirect_loop_host">%1$s kept sending this page around in circles, so FlipGPT stopped loading it. Try again later, or go back.</string>
     <string name="redirect_loop">This page kept sending itself around in circles, so FlipGPT stopped loading it. Try again later, or go back.</string>
 
+    <!-- Site answered the page load with an HTTP error: explained, page left as sent -->
+    <string name="http_error_not_found">%1$s says that page is not there (error %2$d). Check the address, or go back.</string>
+    <string name="http_error_refused">%1$s refused to show that page (error %2$d). It may need sign-in, or it may be blocking this phone.</string>
+    <string name="http_error_gone">%1$s says that page is gone for good (error %2$d).</string>
+    <string name="http_error_too_many">%1$s is asking FlipGPT to slow down (error %2$d). Wait a bit, then try again.</string>
+    <string name="http_error_server">%1$s hit a problem on its side (error %2$d). Try again later, or go back.</string>
+    <string name="http_error_other">%1$s would not show that page (error %2$d). Try again later, or go back.</string>
+    <string name="http_error_unnamed">That page would not load (error %1$d). Try again later, or go back.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>
