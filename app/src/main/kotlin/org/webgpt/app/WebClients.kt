@@ -168,6 +168,16 @@ internal class WebClients(private val activity: MainActivity) {
             // internal pages load in the popup, external hosts go to the browser.
             return activity.popups.create(resultMsg)
         }
+
+        // A page asking to close the main window used to meet
+        // the platform default, which does nothing, so a page
+        // that thought it had closed just sat there. The window
+        // stays open — leaving is the user's call — and the
+        // user is told it asked (CloseWindowNotice). A popup
+        // asking to close itself is closed in PopupManager.
+        override fun onCloseWindow(window: WebView?) {
+            CloseWindowNotice.handle(activity, window?.url)
+        }
     }
 
     private fun viewClient() = object : WebViewClient() {

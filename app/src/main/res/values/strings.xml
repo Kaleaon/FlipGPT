@@ -144,6 +144,10 @@
     <string name="login_request_host">%1$s asked FlipGPT to sign you in automatically. FlipGPT does not do that; sign in on the page instead.</string>
     <string name="login_request">This page asked FlipGPT to sign you in automatically. FlipGPT does not do that; sign in on the page instead.</string>
 
+    <!-- Page asked to close the main window: kept open, and said so -->
+    <string name="close_window_host">%1$s asked FlipGPT to close this window. It was kept open; leave with Back when you are ready.</string>
+    <string name="close_window">This page asked FlipGPT to close this window. It was kept open; leave with Back when you are ready.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>
