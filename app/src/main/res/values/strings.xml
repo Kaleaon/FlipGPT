@@ -86,6 +86,10 @@
     <string name="language_settings_summary">The phone language steers the page, keyboard suggestions and the voice that reads replies aloud. Change it here, then come back.</string>
     <string name="language_settings_open">Open language settings</string>
     <string name="language_settings_failed">Could not open the language settings</string>
+    <string name="security_settings_title">Security settings</string>
+    <string name="security_settings_summary">FlipGPT stays signed in, so the screen lock guards your chat, and the permission to install updates sits on this phone screen. Check them here, then come back.</string>
+    <string name="security_settings_open">Open security settings</string>
+    <string name="security_settings_failed">Could not open the security settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

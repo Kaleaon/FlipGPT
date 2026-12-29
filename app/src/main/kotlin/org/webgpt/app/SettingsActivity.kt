@@ -210,6 +210,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.language_settings_button)
             .setOnClickListener { openLanguageSettings() }
 
+        // FlipGPT stays signed in, so the screen lock is
+        // what guards the chat, and the install-updates
+        // permission lives on the same phone screen;
+        // this is the way there without digging through
+        // the Settings app on a keypad (see
+        // SecuritySettingsLink).
+        findViewById<Button>(R.id.security_settings_button)
+            .setOnClickListener { openSecuritySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -557,6 +566,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.language_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openSecuritySettings() {
+        for (action in SecuritySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No security screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open security settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.security_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
