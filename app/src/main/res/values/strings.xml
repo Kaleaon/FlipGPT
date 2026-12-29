@@ -54,6 +54,10 @@
     <string name="sound_settings_summary">Voice mode, reading replies aloud and the buzz when a reply finishes follow the phone volume and vibration. Adjust them here, then come back.</string>
     <string name="sound_settings_open">Open sound settings</string>
     <string name="sound_settings_failed">Could not open the sound settings</string>
+    <string name="display_settings_title">Display settings</string>
+    <string name="display_settings_summary">Brightness and how soon the screen sleeps decide whether a long reply stays readable. Adjust them here, then come back.</string>
+    <string name="display_settings_open">Open display settings</string>
+    <string name="display_settings_failed">Could not open the display settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

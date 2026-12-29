@@ -150,6 +150,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.sound_settings_button)
             .setOnClickListener { openSoundSettings() }
 
+        // Brightness and how soon the screen sleeps decide
+        // whether a long reply stays readable; this is the
+        // way there without digging through the Settings
+        // app on a keypad (see DisplaySettingsLink).
+        findViewById<Button>(R.id.display_settings_button)
+            .setOnClickListener { openDisplaySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -370,6 +377,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.sound_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDisplaySettings() {
+        for (action in DisplaySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No display screen on this phone: fall through
+                // to the general phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open display settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.display_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
