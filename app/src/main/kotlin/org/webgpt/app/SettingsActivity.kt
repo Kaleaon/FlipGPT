@@ -194,6 +194,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.date_time_settings_button)
             .setOnClickListener { openDateTimeSettings() }
 
+        // Whether location is on at all is a phone-wide
+        // switch a page request cannot change; this is
+        // the way to that phone screen without digging
+        // through the Settings app on a keypad (see
+        // LocationSettingsLink).
+        findViewById<Button>(R.id.location_settings_button)
+            .setOnClickListener { openLocationSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -511,6 +519,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.date_time_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openLocationSettings() {
+        for (action in LocationSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No location screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open location settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.location_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

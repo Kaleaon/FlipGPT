@@ -78,6 +78,10 @@
     <string name="date_time_settings_summary">A wrong clock or time zone can break sign-in and secure connections. Check them here, then come back.</string>
     <string name="date_time_settings_open">Open date and time settings</string>
     <string name="date_time_settings_failed">Could not open the date and time settings</string>
+    <string name="location_settings_title">Location settings</string>
+    <string name="location_settings_summary">A page can ask where the phone is, but whether location is on at all is decided on this phone screen. Adjust it here, then come back.</string>
+    <string name="location_settings_open">Open location settings</string>
+    <string name="location_settings_failed">Could not open the location settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
