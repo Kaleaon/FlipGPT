@@ -315,6 +315,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.autofill_settings_button)
             .setOnClickListener { openAutofillSettings() }
 
+        // A link in a reply opens in the phone
+        // default browser, so a wrong default (or
+        // a chooser every time) is fixed on the
+        // default apps screen; this is the way
+        // there without digging through the
+        // Settings app on a keypad (see
+        // DefaultAppsSettingsLink).
+        findViewById<Button>(R.id.default_apps_settings_button)
+            .setOnClickListener { openDefaultAppsSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -851,6 +861,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.autofill_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDefaultAppsSettings() {
+        for (action in DefaultAppsSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No default apps screen on this
+                // phone: fall through to the general
+                // phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open default apps settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.default_apps_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

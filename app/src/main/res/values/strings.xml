@@ -134,6 +134,10 @@
     <string name="autofill_settings_summary">Signing in means typing an email and password on a keypad. If they are not remembered, check which autofill service the phone uses here.</string>
     <string name="autofill_settings_open">Open autofill settings</string>
     <string name="autofill_settings_failed">Could not open the autofill settings</string>
+    <string name="default_apps_settings_title">Default apps settings</string>
+    <string name="default_apps_settings_summary">Links in a reply open in the phone default browser. If the wrong app opens, or a chooser appears every time, change the defaults here.</string>
+    <string name="default_apps_settings_open">Open default apps settings</string>
+    <string name="default_apps_settings_failed">Could not open the default apps settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
