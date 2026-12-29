@@ -685,6 +685,21 @@ class MainActivity : Activity() {
         keypad.startReplyWatch()
     }
 
+    /**
+     * The system asking for memory back (low-memory Go phones do
+     * this before killing apps): drop the WebView resource cache
+     * held in RAM, which is the large thing that can go without
+     * losing the conversation — page, history and draft stay,
+     * and the disk cache is kept so refetches stay local. The
+     * cache is per-application, so one view answering covers the
+     * popups too (MemoryTrim decides which levels are worth it).
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!MemoryTrim.shouldClearRamCache(level)) return
+        (webViewOrNull ?: popups.topPopup())?.clearCache(false)
+    }
+
     /** Persists the back/forward list so [restoreWebViewState] can reopen the conversation. */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
