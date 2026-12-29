@@ -122,6 +122,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.keyboard_settings_button)
             .setOnClickListener { openKeyboardSettings() }
 
+        // ChatGPT is a web page: with no connection there
+        // is no chat, and reconnecting meant digging
+        // through the phone Settings app on a keypad
+        // (see WifiSettingsLink for the fallback order).
+        findViewById<Button>(R.id.wifi_settings_button)
+            .setOnClickListener { openWifiSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -279,6 +286,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.keyboard_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openWifiSettings() {
+        for (action in WifiSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No Wi-Fi screen on this phone: fall
+                // through to the wider network settings,
+                // then the general phone settings, instead
+                // of crashing Settings.
+                Log.e(TAG, "open Wi-Fi settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.wifi_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

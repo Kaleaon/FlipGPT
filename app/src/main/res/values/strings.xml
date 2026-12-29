@@ -38,6 +38,10 @@
     <string name="keyboard_settings_summary">Choose which keyboard the phone uses for typing. If keypad typing gives digits instead of letters, pick a keyboard with letter typing here, or turn on Multi-tap keypad typing above.</string>
     <string name="keyboard_settings_open">Open keyboard settings</string>
     <string name="keyboard_settings_failed">Could not open the keyboard settings</string>
+    <string name="wifi_settings_title">Wi-Fi settings</string>
+    <string name="wifi_settings_summary">ChatGPT needs a connection. If a chat will not load, check Wi-Fi is on and connected here, then come back and reload.</string>
+    <string name="wifi_settings_open">Open Wi-Fi settings</string>
+    <string name="wifi_settings_failed">Could not open the Wi-Fi settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
