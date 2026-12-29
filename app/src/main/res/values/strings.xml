@@ -26,6 +26,10 @@
     <string name="volume_scroll_summary">Volume Up and Down scroll the page at the Scroll amount step instead of changing volume — handy for reading a long reply. While Read message aloud is speaking the keys change volume again. Applies immediately.</string>
     <string name="screen_privacy_title">Hide chat in screenshots</string>
     <string name="screen_privacy_summary">Blocks screenshots and screen recording, and blanks FlipGPT in the recent-apps list, so an open chat does not show in either. Off by default, so screenshots still work for bug reports. Applies immediately.</string>
+    <string name="app_settings_title">Phone app settings</string>
+    <string name="app_settings_summary">Permissions (camera, microphone, storage), notifications and storage for FlipGPT in the phone settings. Use this if a permission was refused and FlipGPT no longer asks.</string>
+    <string name="app_settings_open">Open phone app settings</string>
+    <string name="app_settings_failed">Could not open the phone app settings</string>
     <string name="webview_restart_required">Restart required to apply the new WebView</string>
     <string name="webview_pick_another">Select another WebView implementation to stop the crashes</string>
 

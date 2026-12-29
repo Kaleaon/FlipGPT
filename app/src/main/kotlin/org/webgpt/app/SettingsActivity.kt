@@ -2,6 +2,9 @@ package org.webgpt.app
 
 import android.app.Activity
 import android.content.DialogInterface
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
@@ -95,6 +98,14 @@ class SettingsActivity : Activity() {
             "Hide chat in screenshots",
         ) { checked -> applyScreenPrivacy(checked) }
 
+        // Straight to FlipGPT's page in the phone settings:
+        // the only place a permission refused for good
+        // (camera, microphone, storage) can be granted
+        // after all, and a long dig through the phone
+        // Settings app list on a keypad without this.
+        findViewById<Button>(R.id.app_settings_button)
+            .setOnClickListener { openAppSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -187,6 +198,25 @@ class SettingsActivity : Activity() {
             ScreenPrivacy.Action.CLEAR ->
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             ScreenPrivacy.Action.NONE -> Unit
+        }
+    }
+
+    private fun openAppSettings() {
+        val uri = AppSettingsLink.packageUri(packageName)
+        if (uri == null) {
+            Toast.makeText(this, R.string.app_settings_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(uri)),
+            )
+        } catch (e: Exception) {
+            // A phone with no app-settings screen (or one
+            // that refuses the jump) must not crash Settings;
+            // say so and stay here.
+            Log.e(TAG, "app settings failed", e)
+            Toast.makeText(this, R.string.app_settings_failed, Toast.LENGTH_LONG).show()
         }
     }
 
