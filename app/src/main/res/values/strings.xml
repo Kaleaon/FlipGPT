@@ -110,6 +110,10 @@
     <string name="captioning_settings_summary">A spoken or video reply is only as readable as the captions under it. Set caption size and style here, then come back.</string>
     <string name="captioning_settings_open">Open caption settings</string>
     <string name="captioning_settings_failed">Could not open the caption settings</string>
+    <string name="vpn_settings_title">VPN settings</string>
+    <string name="vpn_settings_summary">A VPN left on, or one that has dropped, can stop chats loading while everything else looks fine. Check it here, then come back and reload.</string>
+    <string name="vpn_settings_open">Open VPN settings</string>
+    <string name="vpn_settings_failed">Could not open the VPN settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

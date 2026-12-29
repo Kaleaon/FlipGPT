@@ -260,6 +260,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.captioning_settings_button)
             .setOnClickListener { openCaptioningSettings() }
 
+        // A VPN left on (or dropped) can stop
+        // chats loading; this is the way to its
+        // switch without digging through the
+        // Settings app on a keypad (see
+        // VpnSettingsLink).
+        findViewById<Button>(R.id.vpn_settings_button)
+            .setOnClickListener { openVpnSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -699,6 +707,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.captioning_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openVpnSettings() {
+        for (action in VpnSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No VPN screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open VPN settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.vpn_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
