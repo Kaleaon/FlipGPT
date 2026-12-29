@@ -1,8 +1,10 @@
 package org.webgpt.app
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import java.util.Locale
 
@@ -65,7 +67,25 @@ internal fun Context.openInBrowser(url: String) {
         return
     }
     try {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        // FlipGPT itself now answers for chatgpt.com links, so a
+        // plain VIEW of one could land straight back here when
+        // the user asked for the browser (and made FlipGPT their
+        // default for those links). For a site address, offer
+        // the chooser with FlipGPT left out of it; every other
+        // address keeps the ordinary default-app route.
+        val intent = if (
+            IncomingLink.target(url) != null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+        ) {
+            Intent.createChooser(view, null).putExtra(
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                arrayOf(ComponentName(this, MainActivity::class.java)),
+            )
+        } else {
+            view
+        }
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         Toast.makeText(this, R.string.external_open_no_app, Toast.LENGTH_SHORT).show()
     }

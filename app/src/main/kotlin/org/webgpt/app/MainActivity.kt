@@ -165,8 +165,14 @@ class MainActivity : Activity() {
                 intent?.action == Intent.ACTION_SEND_MULTIPLE ||
                 intent?.action == Intent.ACTION_PROCESS_TEXT
             preserveLastChatOnHome = shareIntent
+            // A ChatGPT link tapped in another app opens that
+            // chat/share here instead of the remembered one
+            // (IncomingLink decides what may load).
+            val incoming = IncomingLink.target(
+                intent?.action, intent?.dataString,
+            )
             webView.loadSiteUrl(
-                LastChat.launchTarget(
+                incoming ?: LastChat.launchTarget(
                     appPrefs.getString(App.PREF_LAST_CHAT, null),
                     appPrefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true),
                     shareIntent,
@@ -456,7 +462,30 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (openIncomingLink(intent)) return
         share.handleShareIntent(intent)
+    }
+
+    /**
+     * A ChatGPT link tapped in another app while FlipGPT is
+     * already running: load it in the main page, in front. Any
+     * popup (a half-done sign-in included) and any fullscreen
+     * video close first — the user just chose this link over
+     * whatever was on screen, and loading behind either would
+     * strand it. Back still returns through WebView history.
+     */
+    private fun openIncomingLink(intent: Intent): Boolean {
+        val target = IncomingLink.target(
+            intent.action, intent.dataString,
+        ) ?: return false
+        val view = webViewOrNull ?: return false
+        hideFullscreen()
+        while (popups.closeTop()) {
+            // Close every popup on screen, newest first.
+        }
+        view.loadSiteUrl(target)
+        view.requestFocus()
+        return true
     }
 
     override fun onStop() {

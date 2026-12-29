@@ -130,6 +130,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- ChatGPT links tapped in other apps may open here
+                 instead of the touch-first browser page. Not
+                 autoVerify: FlipGPT cannot prove it owns the
+                 domain, so Android asks the user, who may make
+                 it the default. IncomingLink decides which
+                 addresses actually load (chat/share/GPT/home);
+                 anything else falls back to an ordinary launch. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="chatgpt.com" />
+            </intent-filter>
         </activity>
 
         <!--
