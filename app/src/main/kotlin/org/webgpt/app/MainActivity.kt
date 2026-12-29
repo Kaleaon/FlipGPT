@@ -13,6 +13,9 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -768,6 +771,55 @@ class MainActivity : Activity() {
         }
         applyBackgroundColors(dark)
         applySystemBarColors()
+    }
+
+    /**
+     * The system's keyboard-shortcut helper used to list only the
+     * platform defaults, none of FlipGPT's own keys — on a keypad
+     * phone those keys are the whole interface, so the helper now
+     * names them (see KeyboardShortcuts for the exact list, which
+     * is only what the key layer already binds). The helper and
+     * its types arrived in API 24; older phones never call this.
+     */
+    @SuppressLint("NewApi")
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val items = KeyboardShortcuts.entries.map { entry ->
+            KeyboardShortcutInfo(
+                getString(shortcutLabelRes(entry.kind)),
+                entry.keyCode,
+                if (entry.shift) KeyEvent.META_SHIFT_ON else 0,
+            )
+        }
+        data.add(KeyboardShortcutGroup(getString(R.string.app_name), items))
+    }
+
+    private fun shortcutLabelRes(kind: KeyboardShortcuts.Kind): Int = when (kind) {
+        KeyboardShortcuts.Kind.OPEN_MENU -> R.string.shortcut_open_menu
+        KeyboardShortcuts.Kind.BACK -> R.string.shortcut_back
+        KeyboardShortcuts.Kind.FIND_IN_PAGE -> R.string.keypad_menu_find
+        KeyboardShortcuts.Kind.VOICE -> R.string.keypad_menu_voice
+        KeyboardShortcuts.Kind.FORWARD -> R.string.keypad_menu_forward
+        KeyboardShortcuts.Kind.SCROLL_UP -> R.string.shortcut_scroll_up
+        KeyboardShortcuts.Kind.SCROLL_DOWN -> R.string.shortcut_scroll_down
+        KeyboardShortcuts.Kind.PREVIOUS_HIGHLIGHT ->
+            R.string.shortcut_previous_highlight
+        KeyboardShortcuts.Kind.NEXT_HIGHLIGHT -> R.string.shortcut_next_highlight
+        KeyboardShortcuts.Kind.ACTIVATE_HIGHLIGHT ->
+            R.string.shortcut_activate_highlight
+        KeyboardShortcuts.Kind.PAGE_UP -> R.string.shortcut_page_up
+        KeyboardShortcuts.Kind.PAGE_DOWN -> R.string.shortcut_page_down
+        KeyboardShortcuts.Kind.JUMP_TO_TOP -> R.string.keypad_menu_top
+        KeyboardShortcuts.Kind.JUMP_TO_LATEST -> R.string.keypad_menu_latest
+        KeyboardShortcuts.Kind.NEXT_HIGHLIGHT_TAB ->
+            R.string.shortcut_next_highlight
+        KeyboardShortcuts.Kind.PREVIOUS_HIGHLIGHT_TAB ->
+            R.string.shortcut_previous_highlight
     }
 
     /** D-pad/softkeys first; everything else (typing) falls through. */
