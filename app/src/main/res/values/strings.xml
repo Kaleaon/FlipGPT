@@ -990,7 +990,6 @@
     <string name="keypad_reading_not_started">Reading has not started yet — give the voice a moment, then skip</string>
     <string name="keypad_no_reply_read">No reply on this page to read yet</string>
     <string name="keypad_reading">Reading aloud — menu, then Stop reading, cuts it off</string>
-    <string name="keypad_reading_stopped">Reading stopped</string>
     <string name="keypad_read_unavailable">No speech voice is available on this phone</string>
     <string name="keypad_menu_regenerate">Regenerate reply</string>
     <string name="keypad_regenerate_started">Asking for a fresh reply…</string>
