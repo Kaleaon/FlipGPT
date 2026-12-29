@@ -325,6 +325,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.default_apps_settings_button)
             .setOnClickListener { openDefaultAppsSettings() }
 
+        // Print chat hands the conversation to
+        // the phone print service, so a printer
+        // service left off leaves nothing to
+        // print to; this is the way to that
+        // screen without digging through the
+        // Settings app on a keypad (see
+        // PrintSettingsLink).
+        findViewById<Button>(R.id.print_settings_button)
+            .setOnClickListener { openPrintSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -877,6 +887,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.default_apps_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openPrintSettings() {
+        for (action in PrintSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No printing screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open printing settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.print_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

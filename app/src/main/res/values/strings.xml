@@ -138,6 +138,10 @@
     <string name="default_apps_settings_summary">Links in a reply open in the phone default browser. If the wrong app opens, or a chooser appears every time, change the defaults here.</string>
     <string name="default_apps_settings_open">Open default apps settings</string>
     <string name="default_apps_settings_failed">Could not open the default apps settings</string>
+    <string name="print_settings_title">Printing settings</string>
+    <string name="print_settings_summary">Print chat uses the phone print service. If no printer is offered, turn a print service on here, then come back and print again.</string>
+    <string name="print_settings_open">Open printing settings</string>
+    <string name="print_settings_failed">Could not open the printing settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
