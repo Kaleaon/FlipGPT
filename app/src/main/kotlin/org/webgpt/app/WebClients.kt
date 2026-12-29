@@ -1,5 +1,6 @@
 package org.webgpt.app
 
+import android.app.ActivityManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
@@ -45,6 +46,39 @@ internal class WebClients(private val activity: MainActivity) {
 
     /** True from a recovery reload until a page finishes, so a page that keeps killing the renderer cannot loop. */
     private var recoveryReloadPending = false
+
+    /**
+     * The Recents label last handed to the system, so a page
+     * re-reporting the same title (the single-page app does,
+     * often) does not keep re-setting it. Written on the UI
+     * thread only, like [lastSiteUrl].
+     */
+    private var lastTaskLabel: String? = null
+
+    /**
+     * Names the task after the chat on screen (see [TaskLabel]),
+     * so Recents tells chats apart instead of showing the app
+     * name alone. Main page only: this client never serves a
+     * popup, so a sign-in page cannot rename the task.
+     */
+    private fun showTaskLabel(pageTitle: String?) {
+        val label = TaskLabel.labelFor(
+            pageTitle,
+            activity.getString(R.string.app_name),
+        )
+        if (label == lastTaskLabel) return
+        lastTaskLabel = label
+        val description =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ActivityManager.TaskDescription.Builder()
+                    .setLabel(label)
+                    .build()
+            } else {
+                @Suppress("DEPRECATION")
+                ActivityManager.TaskDescription(label)
+            }
+        activity.setTaskDescription(description)
+    }
 
     private fun rememberSiteUrl(url: String?) {
         if (url != null && NavigationPolicy.isLoginFinishedUrl(url)) lastSiteUrl = url
@@ -96,6 +130,13 @@ internal class WebClients(private val activity: MainActivity) {
 
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             activity.loadingScreen.onPageProgress(newProgress.coerceIn(0, 100))
+        }
+
+        // The page title is the chat's name; without this the
+        // task in Recents is always just "FlipGPT" and chats
+        // cannot be told apart there (TaskLabel tidies it).
+        override fun onReceivedTitle(view: WebView, title: String?) {
+            showTaskLabel(title)
         }
 
         override fun onPermissionRequest(request: PermissionRequest) {
