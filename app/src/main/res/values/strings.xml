@@ -74,6 +74,10 @@
     <string name="notification_settings_summary">Whether FlipGPT may alert at all, and whether an alert buzzes, sounds or stays silent, is decided on this phone screen. Adjust it here, then come back.</string>
     <string name="notification_settings_open">Open notification settings</string>
     <string name="notification_settings_failed">Could not open the notification settings</string>
+    <string name="date_time_settings_title">Date and time settings</string>
+    <string name="date_time_settings_summary">A wrong clock or time zone can break sign-in and secure connections. Check them here, then come back.</string>
+    <string name="date_time_settings_open">Open date and time settings</string>
+    <string name="date_time_settings_failed">Could not open the date and time settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
