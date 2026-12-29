@@ -19,6 +19,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AlertDialog
@@ -108,6 +109,20 @@ internal class PopupManager(private val activity: MainActivity) {
             cacheMode = mainView.settings.cacheMode
             allowFileAccess = false
             allowContentAccess = false
+            // Same explicit security posture as the main page
+            // instead of platform defaults, which shift with
+            // targetSdk: Safe Browsing on, and no http://
+            // subresources inside the HTTPS sign-in chain.
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                safeBrowsingEnabled = true
+            }
+            // Same viewport handling as the main page, so a
+            // sign-in popup lays out for the phone width and
+            // opens fitted to the screen instead of at a
+            // desktop width the keypad then has to pan across.
+            useWideViewPort = true
+            loadWithOverviewMode = true
         }
         // Same Hide page scroll bars choice as the main page.
         popup.isVerticalScrollBarEnabled =
