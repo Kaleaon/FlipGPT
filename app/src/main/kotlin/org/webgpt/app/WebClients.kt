@@ -6,6 +6,7 @@ import android.net.http.SslError
 import android.os.Build
 import android.os.Message
 import android.util.Log
+import android.webkit.ClientCertRequest
 import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -190,6 +191,17 @@ internal class WebClients(private val activity: MainActivity) {
             realm: String?,
         ) {
             HttpAuthDialogs.handle(activity, handler, host, realm)
+        }
+
+        // A server asking for a client certificate used to be
+        // cancelled silently by the platform default, so the page
+        // simply failed. No certificate is sent, and the user is
+        // told it asked (ClientCertDenial).
+        override fun onReceivedClientCertRequest(
+            view: WebView,
+            request: ClientCertRequest?,
+        ) {
+            ClientCertDenial.handle(activity, request)
         }
 
         @Deprecated("Legacy callback for API < 23")

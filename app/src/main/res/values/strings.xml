@@ -123,6 +123,10 @@
     <!-- Page asked for location: denied, and said so -->
     <string name="geolocation_denied">This page asked for your location. FlipGPT does not share it.</string>
 
+    <!-- Server asked for a client certificate: none sent, and said so -->
+    <string name="client_cert_denied_host">%1$s asked FlipGPT to prove who you are with a certificate. FlipGPT does not send one.</string>
+    <string name="client_cert_denied">A server asked FlipGPT to prove who you are with a certificate. FlipGPT does not send one.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>

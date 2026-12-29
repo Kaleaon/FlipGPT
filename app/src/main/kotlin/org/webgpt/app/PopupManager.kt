@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Message
 import android.util.Log
 import android.view.ViewGroup
+import android.webkit.ClientCertRequest
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -268,6 +269,16 @@ internal class PopupManager(private val activity: MainActivity) {
                 realm: String?,
             ) {
                 HttpAuthDialogs.handle(activity, handler, host, realm)
+            }
+
+            // Same client-certificate answer as the main page
+            // (ClientCertDenial): none sent, and said so, instead
+            // of the silent default cancellation.
+            override fun onReceivedClientCertRequest(
+                view: WebView,
+                request: ClientCertRequest?,
+            ) {
+                ClientCertDenial.handle(activity, request)
             }
 
             @Deprecated("Legacy callback for API < 23")
