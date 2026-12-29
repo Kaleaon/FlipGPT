@@ -305,6 +305,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.webview_settings_button)
             .setOnClickListener { openWebViewSettings() }
 
+        // Signing in means typing an email and
+        // password on a keypad, so which autofill
+        // service the phone uses decides whether
+        // they are remembered; this is the way to
+        // that screen without digging through the
+        // Settings app on a keypad (see
+        // AutofillSettingsLink).
+        findViewById<Button>(R.id.autofill_settings_button)
+            .setOnClickListener { openAutofillSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -825,6 +835,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.webview_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAutofillSettings() {
+        for (action in AutofillSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No autofill screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open autofill settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.autofill_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
