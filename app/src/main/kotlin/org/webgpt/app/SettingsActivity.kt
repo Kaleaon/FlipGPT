@@ -335,6 +335,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.print_settings_button)
             .setOnClickListener { openPrintSettings() }
 
+        // Self-update needs FlipGPT allowed to
+        // install unknown apps; this is the way
+        // to that switch outside an update,
+        // without digging through the Settings
+        // app on a keypad (see
+        // UnknownAppsSettingsLink).
+        findViewById<Button>(R.id.unknown_apps_settings_button)
+            .setOnClickListener { openUnknownAppsSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -903,6 +912,32 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.print_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openUnknownAppsSettings() {
+        for (action in UnknownAppsSettingsLink.actions()) {
+            try {
+                val intent = Intent(action)
+                if (action ==
+                    UnknownAppsSettingsLink
+                        .ACTION_MANAGE_UNKNOWN_APP_SOURCES
+                ) {
+                    // Name FlipGPT itself, so this
+                    // lands on FlipGPT's own switch
+                    // instead of the list of apps.
+                    intent.data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // No unknown-apps screen on this
+                // phone: fall through to the
+                // general phone settings, instead
+                // of crashing Settings.
+                Log.e(TAG, "open unknown apps settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.unknown_apps_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
