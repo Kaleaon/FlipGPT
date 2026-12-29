@@ -145,6 +145,11 @@
                     android:scheme="https"
                     android:host="chatgpt.com" />
             </intent-filter>
+            <!-- Launcher shortcuts (New chat, Settings) for
+                 Android 7.1+ launchers; older phones ignore it. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!--

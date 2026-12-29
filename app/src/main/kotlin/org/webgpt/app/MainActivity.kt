@@ -164,7 +164,14 @@ class MainActivity : Activity() {
             val shareIntent = intent?.action == Intent.ACTION_SEND ||
                 intent?.action == Intent.ACTION_SEND_MULTIPLE ||
                 intent?.action == Intent.ACTION_PROCESS_TEXT
-            preserveLastChatOnHome = shareIntent
+            // The launcher's New chat shortcut starts fresh like
+            // a share does, and likewise must not forget the chat
+            // that was left. Only honoured here when nothing was
+            // restored (this branch): after process death the
+            // shortcut is still the task's base intent, and
+            // replaying it would throw away the restored chat.
+            val newChatShortcut = AppShortcut.isNewChat(intent?.action)
+            preserveLastChatOnHome = shareIntent || newChatShortcut
             // A ChatGPT link tapped in another app opens that
             // chat/share here instead of the remembered one
             // (IncomingLink decides what may load).
@@ -172,11 +179,15 @@ class MainActivity : Activity() {
                 intent?.action, intent?.dataString,
             )
             webView.loadSiteUrl(
-                incoming ?: LastChat.launchTarget(
-                    appPrefs.getString(App.PREF_LAST_CHAT, null),
-                    appPrefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true),
-                    shareIntent,
-                )
+                incoming ?: if (newChatShortcut) {
+                    SiteConfig.HOME_URL
+                } else {
+                    LastChat.launchTarget(
+                        appPrefs.getString(App.PREF_LAST_CHAT, null),
+                        appPrefs.getBoolean(App.PREF_REOPEN_LAST_CHAT, true),
+                        shareIntent,
+                    )
+                }
             )
             // Handled after the initial load starts, so shared text does not trigger a second
             // navigation. Skipped when restored: the launch intent is stale, and re-processing it
@@ -463,7 +474,29 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (openIncomingLink(intent)) return
+        if (openNewChatShortcut(intent)) return
         share.handleShareIntent(intent)
+    }
+
+    /**
+     * The launcher's New chat shortcut while FlipGPT is already
+     * running: start fresh in the main page, in front. Popups and
+     * fullscreen close first, as for an incoming link, and the
+     * remembered chat is preserved (see preserveLastChatOnHome)
+     * so a later ordinary launch still reopens it. Back returns
+     * through WebView history to the chat that was left.
+     */
+    private fun openNewChatShortcut(intent: Intent): Boolean {
+        if (!AppShortcut.isNewChat(intent.action)) return false
+        val view = webViewOrNull ?: return false
+        hideFullscreen()
+        while (popups.closeTop()) {
+            // Close every popup on screen, newest first.
+        }
+        preserveLastChatOnHome = true
+        view.loadSiteUrl(SiteConfig.HOME_URL)
+        view.requestFocus()
+        return true
     }
 
     /**

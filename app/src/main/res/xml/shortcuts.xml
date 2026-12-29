@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher shortcuts (Android 7.1+; older phones ignore
+     this file). New chat lands on MainActivity as
+     org.flipgpt.app.action.NEW_CHAT (AppShortcut.ACTION_NEW_CHAT —
+     keep the two spellings identical); Settings names its activity
+     directly and needs no handling code. targetPackage is the
+     applicationId, targetClass the code-namespace class name. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/keypad_menu_new_chat"
+        android:shortcutLongLabel="@string/launcher_shortcut_new_chat_long">
+        <intent
+            android:action="org.flipgpt.app.action.NEW_CHAT"
+            android:targetPackage="org.flipgpt.app"
+            android:targetClass="org.webgpt.app.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/keypad_menu_settings"
+        android:shortcutLongLabel="@string/launcher_shortcut_settings_long">
+        <intent
+            android:action="android.intent.action.APPLICATION_PREFERENCES"
+            android:targetPackage="org.flipgpt.app"
+            android:targetClass="org.webgpt.app.SettingsActivity" />
+    </shortcut>
+</shortcuts>
