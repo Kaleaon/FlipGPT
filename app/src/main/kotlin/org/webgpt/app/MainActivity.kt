@@ -103,6 +103,9 @@ class MainActivity : Activity() {
     /** D-pad / softkey layer: keypad phones have no touch or long-press. */
     internal val keypad = KeypadLayer(this, imageActions)
 
+    /** Pairs the global JavaScript-timer pause with onPause/onResume. */
+    private val pageTimers = PageTimers()
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -672,14 +675,30 @@ class MainActivity : Activity() {
         // because those launches die in the foreground before the first pause.
         CrashTracker.reset()
         keypad.stopReplyWatch()
-        // Pause JS timers and layout so a streaming chat does not drain the battery in the background.
+        // Pause layout and animation in each view so a streaming
+        // chat does not drain the battery in the background.
+        // That alone does not stop JavaScript timers — they keep
+        // firing process-wide (the page's intervals, and the
+        // focus guard's twice-a-second tick) until pauseTimers,
+        // which is global, so one view answering covers the
+        // popups too (PageTimers pairs it with onResume).
         webViewOrNull?.onPause()
         popups.pauseAll()
+        if (pageTimers.pause()) {
+            (webViewOrNull ?: popups.topPopup())?.pauseTimers()
+        }
         CookieManager.getInstance().flush()
     }
 
     override fun onResume() {
         super.onResume()
+        // Restart the JavaScript timers onPause stopped, before
+        // the views wake, so the page is live when it repaints.
+        // The first resume after launch paused nothing and
+        // PageTimers keeps this a no-op then.
+        if (pageTimers.resume()) {
+            (webViewOrNull ?: popups.topPopup())?.resumeTimers()
+        }
         webViewOrNull?.onResume()
         popups.resumeAll()
         keypad.startReplyWatch()
