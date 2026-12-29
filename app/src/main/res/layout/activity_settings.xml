@@ -774,14 +774,37 @@
                     android:id="@+id/copy_version_button"
                     android:foreground="@drawable/keypad_focus_foreground"
                     android:nextFocusUp="@id/check_update_button"
-                    android:nextFocusDown="@id/apply_button"
-                    android:nextFocusForward="@id/apply_button"
+                    android:nextFocusDown="@id/about_source_button"
+                    android:nextFocusForward="@id/about_source_button"
                     android:nextFocusLeft="@id/check_update_button"
-                    android:nextFocusRight="@id/apply_button"
+                    android:nextFocusRight="@id/about_source_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/copy_version_button"
+                    app:cornerRadius="12dp"
+                    style="@style/Widget.Material3.Button.TonalButton" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/about_source_summary"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/about_source_button"
+                    android:foreground="@drawable/keypad_focus_foreground"
+                    android:nextFocusUp="@id/copy_version_button"
+                    android:nextFocusDown="@id/apply_button"
+                    android:nextFocusForward="@id/apply_button"
+                    android:nextFocusLeft="@id/copy_version_button"
+                    android:nextFocusRight="@id/apply_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/about_source_title"
                     app:cornerRadius="12dp"
                     style="@style/Widget.Material3.Button.TonalButton" />
 
@@ -792,10 +815,10 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/apply_button"
             android:foreground="@drawable/keypad_focus_foreground"
-            android:nextFocusUp="@id/copy_version_button"
+            android:nextFocusUp="@id/about_source_button"
             android:nextFocusDown="@id/webview_manager_button"
             android:nextFocusForward="@id/webview_manager_button"
-            android:nextFocusLeft="@id/copy_version_button"
+            android:nextFocusLeft="@id/about_source_button"
             android:nextFocusRight="@id/webview_manager_button"
             android:layout_width="match_parent"
             android:layout_height="56dp"

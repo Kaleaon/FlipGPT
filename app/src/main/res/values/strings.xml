@@ -34,6 +34,12 @@
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
     <string name="copy_version_failed">Could not copy the version info</string>
+    <string name="about_source_title">About and source code</string>
+    <string name="about_source_summary">FlipGPT is a fork of WebGPT under the MIT licence, and an unofficial client. Read the credit here, or copy the source links.</string>
+    <string name="about_source_copy">Copy source links</string>
+    <string name="about_source_close">Close</string>
+    <string name="about_source_copied">Source links copied</string>
+    <string name="about_source_copy_failed">Could not copy the source links</string>
     <string name="webview_restart_required">Restart required to apply the new WebView</string>
     <string name="webview_pick_another">Select another WebView implementation to stop the crashes</string>
 

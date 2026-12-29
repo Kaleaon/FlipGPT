@@ -122,6 +122,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.copy_version_button)
             .setOnClickListener { copyVersionInfo() }
 
+        // The fork credit, MIT licence and unofficial-client
+        // notice, readable in the app instead of only in the
+        // README, with the source links copyable rather than
+        // typed off the screen (see AboutNotice).
+        findViewById<Button>(R.id.about_source_button)
+            .setOnClickListener { showAboutSource() }
+
         // The toggles persist on their own. This button restarts the process so
         // changes that need a fresh start (the optimize hook) take effect.
         findViewById<Button>(R.id.apply_button).setOnClickListener { restartApp() }
@@ -461,6 +468,27 @@ class SettingsActivity : Activity() {
             R.string.copy_version_failed
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showAboutSource() {
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.about_source_title)
+            .setMessage(AboutNotice.dialogText())
+            .setPositiveButton(R.string.about_source_copy) { _, _ ->
+                val message = if (copyText(AboutNotice.copyText())) {
+                    R.string.about_source_copied
+                } else {
+                    R.string.about_source_copy_failed
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.about_source_close, null)
+            .show()
+        dialog.rightSoftkeyIsBack()
+        // Close starts focused: this dialog is opened to be
+        // read, so Center by reflex should leave it, not
+        // copy and close before the notice is read.
+        dialog.focusNegativeButton()
     }
 
     private val appVersion: String
