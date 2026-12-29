@@ -56,6 +56,15 @@ internal class WebClients(private val activity: MainActivity) {
     private var lastTaskLabel: String? = null
 
     /**
+     * The site icon shown beside that label in Recents (see
+     * [TaskIcon]), already scaled to its cap, and the tracker
+     * deciding when a newly reported icon replaces or clears
+     * it. UI thread only, like [lastTaskLabel].
+     */
+    private var taskIcon: Bitmap? = null
+    private val taskIconTracker = TaskIcon.Tracker()
+
+    /**
      * Names the task after the chat on screen (see [TaskLabel]),
      * so Recents tells chats apart instead of showing the app
      * name alone. Main page only: this client never serves a
@@ -68,14 +77,67 @@ internal class WebClients(private val activity: MainActivity) {
         )
         if (label == lastTaskLabel) return
         lastTaskLabel = label
+        applyTaskDescription()
+    }
+
+    /**
+     * Shows the main site's own icon beside the chat's name in
+     * Recents, so the task is recognisable at a glance while
+     * stepping through Recents on the keypad. The page-supplied
+     * icon is bounded and scaled by [TaskIcon] first; a repeat
+     * from the host already shown changes nothing, and moving
+     * to a host with no usable icon clears the old site's.
+     */
+    private fun showTaskIcon(view: WebView, icon: Bitmap?) {
+        val host = runCatching { Uri.parse(view.url).host }.getOrNull()
+        val decision = taskIconTracker.decide(
+            host,
+            icon?.width ?: 0,
+            icon?.height ?: 0,
+        )
+        when (decision) {
+            TaskIcon.Decision.KEEP -> Unit
+            TaskIcon.Decision.CLEAR -> {
+                taskIcon = null
+                applyTaskDescription()
+            }
+            TaskIcon.Decision.REPLACE -> {
+                // decide() only answers REPLACE for a usable
+                // icon, so it is present and in bounds here.
+                val source = icon ?: return
+                if (source.isRecycled) return
+                val (w, h) = TaskIcon.scaledSize(
+                    source.width,
+                    source.height,
+                )
+                taskIcon = if (w == source.width && h == source.height) {
+                    source
+                } else {
+                    Bitmap.createScaledBitmap(source, w, h, true)
+                }
+                applyTaskDescription()
+            }
+        }
+    }
+
+    /**
+     * Hands the current label and icon to the system together:
+     * setting one without the other would drop whichever was
+     * not mentioned, so every change goes through here.
+     */
+    private fun applyTaskDescription() {
+        val label = lastTaskLabel
+            ?: activity.getString(R.string.app_name)
+                .also { lastTaskLabel = it }
         val description =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ActivityManager.TaskDescription.Builder()
                     .setLabel(label)
+                    .apply { taskIcon?.let { setIcon(it) } }
                     .build()
             } else {
                 @Suppress("DEPRECATION")
-                ActivityManager.TaskDescription(label)
+                ActivityManager.TaskDescription(label, taskIcon)
             }
         activity.setTaskDescription(description)
     }
@@ -137,6 +199,13 @@ internal class WebClients(private val activity: MainActivity) {
         // cannot be told apart there (TaskLabel tidies it).
         override fun onReceivedTitle(view: WebView, title: String?) {
             showTaskLabel(title)
+        }
+
+        // The site's icon beside that name in Recents; without
+        // this the task always wears the app icon (TaskIcon
+        // bounds the page-supplied bitmap first).
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            showTaskIcon(view, icon)
         }
 
         override fun onPermissionRequest(request: PermissionRequest) {
