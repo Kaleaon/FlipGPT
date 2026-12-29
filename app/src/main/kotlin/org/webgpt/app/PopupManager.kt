@@ -337,6 +337,17 @@ internal class PopupManager(private val activity: MainActivity) {
                 SafeBrowsingDialogs.handle(activity, request, threatType, callback)
             }
 
+            // Same form-resend question as the main page
+            // (FormResubmitDialogs): Back inside a popup to a
+            // form's result asks instead of silently not loading.
+            override fun onFormResubmission(
+                view: WebView,
+                dontResend: Message?,
+                resend: Message?,
+            ) {
+                FormResubmitDialogs.handle(activity, view.url, dontResend, resend)
+            }
+
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
                 remove(popup)
                 reloadMainAfterLogin(state)

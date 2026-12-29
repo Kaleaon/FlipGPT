@@ -72,6 +72,7 @@ internal class WebClients(private val activity: MainActivity) {
         offlineDialog = null
         SslDialogs.dismiss()
         SafeBrowsingDialogs.dismiss()
+        FormResubmitDialogs.dismiss()
     }
 
     /** Installs both clients on [webView] (the initial instance or the one rebuilt after a renderer crash). */
@@ -275,6 +276,18 @@ internal class WebClients(private val activity: MainActivity) {
                     loadingScreen.stopLogoAnimation()
                 },
             )
+        }
+
+        // Going Back or Forward to a form's result page used to
+        // be cancelled silently by the platform default, so the
+        // page never loaded and nothing said why. Asked instead,
+        // with Don't send highlighted (FormResubmitDialogs).
+        override fun onFormResubmission(
+            view: WebView,
+            dontResend: Message?,
+            resend: Message?,
+        ) {
+            FormResubmitDialogs.handle(activity, view.url, dontResend, resend)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
