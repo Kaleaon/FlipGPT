@@ -179,6 +179,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.battery_settings_button)
             .setOnClickListener { openBatterySettings() }
 
+        // Whether FlipGPT may alert, buzz or stay silent
+        // is a phone-wide switch; this is the way to that
+        // phone screen without digging through the
+        // Settings app on a keypad (see
+        // NotificationSettingsLink).
+        findViewById<Button>(R.id.notification_settings_button)
+            .setOnClickListener { openNotificationSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -459,6 +467,28 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.battery_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNotificationSettings() {
+        for (action in NotificationSettingsLink.actions()) {
+            try {
+                val intent = Intent(action)
+                if (NotificationSettingsLink.needsPackage(action)) {
+                    intent.putExtra(
+                        NotificationSettingsLink.EXTRA_APP_PACKAGE,
+                        packageName,
+                    )
+                }
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // No notification screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open notification settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.notification_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

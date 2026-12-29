@@ -70,6 +70,10 @@
     <string name="battery_settings_summary">Keep screen on, voice mode and long replies draw on a small battery, and battery saver can slow the page. Check the charge and saver here, then come back.</string>
     <string name="battery_settings_open">Open battery settings</string>
     <string name="battery_settings_failed">Could not open the battery settings</string>
+    <string name="notification_settings_title">Notification settings</string>
+    <string name="notification_settings_summary">Whether FlipGPT may alert at all, and whether an alert buzzes, sounds or stays silent, is decided on this phone screen. Adjust it here, then come back.</string>
+    <string name="notification_settings_open">Open notification settings</string>
+    <string name="notification_settings_failed">Could not open the notification settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
