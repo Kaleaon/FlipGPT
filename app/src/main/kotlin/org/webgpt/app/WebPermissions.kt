@@ -22,6 +22,15 @@ internal class WebPermissions(private val activity: MainActivity) {
 
     private val queue = PermissionQueue<PermissionRequest>()
 
+    /**
+     * The active request was cancelled by its page while the
+     * system prompt for it is still up. That prompt's result is
+     * discarded when it arrives — never granted to the cancelled
+     * request — and only then does the next queued request start
+     * its turn, so two prompts never compete.
+     */
+    private var promptForCancelledActive = false
+
     fun handle(request: PermissionRequest) {
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) {
@@ -60,8 +69,37 @@ internal class WebPermissions(private val activity: MainActivity) {
         }
     }
 
+    /**
+     * The page withdrew its camera/microphone request. Neither
+     * client used to pass this on, so a cancelled request stayed
+     * queued: it held a slot against the cap, and when its turn
+     * or its prompt result came it was granted or denied as if
+     * the page still wanted it. Now it leaves the queue at once;
+     * if its system prompt is already up, that result is
+     * discarded on arrival (see [promptForCancelledActive]).
+     * Nothing is granted or denied here — a cancelled request is
+     * owed no answer.
+     */
+    fun onCanceled(request: PermissionRequest) {
+        activity.runOnUiThread {
+            if (queue.cancel(request) == PermissionQueue.Cancel.ACTIVE) {
+                promptForCancelledActive = true
+            }
+        }
+    }
+
     fun onRequestPermissionsResult(requestCode: Int) {
         if (requestCode != RequestCodes.MEDIA_FOR_WEB) return
+        if (promptForCancelledActive) {
+            // The prompt the user just answered belonged to a
+            // request its page had already withdrawn. Discard the
+            // result and start the next request's turn instead;
+            // if the user granted the Android permission, the
+            // next request is simply re-checked against it.
+            promptForCancelledActive = false
+            if (activity.isFinishing || activity.isDestroyed) release() else advance()
+            return
+        }
         val request = queue.finishActive() ?: return
         if (activity.isFinishing || activity.isDestroyed) {
             request.denyQuietly()
@@ -74,6 +112,7 @@ internal class WebPermissions(private val activity: MainActivity) {
 
     /** Denies every request still waiting on its prompt (teardown). */
     fun release() {
+        promptForCancelledActive = false
         queue.clear().forEach { it.denyQuietly() }
     }
 
@@ -83,6 +122,9 @@ internal class WebPermissions(private val activity: MainActivity) {
      * its own prompt goes up.
      */
     private fun advance() {
+        // A cancelled request's prompt is still up; its result
+        // starts the next turn, nothing earlier may.
+        if (promptForCancelledActive) return
         while (true) {
             val next = queue.activeItem ?: return
             if (activity.isFinishing || activity.isDestroyed) {

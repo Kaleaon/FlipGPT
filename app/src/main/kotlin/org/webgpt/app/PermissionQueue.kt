@@ -13,11 +13,15 @@ package org.webgpt.app
  * is re-checked when its turn comes, because it may need a
  * different permission than the prompt before it asked for. The
  * queue is capped so a page cannot stack requests without limit
- * behind a prompt the user has not answered.
+ * behind a prompt the user has not answered. A request the page
+ * cancels while it waits leaves the queue at once, so dead
+ * requests cannot fill the cap or be granted after the fact.
  */
 internal class PermissionQueue<T>(private val maxWaiting: Int = MAX_WAITING) {
 
     enum class Add { PROMPT, QUEUED, FULL }
+
+    enum class Cancel { ACTIVE, WAITING, ABSENT }
 
     private var active: T? = null
     private val waiting = mutableListOf<T>()
@@ -69,6 +73,26 @@ internal class PermissionQueue<T>(private val maxWaiting: Int = MAX_WAITING) {
         }
         waiting.remove(item)
         return false
+    }
+
+    /**
+     * The page withdrew [item] (it navigated away or gave up
+     * waiting), so it is owed no answer and must not hold a queue
+     * slot against later requests. [Cancel.ACTIVE] means its
+     * system prompt is still on screen: the next request is
+     * promoted here, but its turn must not start until that
+     * prompt's result arrives and is discarded. [Cancel.WAITING]
+     * simply frees the slot. [Cancel.ABSENT] — already answered,
+     * refused for a full queue, or cancelled twice — changes
+     * nothing.
+     */
+    fun cancel(item: T): Cancel = when {
+        active == item -> {
+            finishActive()
+            Cancel.ACTIVE
+        }
+        waiting.remove(item) -> Cancel.WAITING
+        else -> Cancel.ABSENT
     }
 
     /** Every request still owed an answer, active first (teardown). */

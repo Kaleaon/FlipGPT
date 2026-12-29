@@ -53,6 +53,30 @@ class PermissionQueueTest {
     }
 
     @Test
+    fun cancellingWaitingFreesItsSlotAndKeepsActive() {
+        val queue = PermissionQueue<String>(maxWaiting = 2)
+        queue.add("camera")
+        queue.add("mic")
+        assertEquals(PermissionQueue.Add.FULL, queue.add("both"))
+        assertEquals(PermissionQueue.Cancel.WAITING, queue.cancel("mic"))
+        assertEquals("camera", queue.activeItem)
+        assertEquals(PermissionQueue.Add.QUEUED, queue.add("both"))
+        assertEquals(listOf("camera", "both"), queue.clear())
+    }
+
+    @Test
+    fun cancellingActivePromotesNextAndSecondCancelIsAbsent() {
+        val queue = PermissionQueue<String>()
+        queue.add("camera")
+        queue.add("mic")
+        assertEquals(PermissionQueue.Cancel.ACTIVE, queue.cancel("camera"))
+        assertEquals("mic", queue.activeItem)
+        assertEquals(PermissionQueue.Cancel.ABSENT, queue.cancel("camera"))
+        assertEquals(PermissionQueue.Cancel.ABSENT, queue.cancel("never queued"))
+        assertEquals(1, queue.size)
+    }
+
+    @Test
     fun clearReturnsEveryOwedAnswerAndEmpties() {
         val queue = PermissionQueue<String>()
         queue.add("camera")

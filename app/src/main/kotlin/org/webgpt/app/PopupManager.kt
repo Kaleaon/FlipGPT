@@ -441,6 +441,13 @@ internal class PopupManager(private val activity: MainActivity) {
                 activity.webPermissions.handle(request)
             }
 
+            // Same withdrawal handling as the main page: a
+            // cancelled request leaves the shared queue instead
+            // of being answered later (WebPermissions.onCanceled).
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                activity.webPermissions.onCanceled(request)
+            }
+
             // Same location answer as the main page
             // (GeolocationDenial): never shared, said out loud.
             override fun onGeolocationPermissionsShowPrompt(

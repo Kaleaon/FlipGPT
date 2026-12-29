@@ -102,6 +102,13 @@ internal class WebClients(private val activity: MainActivity) {
             activity.webPermissions.handle(request)
         }
 
+        // The page withdrew its camera/microphone request: it
+        // must leave the queue instead of being answered later
+        // as if still wanted (WebPermissions.onCanceled).
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            activity.webPermissions.onCanceled(request)
+        }
+
         // Location is never shared (no permission held); the page
         // is told no at once and the user is told it asked
         // (GeolocationDenial), instead of the silent default.
