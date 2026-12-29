@@ -251,6 +251,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.user_dictionary_settings_button)
             .setOnClickListener { openUserDictionarySettings() }
 
+        // A spoken or video reply is only as
+        // readable as the captions under it; this
+        // is the way to caption size and style
+        // without digging through the Settings
+        // app on a keypad (see
+        // CaptioningSettingsLink).
+        findViewById<Button>(R.id.captioning_settings_button)
+            .setOnClickListener { openCaptioningSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -674,6 +683,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.user_dictionary_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openCaptioningSettings() {
+        for (action in CaptioningSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No caption screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open caption settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.captioning_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

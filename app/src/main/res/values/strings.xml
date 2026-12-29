@@ -106,6 +106,10 @@
     <string name="user_dictionary_settings_summary">The words the keypad has learned steer every typed message. Add names it keeps missing, or remove a wrong word learned by accident, then come back.</string>
     <string name="user_dictionary_settings_open">Open user dictionary settings</string>
     <string name="user_dictionary_settings_failed">Could not open the user dictionary settings</string>
+    <string name="captioning_settings_title">Caption settings</string>
+    <string name="captioning_settings_summary">A spoken or video reply is only as readable as the captions under it. Set caption size and style here, then come back.</string>
+    <string name="captioning_settings_open">Open caption settings</string>
+    <string name="captioning_settings_failed">Could not open the caption settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
