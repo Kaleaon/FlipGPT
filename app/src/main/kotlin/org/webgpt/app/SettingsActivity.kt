@@ -277,6 +277,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.data_usage_settings_button)
             .setOnClickListener { openDataUsageSettings() }
 
+        // Staying signed in rides on the phone
+        // account, so sync left off can leave
+        // sign-in stale; this is the way to that
+        // switch without digging through the
+        // Settings app on a keypad (see
+        // SyncSettingsLink).
+        findViewById<Button>(R.id.sync_settings_button)
+            .setOnClickListener { openSyncSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -748,6 +757,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.data_usage_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openSyncSettings() {
+        for (action in SyncSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No sync screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open sync settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.sync_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
