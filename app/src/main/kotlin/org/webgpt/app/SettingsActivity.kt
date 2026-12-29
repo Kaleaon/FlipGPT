@@ -286,6 +286,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.sync_settings_button)
             .setOnClickListener { openSyncSettings() }
 
+        // Read last reply aloud speaks with the
+        // phone voice, so a missing voice or a
+        // wrong speed is fixed on the phone
+        // text-to-speech screen; this is the way
+        // there without digging through the
+        // Settings app on a keypad (see
+        // TtsSettingsLink).
+        findViewById<Button>(R.id.tts_settings_button)
+            .setOnClickListener { openTtsSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -773,6 +783,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.sync_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openTtsSettings() {
+        for (action in TtsSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No text-to-speech screen on this
+                // phone: fall through to the
+                // accessibility screen, then the
+                // general phone settings, instead
+                // of crashing Settings.
+                Log.e(TAG, "open text-to-speech settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.tts_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
