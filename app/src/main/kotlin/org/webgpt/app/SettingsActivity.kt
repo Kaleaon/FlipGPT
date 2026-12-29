@@ -136,6 +136,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.mobile_network_settings_button)
             .setOnClickListener { openMobileNetworkSettings() }
 
+        // Voice mode and reading aloud are easiest on a
+        // headset; this is the way to pair one without
+        // digging through the Settings app on a keypad
+        // (see BluetoothSettingsLink).
+        findViewById<Button>(R.id.bluetooth_settings_button)
+            .setOnClickListener { openBluetoothSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -325,6 +332,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.mobile_network_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openBluetoothSettings() {
+        for (action in BluetoothSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No Bluetooth screen on this phone: fall
+                // through to the wider wireless settings,
+                // then the general phone settings, instead
+                // of crashing Settings.
+                Log.e(TAG, "open Bluetooth settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.bluetooth_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

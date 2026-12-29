@@ -46,6 +46,10 @@
     <string name="mobile_network_settings_summary">Away from Wi-Fi, chats use mobile data. If a chat will not load, check mobile data is on here, then come back and reload.</string>
     <string name="mobile_network_settings_open">Open mobile network settings</string>
     <string name="mobile_network_settings_failed">Could not open the mobile network settings</string>
+    <string name="bluetooth_settings_title">Bluetooth settings</string>
+    <string name="bluetooth_settings_summary">Voice mode and reading replies aloud are easiest on a headset. Pair or reconnect one here, then come back.</string>
+    <string name="bluetooth_settings_open">Open Bluetooth settings</string>
+    <string name="bluetooth_settings_failed">Could not open the Bluetooth settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
