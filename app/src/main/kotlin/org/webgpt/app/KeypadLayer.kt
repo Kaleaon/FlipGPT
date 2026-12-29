@@ -5,6 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -154,6 +157,20 @@ internal class KeypadLayer(
     // callbacks flushed by a pause/stop cannot clear a live reading.
     private var pausedReading = false
     private var pausedText: String? = null
+
+    // Audio focus (see ReadingFocus): a reading asks for the
+    // sound before speaking, pauses itself when a call or
+    // another app takes it, and resumes when it comes back.
+    // readingPausedByFocus marks the pauses focus caused, the
+    // only ones a later gain may undo; a pause the user asked
+    // for abandons focus and stays paused.
+    private var readingPausedByFocus = false
+    private var readingFocusHeld = false
+    private var readingFocusRequest: AudioFocusRequest? = null
+    private val readingFocusListener =
+        AudioManager.OnAudioFocusChangeListener { change ->
+            onReadingFocusChange(change)
+        }
     private var speechChunks: List<String> = emptyList()
     private var speechIndex = 0
     private var speechGeneration = 0
@@ -7432,6 +7449,30 @@ internal class KeypadLayer(
     ) {
         if (speechChunks.isEmpty()) return
         val start = ReadAloud.resumeIndex(speechChunks.size, fromIndex)
+        // Ask for the sound first: starting over a call (request
+        // refused) holds the reading paused at this part instead
+        // of talking over it; a delayed grant resumes by itself
+        // when the sound frees up (see ReadingFocus).
+        val focusResult = requestReadingFocus()
+        if (ReadingFocus.startAction(focusResult) ==
+            ReadingFocus.StartAction.HOLD_PAUSED
+        ) {
+            speechIndex = start
+            speaking = false
+            pausedReading = true
+            pausedText = null
+            readingPausedByFocus =
+                focusResult == ReadingFocus.REQUEST_DELAYED
+            readingFocusHeld = readingPausedByFocus
+            toast(
+                activity.getString(
+                    R.string.keypad_reading_held_busy
+                )
+            )
+            return
+        }
+        readingFocusHeld = true
+        readingPausedByFocus = false
         engine.setSpeechRate(
             ReadAloud.rateMultiplier(
                 activity.appPrefs.getInt(
@@ -7475,6 +7516,7 @@ internal class KeypadLayer(
             speaking = false
             speechChunks = emptyList()
             speechIndex = 0
+            abandonReadingFocus()
             toast(activity.getString(R.string.keypad_read_unavailable))
         }
     }
@@ -7487,6 +7529,7 @@ internal class KeypadLayer(
         speaking = false
         speechChunks = emptyList()
         speechIndex = 0
+        abandonReadingFocus()
     }
 
     /**
@@ -7527,6 +7570,7 @@ internal class KeypadLayer(
             pendingRead = null
             pausedText = pending
             pausedReading = true
+            abandonReadingFocus()
             toast(activity.getString(R.string.keypad_reading_paused))
             return
         }
@@ -7534,14 +7578,105 @@ internal class KeypadLayer(
             toast(activity.getString(R.string.keypad_no_reading_pause))
             return
         }
-        // Invalidate the flushed utterances' callbacks first, so an
-        // onDone/onError for the chunk just cut cannot clear the
-        // place being kept.
+        pauseSpeakingReading()
+        abandonReadingFocus()
+        toast(activity.getString(R.string.keypad_reading_paused))
+    }
+
+    /**
+     * Cut the voice but keep the place: invalidate the flushed
+     * utterances' callbacks first, so an onDone/onError for the
+     * chunk just cut cannot clear the place being kept.
+     */
+    private fun pauseSpeakingReading() {
         speechGeneration++
         speaking = false
         pausedReading = true
         tts?.stop()
-        toast(activity.getString(R.string.keypad_reading_paused))
+    }
+
+    /** Ask the phone for the sound; returns the grant result. */
+    private fun requestReadingFocus(): Int {
+        val audio = activity.getSystemService(Context.AUDIO_SERVICE)
+            as? AudioManager
+            ?: return ReadingFocus.REQUEST_GRANTED
+        return if (Build.VERSION.SDK_INT >= 26) {
+            val request = readingFocusRequest
+                ?: AudioFocusRequest.Builder(
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                ).setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(
+                            AudioAttributes.CONTENT_TYPE_SPEECH
+                        )
+                        .build()
+                ).setOnAudioFocusChangeListener(
+                    readingFocusListener
+                ).build().also { readingFocusRequest = it }
+            audio.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audio.requestAudioFocus(
+                readingFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+            )
+        }
+    }
+
+    /**
+     * Give the sound back (music may resume) and disarm any
+     * auto-resume. A focus-caused pause keeps holding instead,
+     * so the gain that ends the interruption still arrives.
+     */
+    private fun abandonReadingFocus() {
+        readingPausedByFocus = false
+        if (!readingFocusHeld) return
+        readingFocusHeld = false
+        val audio = activity.getSystemService(Context.AUDIO_SERVICE)
+            as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= 26) {
+            readingFocusRequest?.let {
+                audio.abandonAudioFocusRequest(it)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            audio.abandonAudioFocus(readingFocusListener)
+        }
+    }
+
+    /** The sound was taken or returned; see ReadingFocus. */
+    private fun onReadingFocusChange(change: Int) {
+        when (
+            ReadingFocus.changeAction(
+                change, speaking, readingPausedByFocus
+            )
+        ) {
+            ReadingFocus.ChangeAction.PAUSE_FOR_NOW -> {
+                readingPausedByFocus = true
+                pauseSpeakingReading()
+                toast(
+                    activity.getString(
+                        R.string.keypad_reading_paused_other_sound
+                    )
+                )
+            }
+            ReadingFocus.ChangeAction.PAUSE_UNTIL_RESUMED -> {
+                pauseSpeakingReading()
+                abandonReadingFocus()
+                toast(
+                    activity.getString(
+                        R.string.keypad_reading_paused_other_sound
+                    )
+                )
+            }
+            ReadingFocus.ChangeAction.RESUME -> {
+                readingPausedByFocus = false
+                if (pausedReading) pauseOrResumeReading()
+            }
+            ReadingFocus.ChangeAction.NONE -> Unit
+        }
     }
 
     /**
@@ -7626,6 +7761,7 @@ internal class KeypadLayer(
         speechChunks = emptyList()
         speechIndex = 0
         speaking = false
+        abandonReadingFocus()
         ttsReady = false
         tts?.shutdown()
         tts = null
@@ -7634,6 +7770,7 @@ internal class KeypadLayer(
 
     /** Cut any reading (or queued/paused reading) off; silent when idle. */
     private fun stopReading() {
+        abandonReadingFocus()
         pendingRead = null
         pausedReading = false
         pausedText = null
