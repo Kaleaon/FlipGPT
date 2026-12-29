@@ -120,6 +120,20 @@ internal class WebClients(private val activity: MainActivity) {
             fileChooserParams: FileChooserParams,
         ): Boolean = activity.fileChooser.open(webView, filePathCallback, fileChooserParams)
 
+        // Page fullscreen (video): without these the request did
+        // nothing at all. MainActivity owns the view, the system
+        // bars and the Back key that leaves it.
+        override fun onShowCustomView(
+            view: android.view.View,
+            callback: CustomViewCallback,
+        ) {
+            activity.showFullscreen(activity.webView, view, callback)
+        }
+
+        override fun onHideCustomView() {
+            activity.hideFullscreen()
+        }
+
         override fun onCreateWindow(
             view: WebView,
             isDialog: Boolean,

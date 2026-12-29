@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.Toast
@@ -44,6 +45,12 @@ class MainActivity : Activity() {
 
     internal lateinit var loadingScreen: LoadingScreen
         private set
+
+    /** The page fullscreen view (video) currently on screen, if any. */
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenOwner: WebView? = null
+    private var savedSystemUiVisibility: Int? = null
 
     /** Masks the black flash when the GPU surface is recreated on resume. Null if it could not be attached. */
     internal var resumeSnapshot: ResumeSnapshot? = null
@@ -171,7 +178,10 @@ class MainActivity : Activity() {
     }
 
     private fun applyKeepScreenOn() {
-        if (keepScreenOnEnabled()) {
+        // A fullscreen video keeps the screen lit even when the
+        // menu choice is off; leaving fullscreen hands the choice
+        // back to the menu setting.
+        if (keepScreenOnEnabled() || fullscreenView != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -454,6 +464,7 @@ class MainActivity : Activity() {
 
     /** Replaces a dead main WebView with a fresh one (renderer crash path). */
     internal fun recreateMainWebView() {
+        exitFullscreenIfOwnedBy(webView)
         val dead = webView
         try {
             rootLayout.removeView(dead)
@@ -702,9 +713,109 @@ class MainActivity : Activity() {
 
     /** D-pad/softkeys first; everything else (typing) falls through. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (fullscreenView != null) {
+            // Fullscreen sits above the page: the key layer must not
+            // scroll, step or open the menu on the page behind the
+            // video. Back keys leave fullscreen; volume still works;
+            // everything else is consumed until fullscreen ends.
+            return when (event.keyCode) {
+                KeyEvent.KEYCODE_SOFT_RIGHT, KeyEvent.KEYCODE_BACK,
+                KeyEvent.KEYCODE_ENDCALL, KeyEvent.KEYCODE_ESCAPE -> {
+                    if (event.action == KeyEvent.ACTION_DOWN &&
+                        event.repeatCount == 0
+                    ) {
+                        handleBackKey()
+                    }
+                    true
+                }
+                KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_VOLUME_MUTE -> super.dispatchKeyEvent(event)
+                else -> true
+            }
+        }
         if (::webView.isInitialized && keypad.handle(event)) return true
         return super.dispatchKeyEvent(event)
     }
+
+    /**
+     * Shows a page fullscreen view (a video's fullscreen button).
+     * Neither chrome client handled this before, so the request
+     * silently did nothing and the video stayed page-sized.
+     */
+    internal fun showFullscreen(
+        owner: WebView,
+        view: View,
+        callback: WebChromeClient.CustomViewCallback,
+    ) {
+        if (fullscreenView != null) {
+            // One fullscreen at a time; refusing tells the page so
+            // it does not wait on a view that will never show.
+            try {
+                callback.onCustomViewHidden()
+            } catch (t: Throwable) {
+                Log.e(TAG, "fullscreen refusal callback failed", t)
+            }
+            return
+        }
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        view.setBackgroundColor(0xFF000000.toInt())
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        fullscreenView = view
+        fullscreenCallback = callback
+        fullscreenOwner = owner
+        rootLayout.addView(view)
+        view.requestFocus()
+        val decor = window.decorView
+        savedSystemUiVisibility = decor.systemUiVisibility
+        @Suppress("DEPRECATION")
+        decor.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        applyKeepScreenOn()
+        longToast(getString(R.string.fullscreen_hint))
+    }
+
+    /** The page left fullscreen itself, or Back asked to leave. */
+    internal fun hideFullscreen() {
+        val view = fullscreenView ?: return
+        val callback = fullscreenCallback
+        val owner = fullscreenOwner
+        // Clear first: telling the page can call straight back
+        // into onHideCustomView, which must find nothing to redo.
+        fullscreenView = null
+        fullscreenCallback = null
+        fullscreenOwner = null
+        try {
+            rootLayout.removeView(view)
+        } catch (t: Throwable) {
+            Log.e(TAG, "fullscreen view removal failed", t)
+        }
+        savedSystemUiVisibility?.let { window.decorView.systemUiVisibility = it }
+        savedSystemUiVisibility = null
+        applySystemBarColors()
+        applyKeepScreenOn()
+        (popups.topPopup() ?: owner?.takeIf { it.parent != null }
+            ?: webViewOrNull)?.requestFocus()
+        try {
+            callback?.onCustomViewHidden()
+        } catch (t: Throwable) {
+            Log.e(TAG, "fullscreen hidden callback failed", t)
+        }
+    }
+
+    /** A WebView going away must not strand its fullscreen view. */
+    internal fun exitFullscreenIfOwnedBy(owner: WebView) {
+        if (fullscreenOwner === owner) hideFullscreen()
+    }
+
 
     /** RIGHT softkey / Back: close popup, else WebView history, else exit. */
     internal fun handleBackKey() {
@@ -712,7 +823,9 @@ class MainActivity : Activity() {
             isEditing = false,
             hasOpenPopup = popups.hasOpenPopup(),
             canGoBack = webViewOrNull?.canGoBack() == true,
+            hasFullscreen = fullscreenView != null,
         )) {
+            KeyRouting.BackAction.EXIT_FULLSCREEN -> hideFullscreen()
             KeyRouting.BackAction.CLOSE_POPUP -> popups.closeTop()
             KeyRouting.BackAction.GO_BACK -> webView.goBack()
             KeyRouting.BackAction.EXIT -> finish()
@@ -749,6 +862,7 @@ class MainActivity : Activity() {
         // A clean destroy is not a crash. Resetting here stops abandoned launches
         // (swipe-away) from counting toward the "pick another WebView" bounce.
         CrashTracker.reset()
+        hideFullscreen()
         popups.destroyAll()
         webClients.dismissOfflineDialog()
         // Not initialized when onCreate bailed out early (share relay, pre-launch checks).

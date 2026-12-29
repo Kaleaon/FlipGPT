@@ -371,6 +371,19 @@ internal class PopupManager(private val activity: MainActivity) {
             // through the same create() as the main page's, so it
             // gets the same routing, bridge and PopupLimit cap;
             // Back closes the newest first, as before.
+            // Same fullscreen handling as the main page, owned by
+            // this popup so closing the popup cannot strand it.
+            override fun onShowCustomView(
+                view: android.view.View,
+                callback: CustomViewCallback,
+            ) {
+                activity.showFullscreen(popup, view, callback)
+            }
+
+            override fun onHideCustomView() {
+                activity.hideFullscreen()
+            }
+
             override fun onCreateWindow(
                 view: WebView,
                 isDialog: Boolean,
@@ -520,6 +533,7 @@ internal class PopupManager(private val activity: MainActivity) {
                 loadErrorDialog = null
                 loadErrorPopup = null
             }
+            activity.exitFullscreenIfOwnedBy(popup)
             activity.rootLayout.removeView(popup)
             views.remove(popup)
             if (!immediate) {

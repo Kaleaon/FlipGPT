@@ -185,6 +185,27 @@ class KeyRoutingTest {
     }
 
     @Test
+    fun backLeavesFullscreenBeforeEverythingElse() {
+        // Fullscreen video sits above menu, typing, popup and draft:
+        // Back returns to the page, it does not move anything behind.
+        assertEquals(
+            KeyRouting.BackAction.EXIT_FULLSCREEN,
+            KeyRouting.backAction(
+                isEditing = true, hasOpenPopup = true, canGoBack = true,
+                hasOpenMenu = true, hasUnsentDraft = true,
+                isEditingInMenu = true, hasFullscreen = true,
+            ),
+        )
+        assertEquals(
+            KeyRouting.BackAction.EXIT_FULLSCREEN,
+            KeyRouting.backAction(
+                isEditing = false, hasOpenPopup = false, canGoBack = false,
+                hasFullscreen = true,
+            ),
+        )
+    }
+
+    @Test
     fun backWalksHistoryThenExits() {
         assertEquals(
             KeyRouting.BackAction.GO_BACK,

@@ -17,8 +17,8 @@ internal object KeyRouting {
 
     /** What RIGHT softkey / Back does, in priority order. */
     enum class BackAction {
-        CLOSE_MENU, PAUSE_TYPING, CLOSE_POPUP, CONFIRM_LEAVE_DRAFT,
-        GO_BACK, EXIT
+        EXIT_FULLSCREEN, CLOSE_MENU, PAUSE_TYPING, CLOSE_POPUP,
+        CONFIRM_LEAVE_DRAFT, GO_BACK, EXIT
     }
 
     fun target(hasOpenPopup: Boolean): Target =
@@ -37,7 +37,9 @@ internal object KeyRouting {
      * popup closes (that cannot lose the main page's draft), then an
      * unsent draft asks before Back walks history or exits — on a keypad
      * the End key is Back, so one stray press could otherwise throw a
-     * typed message away. History, then exit, come last.
+     * typed message away. History, then exit, come last. A page
+     * fullscreen view (video) sits above all of it, so Back leaves
+     * fullscreen before anything behind it can move.
      */
     fun backAction(
         isEditing: Boolean,
@@ -46,7 +48,9 @@ internal object KeyRouting {
         hasOpenMenu: Boolean = false,
         hasUnsentDraft: Boolean = false,
         isEditingInMenu: Boolean = false,
+        hasFullscreen: Boolean = false,
     ): BackAction = when {
+        hasFullscreen -> BackAction.EXIT_FULLSCREEN
         isEditingInMenu -> BackAction.PAUSE_TYPING
         hasOpenMenu -> BackAction.CLOSE_MENU
         isEditing -> BackAction.PAUSE_TYPING
