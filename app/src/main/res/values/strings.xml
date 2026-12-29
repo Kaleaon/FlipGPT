@@ -24,6 +24,8 @@
     <string name="reopen_last_chat_summary">Opening FlipGPT returns to the chat you left, instead of the start page. Starting a new or temporary chat before closing opens fresh next time, and sharing into FlipGPT always starts fresh. Turning this off forgets the remembered chat.</string>
     <string name="volume_scroll_title">Volume keys scroll page</string>
     <string name="volume_scroll_summary">Volume Up and Down scroll the page at the Scroll amount step instead of changing volume — handy for reading a long reply. While Read message aloud is speaking the keys change volume again. Applies immediately.</string>
+    <string name="screen_privacy_title">Hide chat in screenshots</string>
+    <string name="screen_privacy_summary">Blocks screenshots and screen recording, and blanks FlipGPT in the recent-apps list, so an open chat does not show in either. Off by default, so screenshots still work for bug reports. Applies immediately.</string>
     <string name="webview_restart_required">Restart required to apply the new WebView</string>
     <string name="webview_pick_another">Select another WebView implementation to stop the crashes</string>
 

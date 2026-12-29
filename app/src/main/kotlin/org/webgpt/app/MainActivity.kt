@@ -115,6 +115,10 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the splash and any content: with privacy on, no
+        // frame of the chat may reach a screenshot or the
+        // recent-apps thumbnail (see ScreenPrivacy).
+        applyScreenPrivacy()
         // Seed the tracker with the mode the first colors are
         // painted in, so onConfigurationChanged only recolors on
         // a genuine flip away from it.
@@ -267,6 +271,27 @@ class MainActivity : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+    }
+
+    internal fun screenPrivacyEnabled(): Boolean =
+        appPrefs.getBoolean(App.PREF_SCREEN_PRIVACY, false)
+
+    /**
+     * Hide chat in screenshots (Settings switch): FLAG_SECURE
+     * blocks screenshots/recording and blanks the recent-apps
+     * thumbnail. Off by default; re-read on resume so flipping
+     * the switch in Settings applies on return, no restart.
+     */
+    private fun applyScreenPrivacy() {
+        val secure = window.attributes.flags and
+            WindowManager.LayoutParams.FLAG_SECURE != 0
+        when (ScreenPrivacy.action(screenPrivacyEnabled(), secure)) {
+            ScreenPrivacy.Action.SET ->
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            ScreenPrivacy.Action.CLEAR ->
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            ScreenPrivacy.Action.NONE -> Unit
         }
     }
 
@@ -765,6 +790,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Re-read: the Settings switch may have flipped while
+        // this screen was behind it.
+        applyScreenPrivacy()
         // Restart the JavaScript timers onPause stopped, before
         // the views wake, so the page is live when it repaints.
         // The first resume after launch paused nothing and
@@ -806,7 +834,10 @@ class MainActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
             // About to be backgrounded: capture now, while the surface is alive, to mask the resume flash.
-            resumeSnapshot?.capture()
+            // With screen privacy on no picture of the chat is taken.
+            if (ScreenPrivacy.shouldCaptureSnapshot(screenPrivacyEnabled())) {
+                resumeSnapshot?.capture()
+            }
         } else {
             // Give the WebView time to repaint before the snapshot goes away.
             resumeSnapshot?.scheduleFadeOut(ResumeSnapshot.FADE_OUT_DELAY_MS)

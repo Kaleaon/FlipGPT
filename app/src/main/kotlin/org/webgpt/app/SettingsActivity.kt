@@ -5,6 +5,7 @@ import android.content.DialogInterface
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.util.Log
 import android.widget.Button
 import android.widget.TextView
@@ -39,6 +40,9 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
+        // Same privacy flag as the main screen, before content:
+        // with it on, Settings is blank in recents too.
+        applyScreenPrivacy(appPrefs.getBoolean(App.PREF_SCREEN_PRIVACY, false))
         setContentView(R.layout.activity_settings)
 
         val webViewManagerButton = findViewById<Button>(R.id.webview_manager_button)
@@ -81,6 +85,15 @@ class SettingsActivity : Activity() {
             R.id.volume_scroll_switch, App.PREF_VOLUME_SCROLL,
             "Volume keys scroll page",
         )
+
+        // Off by default: screenshots stay available for bug
+        // reports. MainActivity re-reads it on resume; this
+        // screen applies it to itself at once (see
+        // ScreenPrivacy).
+        bindPrefSwitch(
+            R.id.screen_privacy_switch, App.PREF_SCREEN_PRIVACY,
+            "Hide chat in screenshots",
+        ) { checked -> applyScreenPrivacy(checked) }
 
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
@@ -163,6 +176,18 @@ class SettingsActivity : Activity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun applyScreenPrivacy(enabled: Boolean) {
+        val secure = window.attributes.flags and
+            WindowManager.LayoutParams.FLAG_SECURE != 0
+        when (ScreenPrivacy.action(enabled, secure)) {
+            ScreenPrivacy.Action.SET ->
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            ScreenPrivacy.Action.CLEAR ->
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            ScreenPrivacy.Action.NONE -> Unit
+        }
     }
 
     private fun showWebViewManager() {
