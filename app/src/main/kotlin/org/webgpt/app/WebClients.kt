@@ -129,16 +129,26 @@ internal class WebClients(private val activity: MainActivity) {
         val label = lastTaskLabel
             ?: activity.getString(R.string.app_name)
                 .also { lastTaskLabel = it }
-        val description =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // The API 33 Builder only accepts an icon resource id,
+        // never a Bitmap, so a page-supplied icon can only go
+        // through the older constructor (deprecated, still
+        // functional). Label-only updates use the Builder where
+        // it exists.
+        val icon = taskIcon
+        val description = when {
+            icon != null -> {
+                @Suppress("DEPRECATION")
+                ActivityManager.TaskDescription(label, icon)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 ActivityManager.TaskDescription.Builder()
                     .setLabel(label)
-                    .apply { taskIcon?.let { setIcon(it) } }
                     .build()
-            } else {
+            else -> {
                 @Suppress("DEPRECATION")
-                ActivityManager.TaskDescription(label, taskIcon)
+                ActivityManager.TaskDescription(label, null as Bitmap?)
             }
+        }
         activity.setTaskDescription(description)
     }
 
