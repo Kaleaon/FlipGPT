@@ -127,6 +127,10 @@
     <string name="client_cert_denied_host">%1$s asked FlipGPT to prove who you are with a certificate. FlipGPT does not send one.</string>
     <string name="client_cert_denied">A server asked FlipGPT to prove who you are with a certificate. FlipGPT does not send one.</string>
 
+    <!-- Page bounced itself in a redirect loop: stopped, and said so -->
+    <string name="redirect_loop_host">%1$s kept sending this page around in circles, so FlipGPT stopped loading it. Try again later, or go back.</string>
+    <string name="redirect_loop">This page kept sending itself around in circles, so FlipGPT stopped loading it. Try again later, or go back.</string>
+
     <!-- D-pad / softkey menu -->
     <string name="keypad_menu_title">FlipGPT Menu</string>
     <string name="keypad_menu_composer">Type a message</string>

@@ -204,6 +204,24 @@ internal class WebClients(private val activity: MainActivity) {
             ClientCertDenial.handle(activity, request)
         }
 
+        // A page bouncing itself between addresses used to be
+        // cancelled silently by the platform default, so it simply
+        // never arrived. The load stops and the user is told which
+        // site looped (RedirectLoopNotice); the loading overlay
+        // comes down too, since a cancelled first load may never
+        // finish to hide it.
+        override fun onTooManyRedirects(
+            view: WebView?,
+            cancelMsg: Message?,
+            continueMsg: Message?,
+        ) {
+            RedirectLoopNotice.handle(activity, view?.url, cancelMsg) {
+                val loadingScreen = activity.loadingScreen
+                loadingScreen.overlay.visibility = android.view.View.GONE
+                loadingScreen.stopLogoAnimation()
+            }
+        }
+
         @Deprecated("Legacy callback for API < 23")
         @Suppress("OVERRIDE_DEPRECATION")
         override fun onReceivedError(

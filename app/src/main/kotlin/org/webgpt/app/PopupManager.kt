@@ -281,6 +281,18 @@ internal class PopupManager(private val activity: MainActivity) {
                 ClientCertDenial.handle(activity, request)
             }
 
+            // Same redirect-loop answer as the main page
+            // (RedirectLoopNotice): the load stops and is said so,
+            // instead of a sign-in window bouncing silently; Back
+            // then closes the window as usual.
+            override fun onTooManyRedirects(
+                view: WebView?,
+                cancelMsg: Message?,
+                continueMsg: Message?,
+            ) {
+                RedirectLoopNotice.handle(activity, view?.url, cancelMsg)
+            }
+
             @Deprecated("Legacy callback for API < 23")
             @Suppress("OVERRIDE_DEPRECATION")
             override fun onReceivedError(
