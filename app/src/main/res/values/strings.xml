@@ -62,6 +62,10 @@
     <string name="storage_settings_summary">Saved chats, downloads and the page cache fill a small phone, and a full disk can stop a download or an update. Check what is taking the space here, then come back.</string>
     <string name="storage_settings_open">Open storage settings</string>
     <string name="storage_settings_failed">Could not open the storage settings</string>
+    <string name="accessibility_settings_title">Accessibility settings</string>
+    <string name="accessibility_settings_summary">Large text, magnification and the speech voice are phone-wide switches behind bigger page text and replies read aloud. Adjust them here, then come back.</string>
+    <string name="accessibility_settings_open">Open accessibility settings</string>
+    <string name="accessibility_settings_failed">Could not open the accessibility settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

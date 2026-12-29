@@ -164,6 +164,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.storage_settings_button)
             .setOnClickListener { openStorageSettings() }
 
+        // Large text, magnification and the speech voice are
+        // phone-wide switches; this is the way to them
+        // without digging through the Settings app on a
+        // keypad (see AccessibilitySettingsLink).
+        findViewById<Button>(R.id.accessibility_settings_button)
+            .setOnClickListener { openAccessibilitySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -414,6 +421,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.storage_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAccessibilitySettings() {
+        for (action in AccessibilitySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No accessibility screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open accessibility settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.accessibility_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
