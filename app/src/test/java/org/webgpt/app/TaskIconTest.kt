@@ -93,6 +93,22 @@ class TaskIconTest {
     }
 
     @Test
+    fun notedTouchIconIsNotDowngradedByTheFavicon() {
+        val tracker = TaskIcon.Tracker()
+        // Touch icon fetched and shown before any favicon.
+        tracker.noteReplaced("chatgpt.com")
+        assertEquals(
+            TaskIcon.Decision.KEEP,
+            tracker.decide("ChatGPT.com", 32, 32),
+        )
+        // A different host's icon still replaces it.
+        assertEquals(
+            TaskIcon.Decision.REPLACE,
+            tracker.decide("auth.openai.com", 32, 32),
+        )
+    }
+
+    @Test
     fun unnamedHostSharesOneBucket() {
         val tracker = TaskIcon.Tracker()
         assertEquals(

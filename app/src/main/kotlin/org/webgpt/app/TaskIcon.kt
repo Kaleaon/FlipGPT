@@ -90,5 +90,18 @@ internal object TaskIcon {
             shownHost = key
             return Decision.REPLACE
         }
+
+        /**
+         * Records that [host]'s icon is now showing through
+         * a route other than [decide] — the fetched touch
+         * icon (see [TouchIcon]) — so a favicon reported
+         * afterwards from the same host is kept from
+         * replacing the larger icon with a smaller one.
+         */
+        fun noteReplaced(host: String?) {
+            hasIcon = true
+            shownHost = host?.trim()?.lowercase(Locale.ROOT)
+                ?.ifEmpty { null }
+        }
     }
 }

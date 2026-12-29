@@ -2,6 +2,7 @@ package org.webgpt.app
 
 import android.app.ActivityManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -28,6 +29,7 @@ import android.webkit.WebViewClient
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.webgpt.app.webview.CrashTracker
+import kotlin.concurrent.thread
 
 /**
  * The WebChromeClient and WebViewClient of the main WebView. Popup WebViews get
@@ -65,6 +67,18 @@ internal class WebClients(private val activity: MainActivity) {
     private val taskIconTracker = TaskIcon.Tracker()
 
     /**
+     * The touch-icon address last fetched (or being fetched)
+     * and the page host that named it, so the same address is
+     * not fetched on every navigation and a result landing
+     * after the page moved to another host is dropped (see
+     * [TouchIcon]). [touchIconRequest] counts fetches: only
+     * the newest one's result may land. UI thread only.
+     */
+    private var lastTouchIconAttempt: String? = null
+    private var lastTouchIconPageHost: String? = null
+    private var touchIconRequest = 0
+
+    /**
      * Names the task after the chat on screen (see [TaskLabel]),
      * so Recents tells chats apart instead of showing the app
      * name alone. Main page only: this client never serves a
@@ -99,6 +113,7 @@ internal class WebClients(private val activity: MainActivity) {
             TaskIcon.Decision.KEEP -> Unit
             TaskIcon.Decision.CLEAR -> {
                 taskIcon = null
+                forgetTouchIconAttempt()
                 applyTaskDescription()
             }
             TaskIcon.Decision.REPLACE -> {
@@ -106,17 +121,152 @@ internal class WebClients(private val activity: MainActivity) {
                 // icon, so it is present and in bounds here.
                 val source = icon ?: return
                 if (source.isRecycled) return
-                val (w, h) = TaskIcon.scaledSize(
-                    source.width,
-                    source.height,
-                )
-                taskIcon = if (w == source.width && h == source.height) {
-                    source
-                } else {
-                    Bitmap.createScaledBitmap(source, w, h, true)
+                // A different host's favicon replacing the
+                // icon means any touch-icon attempt belongs
+                // to the site that was left.
+                if (!TouchIcon.sameHost(host, lastTouchIconPageHost)) {
+                    forgetTouchIconAttempt()
                 }
-                applyTaskDescription()
+                replaceTaskIcon(source)
             }
+        }
+    }
+
+    /** Scales [source] to the Recents cap and shows it. */
+    private fun replaceTaskIcon(source: Bitmap) {
+        val (w, h) = TaskIcon.scaledSize(source.width, source.height)
+        taskIcon = if (w == source.width && h == source.height) {
+            source
+        } else {
+            Bitmap.createScaledBitmap(source, w, h, true)
+        }
+        applyTaskDescription()
+    }
+
+    /**
+     * Drops the remembered touch-icon attempt and invalidates
+     * any fetch still in flight, so returning to a site (or
+     * arriving at one naming the same icon address) fetches
+     * afresh instead of being refused as a repeat.
+     */
+    private fun forgetTouchIconAttempt() {
+        lastTouchIconAttempt = null
+        lastTouchIconPageHost = null
+        touchIconRequest++
+    }
+
+    private fun taskIconLongSide(): Int {
+        val icon = taskIcon ?: return 0
+        return maxOf(icon.width, icon.height)
+    }
+
+    /**
+     * Fetches the touch icon the main page named (see
+     * [TouchIcon]) and shows it in Recents if it beats the
+     * favicon already there. The address is page-supplied:
+     * https only, no cookies or Referer, redirects may not
+     * downgrade, the answer is byte-capped and its size is
+     * checked from the image header before any full decode.
+     * A result landing after the page moved host, after a
+     * newer fetch started, or after the activity went away
+     * is dropped.
+     */
+    private fun fetchTouchIcon(view: WebView, url: String?) {
+        val address = url?.trim().orEmpty()
+        if (!TouchIcon.shouldFetch(
+                address,
+                lastTouchIconAttempt,
+                taskIconLongSide(),
+            )
+        ) {
+            return
+        }
+        val pageHost = runCatching { Uri.parse(view.url).host }
+            .getOrNull()
+        lastTouchIconAttempt = address
+        lastTouchIconPageHost = pageHost
+        val request = ++touchIconRequest
+        thread(name = "touch-icon") {
+            val fetched = runCatching { downloadTouchIcon(address) }
+                .getOrNull()
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    return@runOnUiThread
+                }
+                if (request != touchIconRequest) return@runOnUiThread
+                val currentHost = runCatching {
+                    Uri.parse(view.url).host
+                }.getOrNull()
+                if (!TouchIcon.sameHost(pageHost, currentHost)) {
+                    return@runOnUiThread
+                }
+                val icon = fetched ?: return@runOnUiThread
+                if (icon.isRecycled) return@runOnUiThread
+                if (!TouchIcon.isImprovement(
+                        icon.width,
+                        icon.height,
+                        taskIconLongSide(),
+                    )
+                ) {
+                    return@runOnUiThread
+                }
+                // Shown through this route, not decide(): the
+                // tracker must still know, or the favicon
+                // reported next would replace the larger icon
+                // with the smaller one.
+                taskIconTracker.noteReplaced(pageHost)
+                replaceTaskIcon(icon)
+            }
+        }
+    }
+
+    /** Downloads and decodes one touch icon, or null. Worker thread only. */
+    private fun downloadTouchIcon(address: String): Bitmap? {
+        val connection = RedirectFetch.open(address, httpsOnly = true) {
+                conn, _ ->
+            conn.connectTimeout = TOUCH_ICON_TIMEOUT_MS
+            conn.readTimeout = TOUCH_ICON_TIMEOUT_MS
+            conn.setRequestProperty("Accept", "image/*")
+        }
+        try {
+            if (connection.responseCode != 200) return null
+            val contentType = connection.contentType
+                ?.substringBefore(';')?.trim()?.lowercase()
+            if (contentType != null &&
+                !contentType.startsWith("image/")
+            ) {
+                return null
+            }
+            if (connection.contentLength > TouchIcon.MAX_BYTES) {
+                return null
+            }
+            val bytes = connection.inputStream.use { input ->
+                val buffer = ByteArray(TouchIcon.MAX_BYTES + 1)
+                var total = 0
+                while (total < buffer.size) {
+                    val read = input.read(
+                        buffer,
+                        total,
+                        buffer.size - total,
+                    )
+                    if (read < 0) break
+                    total += read
+                }
+                if (total > TouchIcon.MAX_BYTES) return null
+                buffer.copyOf(total)
+            }
+            // Size from the header first: a huge image is
+            // refused before it is ever decoded whole.
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (!TaskIcon.isUsable(bounds.outWidth, bounds.outHeight)) {
+                return null
+            }
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -216,6 +366,19 @@ internal class WebClients(private val activity: MainActivity) {
         // bounds the page-supplied bitmap first).
         override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
             showTaskIcon(view, icon)
+        }
+
+        // The page's larger touch icon, named by address
+        // only; fetched and shown in Recents when it beats
+        // the favicon (TouchIcon). Main page only, like the
+        // favicon above: a sign-in popup must not rebrand
+        // the task.
+        override fun onReceivedTouchIconUrl(
+            view: WebView,
+            url: String?,
+            precomposed: Boolean,
+        ) {
+            fetchTouchIcon(view, url)
         }
 
         override fun onPermissionRequest(request: PermissionRequest) {
@@ -643,5 +806,6 @@ internal class WebClients(private val activity: MainActivity) {
         const val TAG = SiteConfig.LOG_TAG
         const val OVERLAY_SHOW_DELAY_MS = 200L
         const val OVERLAY_FALLBACK_HIDE_MS = 3_500L
+        const val TOUCH_ICON_TIMEOUT_MS = 10_000
     }
 }
