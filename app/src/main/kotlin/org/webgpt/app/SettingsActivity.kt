@@ -202,6 +202,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.location_settings_button)
             .setOnClickListener { openLocationSettings() }
 
+        // The phone language steers the page, keyboard
+        // suggestions and the reading voice; this is the
+        // way to that phone screen without digging
+        // through the Settings app on a keypad (see
+        // LanguageSettingsLink).
+        findViewById<Button>(R.id.language_settings_button)
+            .setOnClickListener { openLanguageSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -534,6 +542,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.location_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openLanguageSettings() {
+        for (action in LanguageSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No language screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open language settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.language_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
