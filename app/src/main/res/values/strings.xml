@@ -114,6 +114,10 @@
     <string name="vpn_settings_summary">A VPN left on, or one that has dropped, can stop chats loading while everything else looks fine. Check it here, then come back and reload.</string>
     <string name="vpn_settings_open">Open VPN settings</string>
     <string name="vpn_settings_failed">Could not open the VPN settings</string>
+    <string name="data_usage_settings_title">Data usage settings</string>
+    <string name="data_usage_settings_summary">On a metered plan, a chat that will not load may have run into the data limit. Check usage here, then come back and reload.</string>
+    <string name="data_usage_settings_open">Open data usage settings</string>
+    <string name="data_usage_settings_failed">Could not open the data usage settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

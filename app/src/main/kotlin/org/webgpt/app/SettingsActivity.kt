@@ -268,6 +268,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.vpn_settings_button)
             .setOnClickListener { openVpnSettings() }
 
+        // On a metered plan a page that will not
+        // load may have run into the data limit;
+        // this is the way to the usage screen
+        // without digging through the Settings
+        // app on a keypad (see
+        // DataUsageSettingsLink).
+        findViewById<Button>(R.id.data_usage_settings_button)
+            .setOnClickListener { openDataUsageSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -723,6 +732,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.vpn_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDataUsageSettings() {
+        for (action in DataUsageSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No data usage screen on this phone:
+                // fall through to the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open data usage settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.data_usage_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
