@@ -178,6 +178,25 @@ internal class WebClients(private val activity: MainActivity) {
         override fun onCloseWindow(window: WebView?) {
             CloseWindowNotice.handle(activity, window?.url)
         }
+
+        // A page asking for focus (window.focus()) used to meet
+        // the platform default, which does nothing — on a keypad
+        // that can leave the keys going nowhere. The main page
+        // takes focus only while it is the window on screen:
+        // behind a sign-in popup it must not pull the keys away
+        // from the popup (PageFocusGate).
+        override fun onRequestFocus(view: WebView) {
+            if (
+                PageFocusGate.mayTakeFocus(
+                    isWindowOnScreen = !activity.popups.hasOpenPopup(),
+                    isAttached = view.parent != null,
+                    activityGone = activity.isFinishing || activity.isDestroyed,
+                    fullscreenUp = activity.isFullscreenUp,
+                )
+            ) {
+                view.requestFocus()
+            }
+        }
     }
 
     private fun viewClient() = object : WebViewClient() {

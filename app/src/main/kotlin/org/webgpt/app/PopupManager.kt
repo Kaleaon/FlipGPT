@@ -430,6 +430,23 @@ internal class PopupManager(private val activity: MainActivity) {
                 reloadMainAfterLogin(state)
             }
 
+            // Same focus answer as the main page, from the other
+            // side: only the newest popup on screen may take the
+            // keys when its page asks (window.focus()); a covered
+            // popup asking must not steal them (PageFocusGate).
+            override fun onRequestFocus(view: WebView) {
+                if (
+                    PageFocusGate.mayTakeFocus(
+                        isWindowOnScreen = topPopup() === popup,
+                        isAttached = popup.parent != null,
+                        activityGone = activity.isFinishing || activity.isDestroyed,
+                        fullscreenUp = activity.isFullscreenUp,
+                    )
+                ) {
+                    popup.requestFocus()
+                }
+            }
+
             override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                 if (BuildConfig.EXPERIMENTAL) {
                     Log.d(TAG, "[popup] ${consoleMessage?.message()}")

@@ -48,6 +48,10 @@ class MainActivity : Activity() {
 
     /** The page fullscreen view (video) currently on screen, if any. */
     private var fullscreenView: View? = null
+
+    /** True while a page fullscreen view (video) is on screen. */
+    internal val isFullscreenUp: Boolean
+        get() = fullscreenView != null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var fullscreenOwner: WebView? = null
     private var savedSystemUiVisibility: Int? = null
