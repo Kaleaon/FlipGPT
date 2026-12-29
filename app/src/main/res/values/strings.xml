@@ -95,6 +95,7 @@
     <string name="offline_title">Connection problem</string>
     <string name="offline_body_chat">Could not load %1$s. Check your internet connection, then choose Retry — it returns to the chat you were opening, not the start page.</string>
     <string name="offline_body_home">Could not load %1$s. Check your internet connection, then choose Retry.</string>
+    <string name="offline_body_popup">Could not load %1$s in this window. Check your internet connection, then choose Retry.</string>
     <string name="offline_retry">Retry</string>
     <string name="offline_close">Close app</string>
 

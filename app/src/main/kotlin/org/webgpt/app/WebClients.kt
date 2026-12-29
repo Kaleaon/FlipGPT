@@ -160,7 +160,13 @@ internal class WebClients(private val activity: MainActivity) {
             failingUrl: String?,
         ) {
             // The legacy callback fires for the main frame only.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) showOfflineDialog(failingUrl)
+            // Only failures a retry could fix are explained as a
+            // connection problem (see LoadErrors).
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M &&
+                LoadErrors.shouldExplain(errorCode, isForMainFrame = true)
+            ) {
+                showOfflineDialog(failingUrl)
+            }
         }
 
         override fun onReceivedError(
@@ -168,8 +174,14 @@ internal class WebClients(private val activity: MainActivity) {
             request: WebResourceRequest,
             error: WebResourceError,
         ) {
-            // Main frame only, so a failed subresource of the SPA does not raise the dialog.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request.isForMainFrame) {
+            // Main frame only, so a failed subresource of the SPA does not raise the
+            // dialog, and only failures a retry could fix are explained as a
+            // connection problem (see LoadErrors): a redirect to an address the
+            // WebView cannot open, or a certificate failure the certificate dialog
+            // already explains, must not also raise this one.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                LoadErrors.shouldExplain(error.errorCode, request.isForMainFrame)
+            ) {
                 showOfflineDialog(request.url?.toString())
             }
         }

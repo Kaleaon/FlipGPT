@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Message
 import android.util.Log
 import android.view.ViewGroup
@@ -16,9 +17,12 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 
 /**
@@ -33,6 +37,10 @@ import java.util.Locale
 internal class PopupManager(private val activity: MainActivity) {
 
     private val views = mutableListOf<WebView>()
+
+    /** The load-error dialog currently up, and the popup it belongs to. */
+    private var loadErrorDialog: AlertDialog? = null
+    private var loadErrorPopup: WebView? = null
 
     /** Per-popup sign-in progress. */
     private class PopupState {
@@ -232,6 +240,40 @@ internal class PopupManager(private val activity: MainActivity) {
                 attachOnce(popup)
             }
 
+            @Deprecated("Legacy callback for API < 23")
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun onReceivedError(
+                view: WebView,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?,
+            ) {
+                // The legacy callback fires for the main frame only.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M &&
+                    LoadErrors.shouldExplain(errorCode, isForMainFrame = true)
+                ) {
+                    showLoadError(popup, state, failingUrl)
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                // A sign-in popup that lost the connection used to
+                // sit blank with no hint and no Retry; Back closed
+                // it and sign-in started over. Main-frame failures
+                // a retry could fix are explained (see LoadErrors);
+                // subresources and non-connection failures stay
+                // quiet, as on the main page.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                    LoadErrors.shouldExplain(error.errorCode, request.isForMainFrame)
+                ) {
+                    showLoadError(popup, state, request.url?.toString())
+                }
+            }
+
             override fun onReceivedSslError(
                 view: WebView,
                 handler: SslErrorHandler?,
@@ -338,6 +380,48 @@ internal class PopupManager(private val activity: MainActivity) {
         }
 
     /**
+     * Explains a popup load failure that a retry could fix, with
+     * Retry (reload this window, as the certificate dialog does)
+     * and Close this window. Non-cancelable, RIGHT softkey
+     * consumed, Retry focused — the same shape as the main page's
+     * offline dialog. One at a time across all popups, and never
+     * for a popup already torn down.
+     */
+    private fun showLoadError(popup: WebView, state: PopupState, failingUrl: String?) {
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            if (loadErrorDialog != null || popup !in views) return@runOnUiThread
+            val host = try {
+                Uri.parse(failingUrl).host
+            } catch (_: Exception) {
+                null
+            }
+            val shownHost = JsDialogText.title(
+                host, activity.getString(R.string.app_name),
+            )
+            loadErrorPopup = popup
+            loadErrorDialog = MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.offline_title)
+                .setMessage(activity.getString(R.string.offline_body_popup, shownHost))
+                .setCancelable(false)
+                .setPositiveButton(R.string.offline_retry) { _, _ ->
+                    loadErrorDialog = null
+                    loadErrorPopup = null
+                    if (popup in views) popup.reload()
+                }
+                .setNegativeButton(R.string.ssl_close_window) { _, _ ->
+                    loadErrorDialog = null
+                    loadErrorPopup = null
+                    remove(popup)
+                    reloadMainAfterLogin(state)
+                }
+                .show()
+            loadErrorDialog?.rightSoftkeyIsBack(cancelable = false)
+            loadErrorDialog?.focusPositiveButton()
+        }
+    }
+
+    /**
      * Attaches a deferred popup the first time it will render in-app content.
      * Safe to call repeatedly. A popup that was already torn down is never
      * re-attached by a stale callback.
@@ -429,6 +513,13 @@ internal class PopupManager(private val activity: MainActivity) {
      */
     private fun remove(popup: WebView, immediate: Boolean = false) {
         try {
+            // A load-error dialog for this popup must not outlive it
+            // (activity teardown, or the popup closing itself).
+            if (loadErrorPopup === popup) {
+                loadErrorDialog?.dismiss()
+                loadErrorDialog = null
+                loadErrorPopup = null
+            }
             activity.rootLayout.removeView(popup)
             views.remove(popup)
             if (!immediate) {
