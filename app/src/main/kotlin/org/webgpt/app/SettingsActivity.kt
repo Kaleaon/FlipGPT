@@ -107,6 +107,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.app_settings_button)
             .setOnClickListener { openAppSettings() }
 
+        // Saved chats, images and files land in Download;
+        // this is the way back to them without digging
+        // through a file manager on a keypad (see
+        // DownloadsLink for the fallback order).
+        findViewById<Button>(R.id.downloads_button)
+            .setOnClickListener { openDownloads() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -234,6 +241,21 @@ class SettingsActivity : Activity() {
             Log.e(TAG, "app settings failed", e)
             Toast.makeText(this, R.string.app_settings_failed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun openDownloads() {
+        for (action in DownloadsLink.actions(Build.VERSION.SDK_INT)) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No downloads app (or no folder picker) on
+                // this phone: fall through to the next way
+                // in instead of crashing Settings.
+                Log.e(TAG, "open downloads failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.downloads_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

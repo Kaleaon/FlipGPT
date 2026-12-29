@@ -30,6 +30,10 @@
     <string name="app_settings_summary">Permissions (camera, microphone, storage), notifications and storage for FlipGPT in the phone settings. Use this if a permission was refused and FlipGPT no longer asks.</string>
     <string name="app_settings_open">Open phone app settings</string>
     <string name="app_settings_failed">Could not open the phone app settings</string>
+    <string name="downloads_title">Downloads folder</string>
+    <string name="downloads_summary">Chats, images and files FlipGPT saved are in the phone Download folder.</string>
+    <string name="downloads_open">Open downloads folder</string>
+    <string name="downloads_failed">Could not open the downloads folder</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
