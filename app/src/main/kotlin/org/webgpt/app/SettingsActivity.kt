@@ -243,6 +243,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.airplane_mode_settings_button)
             .setOnClickListener { openAirplaneModeSettings() }
 
+        // The words the keypad has learned steer
+        // every typed message; this is the way to
+        // that list without digging through the
+        // Settings app on a keypad (see
+        // UserDictionarySettingsLink).
+        findViewById<Button>(R.id.user_dictionary_settings_button)
+            .setOnClickListener { openUserDictionarySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -650,6 +658,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.airplane_mode_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openUserDictionarySettings() {
+        for (action in UserDictionarySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No user dictionary screen on this
+                // phone: fall through to the general
+                // phone settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open user dictionary settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.user_dictionary_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

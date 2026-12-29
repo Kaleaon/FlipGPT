@@ -102,6 +102,10 @@
     <string name="airplane_mode_settings_summary">Airplane mode left on means no chat at all, and it looks like the page is broken. Check the switch here, then come back and reload.</string>
     <string name="airplane_mode_settings_open">Open airplane mode settings</string>
     <string name="airplane_mode_settings_failed">Could not open the airplane mode settings</string>
+    <string name="user_dictionary_settings_title">User dictionary settings</string>
+    <string name="user_dictionary_settings_summary">The words the keypad has learned steer every typed message. Add names it keeps missing, or remove a wrong word learned by accident, then come back.</string>
+    <string name="user_dictionary_settings_open">Open user dictionary settings</string>
+    <string name="user_dictionary_settings_failed">Could not open the user dictionary settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
