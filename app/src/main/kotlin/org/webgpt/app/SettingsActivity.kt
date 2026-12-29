@@ -219,6 +219,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.security_settings_button)
             .setOnClickListener { openSecuritySettings() }
 
+        // Microphone, camera and location permissions
+        // a chat page can ask for are decided on the
+        // phone privacy screen; this is the way there
+        // without digging through the Settings app on
+        // a keypad (see PrivacySettingsLink).
+        findViewById<Button>(R.id.privacy_settings_button)
+            .setOnClickListener { openPrivacySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -581,6 +589,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.security_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openPrivacySettings() {
+        for (action in PrivacySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No privacy screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open privacy settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.privacy_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

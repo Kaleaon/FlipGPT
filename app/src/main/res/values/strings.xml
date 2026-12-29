@@ -90,6 +90,10 @@
     <string name="security_settings_summary">FlipGPT stays signed in, so the screen lock guards your chat, and the permission to install updates sits on this phone screen. Check them here, then come back.</string>
     <string name="security_settings_open">Open security settings</string>
     <string name="security_settings_failed">Could not open the security settings</string>
+    <string name="privacy_settings_title">Privacy settings</string>
+    <string name="privacy_settings_summary">Which apps may use the microphone, camera and location is decided on this phone screen. Review them here, then come back.</string>
+    <string name="privacy_settings_open">Open privacy settings</string>
+    <string name="privacy_settings_failed">Could not open the privacy settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
