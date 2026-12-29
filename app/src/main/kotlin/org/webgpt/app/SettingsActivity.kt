@@ -227,6 +227,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.privacy_settings_button)
             .setOnClickListener { openPrivacySettings() }
 
+        // The Android version, build and model a bug
+        // report asks for sit on the phone about
+        // screen; this is the way there without
+        // digging through the Settings app on a
+        // keypad (see DeviceInfoSettingsLink).
+        findViewById<Button>(R.id.device_info_settings_button)
+            .setOnClickListener { openDeviceInfoSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -604,6 +612,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.privacy_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDeviceInfoSettings() {
+        for (action in DeviceInfoSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No about screen on this phone: fall
+                // through to the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open about phone settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.device_info_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
