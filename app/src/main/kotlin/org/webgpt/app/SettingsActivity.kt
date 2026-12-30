@@ -406,6 +406,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.developer_options_settings_button)
             .setOnClickListener { openDeveloperOptionsSettings() }
 
+        // When a page misbehaves, clearing
+        // the WebView provider cache or
+        // data from the all-apps list is
+        // often the fix; this is the way
+        // to that list without digging
+        // through the Settings app on a
+        // keypad (see AllAppsSettingsLink).
+        findViewById<Button>(R.id.all_apps_settings_button)
+            .setOnClickListener { openAllAppsSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1103,6 +1113,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.developer_options_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAllAppsSettings() {
+        for (action in AllAppsSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No all-apps list on this
+                // phone: fall through to the
+                // apps screen, then the
+                // general phone settings,
+                // instead of crashing
+                // Settings.
+                Log.e(TAG, "open all apps settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.all_apps_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

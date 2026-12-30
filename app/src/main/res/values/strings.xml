@@ -170,6 +170,10 @@
     <string name="developer_options_settings_summary">WebView and USB debugging live here, for inspecting a misbehaving page from a computer. If the screen is missing, it unlocks from the build number in About phone.</string>
     <string name="developer_options_settings_open">Open developer options settings</string>
     <string name="developer_options_settings_failed">Could not open the developer options settings</string>
+    <string name="all_apps_settings_title">All apps</string>
+    <string name="all_apps_settings_summary">FlipGPT renders through the phone WebView provider. If a page misbehaves, clear that provider cache or data from its entry in this list.</string>
+    <string name="all_apps_settings_open">Open all apps settings</string>
+    <string name="all_apps_settings_failed">Could not open the all apps settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
