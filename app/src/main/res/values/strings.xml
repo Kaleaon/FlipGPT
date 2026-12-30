@@ -158,6 +158,10 @@
     <string name="do_not_disturb_settings_summary">Do Not Disturb left on can silence the reply-finished buzz and read-aloud. Check it here if alerts never come through.</string>
     <string name="do_not_disturb_settings_open">Open Do Not Disturb settings</string>
     <string name="do_not_disturb_settings_failed">Could not open the Do Not Disturb settings</string>
+    <string name="battery_optimization_settings_title">Battery optimization</string>
+    <string name="battery_optimization_settings_summary">Battery optimization can put FlipGPT to sleep in the background, stalling a long reply. Allow FlipGPT here if replies stop while the screen is off.</string>
+    <string name="battery_optimization_settings_open">Open battery optimization settings</string>
+    <string name="battery_optimization_settings_failed">Could not open the battery optimization settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
