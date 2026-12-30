@@ -525,6 +525,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.quick_launch_settings_button)
             .setOnClickListener { openQuickLaunchSettings() }
 
+        // Chats stay signed in on this
+        // phone, so a lock on the phone
+        // itself keeps them private; this
+        // is the way to that setup
+        // without digging through the
+        // Settings app on a keypad (see
+        // PhoneLockSettingsLink).
+        findViewById<Button>(R.id.phone_lock_settings_button)
+            .setOnClickListener { openPhoneLockSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1431,6 +1441,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.quick_launch_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openPhoneLockSettings() {
+        for (action in PhoneLockSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No set-a-new-lock screen on
+                // this phone: fall through to
+                // the security settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open phone lock settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.phone_lock_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
