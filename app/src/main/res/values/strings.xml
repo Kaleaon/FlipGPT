@@ -150,6 +150,10 @@
     <string name="voice_input_settings_summary">Voice mode talks through the phone voice input service. If it cannot hear you, or hears the wrong language, choose the service here.</string>
     <string name="voice_input_settings_open">Open voice input settings</string>
     <string name="voice_input_settings_failed">Could not open the voice input settings</string>
+    <string name="apn_settings_title">APN settings</string>
+    <string name="apn_settings_summary">Away from Wi-Fi, chats load over mobile data. If data is dead while signal looks fine, check the access point name here.</string>
+    <string name="apn_settings_open">Open APN settings</string>
+    <string name="apn_settings_failed">Could not open the APN settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
