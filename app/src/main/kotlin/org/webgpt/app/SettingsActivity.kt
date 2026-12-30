@@ -395,6 +395,17 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.home_settings_button)
             .setOnClickListener { openHomeSettings() }
 
+        // When a page misbehaves, the
+        // WebView and USB debugging
+        // switches live in developer
+        // options; this is the way to
+        // that screen without digging
+        // through the Settings app on a
+        // keypad (see
+        // DeveloperOptionsSettingsLink).
+        findViewById<Button>(R.id.developer_options_settings_button)
+            .setOnClickListener { openDeveloperOptionsSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1074,6 +1085,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.home_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDeveloperOptionsSettings() {
+        for (action in DeveloperOptionsSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No developer options on
+                // this phone yet: fall through
+                // to the about phone screen,
+                // then the general phone
+                // settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open developer options settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.developer_options_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
