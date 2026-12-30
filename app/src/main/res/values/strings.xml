@@ -230,6 +230,10 @@
     <string name="wireless_settings_summary">Check Wi-Fi, mobile data and airplane mode when a chat will not load, where this phone offers it.</string>
     <string name="wireless_settings_open">Open wireless settings</string>
     <string name="wireless_settings_failed">Could not open the wireless settings</string>
+    <string name="network_operator_settings_title">Network operator</string>
+    <string name="network_operator_settings_summary">Pick a network operator by hand when the phone has no signal, where this phone offers it.</string>
+    <string name="network_operator_settings_open">Open network operator settings</string>
+    <string name="network_operator_settings_failed">Could not open the network operator settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

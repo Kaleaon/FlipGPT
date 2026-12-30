@@ -554,6 +554,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.wireless_settings_button)
             .setOnClickListener { openWirelessSettings() }
 
+        // With no signal, picking a network
+        // operator by hand is sometimes the
+        // only way back online; this is the
+        // way to that screen without digging
+        // through the Settings app on a
+        // keypad (see
+        // NetworkOperatorSettingsLink).
+        findViewById<Button>(R.id.network_operator_settings_button)
+            .setOnClickListener { openNetworkOperatorSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1509,6 +1519,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.wireless_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNetworkOperatorSettings() {
+        for (action in NetworkOperatorSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No network operator screen on
+                // this phone: fall through to the
+                // wider wireless settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open network operator settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.network_operator_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
