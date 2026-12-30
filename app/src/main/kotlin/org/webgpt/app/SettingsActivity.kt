@@ -545,6 +545,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.search_settings_button)
             .setOnClickListener { openSearchSettings() }
 
+        // When a chat will not load, the
+        // wireless switches are the first
+        // thing worth checking; this is the
+        // way to them without digging
+        // through the Settings app on a
+        // keypad (see WirelessSettingsLink).
+        findViewById<Button>(R.id.wireless_settings_button)
+            .setOnClickListener { openWirelessSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1484,6 +1493,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.search_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openWirelessSettings() {
+        for (action in WirelessSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No wireless settings screen on
+                // this phone: fall through to
+                // the general phone settings
+                // instead of crashing Settings.
+                Log.e(TAG, "open wireless settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.wireless_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
