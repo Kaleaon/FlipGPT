@@ -416,6 +416,18 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.all_apps_settings_button)
             .setOnClickListener { openAllAppsSettings() }
 
+        // Voice chat and the Call key sit
+        // alongside ordinary phone calls, so
+        // call waiting, forwarding or
+        // voicemail options can decide
+        // whether a call interrupts a chat;
+        // this is the way to that screen
+        // without digging through the
+        // Settings app on a keypad (see
+        // CallSettingsLink).
+        findViewById<Button>(R.id.call_settings_button)
+            .setOnClickListener { openCallSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1131,6 +1143,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.all_apps_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openCallSettings() {
+        for (action in CallSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No call settings screen on
+                // this phone: fall through to
+                // the network settings, then
+                // the general phone settings,
+                // instead of crashing
+                // Settings.
+                Log.e(TAG, "open call settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.call_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
