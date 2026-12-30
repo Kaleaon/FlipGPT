@@ -466,6 +466,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.nfc_settings_button)
             .setOnClickListener { openNfcSettings() }
 
+        // Paying by tapping the phone needs
+        // a payment app chosen as the
+        // tap-to-pay default; this is the
+        // way to that choice without
+        // digging through the Settings app
+        // on a keypad (see
+        // NfcPaymentSettingsLink).
+        findViewById<Button>(R.id.nfc_payment_settings_button)
+            .setOnClickListener { openNfcPaymentSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1269,6 +1279,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.nfc_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNfcPaymentSettings() {
+        for (action in NfcPaymentSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No tap-to-pay screen on this
+                // phone: fall through to the
+                // NFC settings, then the
+                // general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open NFC payment settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.nfc_payment_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

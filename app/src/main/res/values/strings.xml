@@ -194,6 +194,10 @@
     <string name="nfc_settings_summary">Turn NFC on to share a chat link by tapping phones together, or pair a headset for voice chat by tap.</string>
     <string name="nfc_settings_open">Open NFC settings</string>
     <string name="nfc_settings_failed">Could not open the NFC settings</string>
+    <string name="nfc_payment_settings_title">Tap to pay</string>
+    <string name="nfc_payment_settings_summary">Choose which payment app the phone uses when you tap it to pay.</string>
+    <string name="nfc_payment_settings_open">Open tap-to-pay settings</string>
+    <string name="nfc_payment_settings_failed">Could not open the tap-to-pay settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
