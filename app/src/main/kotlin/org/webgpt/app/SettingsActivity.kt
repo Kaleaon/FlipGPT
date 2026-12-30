@@ -535,6 +535,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.phone_lock_settings_button)
             .setOnClickListener { openPhoneLockSettings() }
 
+        // Typing a few letters to find an
+        // app or setting beats stepping
+        // long lists on a keypad; this is
+        // the way to what phone search
+        // covers without digging through
+        // the Settings app (see
+        // SearchSettingsLink).
+        findViewById<Button>(R.id.search_settings_button)
+            .setOnClickListener { openSearchSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1458,6 +1468,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.phone_lock_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openSearchSettings() {
+        for (action in SearchSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No search settings screen on
+                // this phone: fall through to
+                // the general phone settings
+                // instead of crashing Settings.
+                Log.e(TAG, "open search settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.search_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

@@ -222,6 +222,10 @@
     <string name="phone_lock_settings_summary">Put a lock on the phone itself so signed-in chats stay private, where this phone offers it.</string>
     <string name="phone_lock_settings_open">Open phone lock settings</string>
     <string name="phone_lock_settings_failed">Could not open the phone lock settings</string>
+    <string name="search_settings_title">Phone search</string>
+    <string name="search_settings_summary">Choose what typing a few letters can find on this phone, where this phone offers it.</string>
+    <string name="search_settings_open">Open phone search settings</string>
+    <string name="search_settings_failed">Could not open the phone search settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
