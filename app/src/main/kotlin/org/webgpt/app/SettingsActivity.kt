@@ -438,6 +438,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.tethering_settings_button)
             .setOnClickListener { openTetheringSettings() }
 
+        // Signing in to ChatGPT with Google
+        // is easier when that account is
+        // already on the phone; this is the
+        // way to add it without digging
+        // through the Settings app on a
+        // keypad (see AddAccountSettingsLink).
+        findViewById<Button>(R.id.add_account_settings_button)
+            .setOnClickListener { openAddAccountSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1189,6 +1198,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.tethering_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAddAccountSettings() {
+        for (action in AddAccountSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No add-account screen on this
+                // phone: fall through to the
+                // accounts and sync settings,
+                // then the general phone
+                // settings, instead of crashing
+                // Settings.
+                Log.e(TAG, "open add account settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.add_account_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
