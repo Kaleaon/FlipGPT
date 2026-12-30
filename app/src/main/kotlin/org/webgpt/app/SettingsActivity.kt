@@ -505,6 +505,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.memory_card_settings_button)
             .setOnClickListener { openMemoryCardSettings() }
 
+        // Left open while charging, the
+        // phone can show a screensaver
+        // instead of a glaring chat; this
+        // is the way to that switch
+        // without digging through the
+        // Settings app on a keypad (see
+        // DreamSettingsLink).
+        findViewById<Button>(R.id.dream_settings_button)
+            .setOnClickListener { openDreamSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1377,6 +1387,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.memory_card_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDreamSettings() {
+        for (action in DreamSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No screensaver screen on
+                // this phone: fall through to
+                // the display settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open screensaver settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.dream_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
