@@ -190,6 +190,10 @@
     <string name="cast_settings_summary">Put FlipGPT on a nearby TV or display when a long reply is easier to read there than on the flip screen.</string>
     <string name="cast_settings_open">Open cast settings</string>
     <string name="cast_settings_failed">Could not open the cast settings</string>
+    <string name="nfc_settings_title">NFC tap sharing</string>
+    <string name="nfc_settings_summary">Turn NFC on to share a chat link by tapping phones together, or pair a headset for voice chat by tap.</string>
+    <string name="nfc_settings_open">Open NFC settings</string>
+    <string name="nfc_settings_failed">Could not open the NFC settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

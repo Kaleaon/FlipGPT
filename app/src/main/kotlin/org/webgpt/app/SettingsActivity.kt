@@ -456,6 +456,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.cast_settings_button)
             .setOnClickListener { openCastSettings() }
 
+        // Sharing a chat link by tapping
+        // phones together, or pairing a
+        // headset for voice chat by tap,
+        // needs NFC on; this is the way to
+        // its switch without digging
+        // through the Settings app on a
+        // keypad (see NfcSettingsLink).
+        findViewById<Button>(R.id.nfc_settings_button)
+            .setOnClickListener { openNfcSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1242,6 +1252,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.cast_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNfcSettings() {
+        for (action in NfcSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No NFC screen on this phone:
+                // fall through to the wireless
+                // settings, then the general
+                // phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open NFC settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.nfc_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
