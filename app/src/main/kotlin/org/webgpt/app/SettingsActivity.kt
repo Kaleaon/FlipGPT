@@ -495,6 +495,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.night_display_settings_button)
             .setOnClickListener { openNightDisplaySettings() }
 
+        // Saved chats and downloads fill
+        // the phone up; the memory card is
+        // where room gets freed, and this
+        // is the way to that screen without
+        // digging through the Settings app
+        // on a keypad (see
+        // MemoryCardSettingsLink).
+        findViewById<Button>(R.id.memory_card_settings_button)
+            .setOnClickListener { openMemoryCardSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1350,6 +1360,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.night_display_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openMemoryCardSettings() {
+        for (action in MemoryCardSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No memory-card screen on
+                // this phone: fall through to
+                // the storage settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open memory card settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.memory_card_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
