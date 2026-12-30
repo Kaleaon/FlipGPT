@@ -574,6 +574,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.notification_listener_settings_button)
             .setOnClickListener { openNotificationListenerSettings() }
 
+        // A helper that floats over other
+        // apps only works once allowed to
+        // draw over them; this is the way
+        // to that screen without digging
+        // through the Settings app on a
+        // keypad (see OverlaySettingsLink).
+        findViewById<Button>(R.id.overlay_settings_button)
+            .setOnClickListener { openOverlaySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1562,6 +1571,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.notification_listener_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openOverlaySettings() {
+        for (action in OverlaySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No draw-over-apps screen on
+                // this phone: fall through to
+                // the general phone settings
+                // instead of crashing Settings.
+                Log.e(TAG, "open draw-over-apps settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.overlay_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
