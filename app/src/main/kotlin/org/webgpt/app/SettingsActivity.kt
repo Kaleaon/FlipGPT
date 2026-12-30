@@ -428,6 +428,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.call_settings_button)
             .setOnClickListener { openCallSettings() }
 
+        // The phone connection FlipGPT
+        // chats over is also what a hotspot
+        // shares with a computer or tablet
+        // nearby; this is the way to that
+        // screen without digging through
+        // the Settings app on a keypad (see
+        // TetheringSettingsLink).
+        findViewById<Button>(R.id.tethering_settings_button)
+            .setOnClickListener { openTetheringSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1161,6 +1171,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.call_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openTetheringSettings() {
+        for (action in TetheringSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No tethering screen on this
+                // phone: fall through to the
+                // network settings, then the
+                // general phone settings,
+                // instead of crashing
+                // Settings.
+                Log.e(TAG, "open tethering settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.tethering_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
