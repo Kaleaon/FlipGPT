@@ -186,6 +186,10 @@
     <string name="add_account_settings_summary">Signing in to ChatGPT with Google is easier when that Google account is already on the phone. Add it here first if sign-in keeps failing.</string>
     <string name="add_account_settings_open">Open add account settings</string>
     <string name="add_account_settings_failed">Could not open the add account settings</string>
+    <string name="cast_settings_title">Cast to a bigger screen</string>
+    <string name="cast_settings_summary">Put FlipGPT on a nearby TV or display when a long reply is easier to read there than on the flip screen.</string>
+    <string name="cast_settings_open">Open cast settings</string>
+    <string name="cast_settings_failed">Could not open the cast settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

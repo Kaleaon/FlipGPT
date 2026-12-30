@@ -447,6 +447,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.add_account_settings_button)
             .setOnClickListener { openAddAccountSettings() }
 
+        // A long reply is easier to read on
+        // a bigger screen than the flip
+        // display; this is the way to start
+        // a cast without digging through
+        // the Settings app on a keypad
+        // (see CastSettingsLink).
+        findViewById<Button>(R.id.cast_settings_button)
+            .setOnClickListener { openCastSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1216,6 +1225,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.add_account_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openCastSettings() {
+        for (action in CastSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No cast screen on this phone:
+                // fall through to the wireless
+                // settings, then the general
+                // phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open cast settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.cast_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
