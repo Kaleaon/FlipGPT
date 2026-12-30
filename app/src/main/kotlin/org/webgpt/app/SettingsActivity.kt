@@ -486,6 +486,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.hard_keyboard_settings_button)
             .setOnClickListener { openHardKeyboardSettings() }
 
+        // Reading a long reply after dark
+        // is easier with night light on;
+        // this is the way to that switch
+        // without digging through the
+        // Settings app on a keypad (see
+        // NightDisplaySettingsLink).
+        findViewById<Button>(R.id.night_display_settings_button)
+            .setOnClickListener { openNightDisplaySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1324,6 +1333,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.hard_keyboard_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNightDisplaySettings() {
+        for (action in NightDisplaySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No night-display screen on
+                // this phone: fall through to
+                // the display settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open night display settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.night_display_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

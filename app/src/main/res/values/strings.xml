@@ -202,6 +202,10 @@
     <string name="hard_keyboard_settings_summary">Keypad and physical-keyboard options for this phone, where it offers them.</string>
     <string name="hard_keyboard_settings_open">Open physical keyboard settings</string>
     <string name="hard_keyboard_settings_failed">Could not open the physical keyboard settings</string>
+    <string name="night_display_settings_title">Night light</string>
+    <string name="night_display_settings_summary">Warm the screen after dark so a long reply is easier on the eyes, where this phone offers it.</string>
+    <string name="night_display_settings_open">Open night light settings</string>
+    <string name="night_display_settings_failed">Could not open the night light settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

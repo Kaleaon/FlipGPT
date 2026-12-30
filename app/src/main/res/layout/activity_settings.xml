@@ -3696,10 +3696,10 @@
                     android:id="@+id/hard_keyboard_settings_button"
                     android:foreground="@drawable/keypad_focus_foreground"
                     android:nextFocusUp="@id/nfc_payment_settings_button"
-                    android:nextFocusDown="@id/check_update_button"
-                    android:nextFocusForward="@id/check_update_button"
+                    android:nextFocusDown="@id/night_display_settings_button"
+                    android:nextFocusForward="@id/night_display_settings_button"
                     android:nextFocusLeft="@id/nfc_payment_settings_button"
-                    android:nextFocusRight="@id/check_update_button"
+                    android:nextFocusRight="@id/night_display_settings_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
@@ -3712,6 +3712,79 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/night_display_settings_title"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/night_display_settings_summary"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/night_display_settings_button"
+                    android:foreground="@drawable/keypad_focus_foreground"
+                    android:nextFocusUp="@id/hard_keyboard_settings_button"
+                    android:nextFocusDown="@id/check_update_button"
+                    android:nextFocusForward="@id/check_update_button"
+                    android:nextFocusLeft="@id/hard_keyboard_settings_button"
+                    android:nextFocusRight="@id/check_update_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_marginBottom="4dp"
+                    android:text="@string/night_display_settings_open"
+                    app:cornerRadius="12dp"
+                    style="@style/Widget.Material3.Button.TonalButton" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
 
                 <!-- ============ UPDATES SECTION ============ -->
@@ -3782,10 +3855,10 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/check_update_button"
                     android:foreground="@drawable/keypad_focus_foreground"
-                    android:nextFocusUp="@id/hard_keyboard_settings_button"
+                    android:nextFocusUp="@id/night_display_settings_button"
                     android:nextFocusDown="@id/copy_version_button"
                     android:nextFocusForward="@id/copy_version_button"
-                    android:nextFocusLeft="@id/hard_keyboard_settings_button"
+                    android:nextFocusLeft="@id/night_display_settings_button"
                     android:nextFocusRight="@id/copy_version_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
