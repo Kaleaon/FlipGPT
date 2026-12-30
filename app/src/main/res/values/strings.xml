@@ -198,6 +198,10 @@
     <string name="nfc_payment_settings_summary">Choose which payment app the phone uses when you tap it to pay.</string>
     <string name="nfc_payment_settings_open">Open tap-to-pay settings</string>
     <string name="nfc_payment_settings_failed">Could not open the tap-to-pay settings</string>
+    <string name="hard_keyboard_settings_title">Physical keyboard</string>
+    <string name="hard_keyboard_settings_summary">Keypad and physical-keyboard options for this phone, where it offers them.</string>
+    <string name="hard_keyboard_settings_open">Open physical keyboard settings</string>
+    <string name="hard_keyboard_settings_failed">Could not open the physical keyboard settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

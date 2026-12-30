@@ -476,6 +476,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.nfc_payment_settings_button)
             .setOnClickListener { openNfcPaymentSettings() }
 
+        // This phone is driven by its
+        // keypad, so the physical-keyboard
+        // options matter here; this is the
+        // way to them without digging
+        // through the Settings app on a
+        // keypad (see
+        // HardKeyboardSettingsLink).
+        findViewById<Button>(R.id.hard_keyboard_settings_button)
+            .setOnClickListener { openHardKeyboardSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1296,6 +1306,24 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.nfc_payment_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openHardKeyboardSettings() {
+        for (action in HardKeyboardSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No physical-keyboard screen
+                // on this phone: fall through
+                // to the on-screen keyboard
+                // settings, then the general
+                // phone settings, instead of
+                // crashing Settings.
+                Log.e(TAG, "open hard keyboard settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.hard_keyboard_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
