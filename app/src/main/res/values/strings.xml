@@ -214,6 +214,10 @@
     <string name="dream_settings_summary">What the phone shows while it sits open and charging, where this phone offers it.</string>
     <string name="dream_settings_open">Open screensaver settings</string>
     <string name="dream_settings_failed">Could not open the screensaver settings</string>
+    <string name="quick_launch_settings_title">Quick launch keys</string>
+    <string name="quick_launch_settings_summary">Hold a key to jump straight to an app, where this phone offers it.</string>
+    <string name="quick_launch_settings_open">Open quick launch settings</string>
+    <string name="quick_launch_settings_failed">Could not open the quick launch settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

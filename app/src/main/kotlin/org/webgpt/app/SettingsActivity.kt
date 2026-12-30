@@ -515,6 +515,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.dream_settings_button)
             .setOnClickListener { openDreamSettings() }
 
+        // Holding a key to jump straight
+        // to an app is worth setting up on
+        // a keypad phone; this is the way
+        // to that screen without digging
+        // through the Settings app on a
+        // keypad (see
+        // QuickLaunchSettingsLink).
+        findViewById<Button>(R.id.quick_launch_settings_button)
+            .setOnClickListener { openQuickLaunchSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1404,6 +1414,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.dream_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openQuickLaunchSettings() {
+        for (action in QuickLaunchSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No quick-launch screen on
+                // this phone: fall through to
+                // the keyboard settings, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open quick launch settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.quick_launch_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
