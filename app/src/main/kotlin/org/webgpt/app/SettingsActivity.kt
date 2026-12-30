@@ -611,6 +611,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.dnd_access_settings_button)
             .setOnClickListener { openDndAccessSettings() }
 
+        // A Wi-Fi network needing a fixed address,
+        // gateway or DNS server set by hand is set up
+        // on the phone Wi-Fi IP screen; this is the
+        // way to that screen without digging through
+        // the Settings app on a keypad (see
+        // WifiIpSettingsLink).
+        findViewById<Button>(R.id.wifi_ip_settings_button)
+            .setOnClickListener { openWifiIpSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1663,6 +1672,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.dnd_access_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openWifiIpSettings() {
+        for (action in WifiIpSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No Wi-Fi IP screen on this phone:
+                // fall through to the general phone
+                // settings instead of crashing Settings.
+                Log.e(TAG, "open Wi-Fi IP settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.wifi_ip_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
