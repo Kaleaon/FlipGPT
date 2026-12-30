@@ -242,6 +242,10 @@
     <string name="overlay_settings_summary">Let a helper app float over other apps, where this phone offers it. FlipGPT never asks for this itself.</string>
     <string name="overlay_settings_open">Open draw-over-apps settings</string>
     <string name="overlay_settings_failed">Could not open the draw-over-apps settings</string>
+    <string name="usage_access_settings_title">Usage access</string>
+    <string name="usage_access_settings_summary">Let a helper app see which apps are in use, where this phone offers it. FlipGPT never asks for this itself.</string>
+    <string name="usage_access_settings_open">Open usage access settings</string>
+    <string name="usage_access_settings_failed">Could not open the usage access settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
