@@ -564,6 +564,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.network_operator_settings_button)
             .setOnClickListener { openNetworkOperatorSettings() }
 
+        // A watch or helper that reads
+        // notifications only works once it
+        // is granted notification access;
+        // this is the way to that screen
+        // without digging through the
+        // Settings app on a keypad (see
+        // NotificationListenerSettingsLink).
+        findViewById<Button>(R.id.notification_listener_settings_button)
+            .setOnClickListener { openNotificationListenerSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1536,6 +1546,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.network_operator_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNotificationListenerSettings() {
+        for (action in NotificationListenerSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No notification access screen
+                // on this phone: fall through to
+                // the general phone settings
+                // instead of crashing Settings.
+                Log.e(TAG, "open notification access settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.notification_listener_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
