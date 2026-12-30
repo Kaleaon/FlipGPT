@@ -162,6 +162,10 @@
     <string name="battery_optimization_settings_summary">Battery optimization can put FlipGPT to sleep in the background, stalling a long reply. Allow FlipGPT here if replies stop while the screen is off.</string>
     <string name="battery_optimization_settings_open">Open battery optimization settings</string>
     <string name="battery_optimization_settings_failed">Could not open the battery optimization settings</string>
+    <string name="home_settings_title">Home screen settings</string>
+    <string name="home_settings_summary">Which home app the phone uses decides whether the FlipGPT widget or shortcut can be placed and reached. Change it here if they will not stick.</string>
+    <string name="home_settings_open">Open home screen settings</string>
+    <string name="home_settings_failed">Could not open the home screen settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

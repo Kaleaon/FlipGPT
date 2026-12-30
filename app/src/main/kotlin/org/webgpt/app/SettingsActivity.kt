@@ -385,6 +385,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.battery_optimization_settings_button)
             .setOnClickListener { openBatteryOptimizationSettings() }
 
+        // Which home app the phone uses
+        // decides whether the FlipGPT
+        // widget or shortcut can be placed
+        // or reached; this is the way to
+        // that screen without digging
+        // through the Settings app on a
+        // keypad (see HomeSettingsLink).
+        findViewById<Button>(R.id.home_settings_button)
+            .setOnClickListener { openHomeSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1047,6 +1057,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.battery_optimization_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openHomeSettings() {
+        for (action in HomeSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No home screen settings on
+                // this phone: fall through to
+                // the default apps screen, then
+                // the general phone settings,
+                // instead of crashing Settings.
+                Log.e(TAG, "open home screen settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.home_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
