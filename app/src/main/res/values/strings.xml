@@ -146,6 +146,10 @@
     <string name="unknown_apps_settings_summary">FlipGPT updates itself from GitHub. Android only lets it install that update while FlipGPT is allowed here; turn it off again here any time.</string>
     <string name="unknown_apps_settings_open">Open install unknown apps settings</string>
     <string name="unknown_apps_settings_failed">Could not open the install unknown apps settings</string>
+    <string name="voice_input_settings_title">Voice input settings</string>
+    <string name="voice_input_settings_summary">Voice mode talks through the phone voice input service. If it cannot hear you, or hears the wrong language, choose the service here.</string>
+    <string name="voice_input_settings_open">Open voice input settings</string>
+    <string name="voice_input_settings_failed">Could not open the voice input settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

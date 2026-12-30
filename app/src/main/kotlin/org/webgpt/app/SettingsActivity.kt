@@ -344,6 +344,16 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.unknown_apps_settings_button)
             .setOnClickListener { openUnknownAppsSettings() }
 
+        // Voice mode talks through the phone
+        // voice input service, so a missing
+        // service or wrong language is fixed
+        // on that screen; this is the way
+        // there without digging through the
+        // Settings app on a keypad (see
+        // VoiceInputSettingsLink).
+        findViewById<Button>(R.id.voice_input_settings_button)
+            .setOnClickListener { openVoiceInputSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -938,6 +948,23 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.unknown_apps_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openVoiceInputSettings() {
+        for (action in VoiceInputSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No voice input screen on this
+                // phone: fall through to the
+                // input-method screen, then the
+                // general phone settings, instead
+                // of crashing Settings.
+                Log.e(TAG, "open voice input settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.voice_input_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
