@@ -258,6 +258,10 @@
     <string name="wifi_ip_settings_summary">Set a fixed address, gateway or DNS server for a Wi-Fi network that needs one, where this phone offers it.</string>
     <string name="wifi_ip_settings_open">Open Wi-Fi IP settings</string>
     <string name="wifi_ip_settings_failed">Could not open the Wi-Fi IP settings</string>
+    <string name="data_saver_settings_title">Data Saver</string>
+    <string name="data_saver_settings_summary">Stop other apps using mobile data in the background on a metered plan, where this phone offers it.</string>
+    <string name="data_saver_settings_open">Open Data Saver settings</string>
+    <string name="data_saver_settings_failed">Could not open the Data Saver settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

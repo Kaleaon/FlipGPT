@@ -620,6 +620,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.wifi_ip_settings_button)
             .setOnClickListener { openWifiIpSettings() }
 
+        // On a metered plan, Data Saver stops other
+        // apps spending the allowance in the
+        // background; this is the way to that screen
+        // without digging through the Settings app
+        // on a keypad (see DataSaverSettingsLink).
+        findViewById<Button>(R.id.data_saver_settings_button)
+            .setOnClickListener { openDataSaverSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1687,6 +1695,21 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.wifi_ip_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openDataSaverSettings() {
+        for (action in DataSaverSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No Data Saver screen on this phone:
+                // fall through to the general phone
+                // settings instead of crashing Settings.
+                Log.e(TAG, "open Data Saver settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.data_saver_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
