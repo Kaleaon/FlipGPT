@@ -628,6 +628,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.data_saver_settings_button)
             .setOnClickListener { openDataSaverSettings() }
 
+        // A headset for voice chats or a Bluetooth
+        // keyboard only works once paired; this is
+        // the way to that screen without digging
+        // through the Settings app on a keypad (see
+        // PairingSettingsLink).
+        findViewById<Button>(R.id.pairing_settings_button)
+            .setOnClickListener { openPairingSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1710,6 +1718,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.data_saver_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openPairingSettings() {
+        for (action in PairingSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No pairing screen on this phone:
+                // fall through to the Bluetooth
+                // settings, then the general phone
+                // settings, instead of crashing.
+                Log.e(TAG, "open pairing settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.pairing_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

@@ -262,6 +262,10 @@
     <string name="data_saver_settings_summary">Stop other apps using mobile data in the background on a metered plan, where this phone offers it.</string>
     <string name="data_saver_settings_open">Open Data Saver settings</string>
     <string name="data_saver_settings_failed">Could not open the Data Saver settings</string>
+    <string name="pairing_settings_title">Bluetooth pairing</string>
+    <string name="pairing_settings_summary">Pair a headset for voice chats or a Bluetooth keyboard, where this phone offers it.</string>
+    <string name="pairing_settings_open">Open Bluetooth pairing settings</string>
+    <string name="pairing_settings_failed">Could not open the Bluetooth pairing settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
