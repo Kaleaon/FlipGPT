@@ -645,6 +645,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.app_language_settings_button)
             .setOnClickListener { openAppLanguageSettings() }
 
+        // ChatGPT links from other apps can open in
+        // FlipGPT; this is the way to choose whether
+        // they should without digging through the
+        // Settings app on a keypad (see
+        // OpenByDefaultSettingsLink).
+        findViewById<Button>(R.id.open_by_default_settings_button)
+            .setOnClickListener { openOpenByDefaultSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1763,6 +1771,26 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.app_language_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openOpenByDefaultSettings() {
+        for (action in OpenByDefaultSettingsLink.actions()) {
+            try {
+                val intent = Intent(action)
+                if (OpenByDefaultSettingsLink.needsPackageData(action)) {
+                    intent.data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // No open-by-default screen on this
+                // phone: fall through to the default-apps
+                // settings, then the general phone
+                // settings, instead of crashing.
+                Log.e(TAG, "open open-by-default settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.open_by_default_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {

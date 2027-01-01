@@ -270,6 +270,10 @@
     <string name="app_language_settings_summary">Run FlipGPT in a different language from the rest of the phone, where this phone offers it.</string>
     <string name="app_language_settings_open">Open app language settings</string>
     <string name="app_language_settings_failed">Could not open the app language settings</string>
+    <string name="open_by_default_settings_title">Open by default</string>
+    <string name="open_by_default_settings_summary">Choose whether ChatGPT links from other apps open in FlipGPT, where this phone offers it.</string>
+    <string name="open_by_default_settings_open">Open open-by-default settings</string>
+    <string name="open_by_default_settings_failed">Could not open the open-by-default settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>
