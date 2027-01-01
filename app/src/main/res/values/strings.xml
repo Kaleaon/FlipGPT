@@ -266,6 +266,10 @@
     <string name="pairing_settings_summary">Pair a headset for voice chats or a Bluetooth keyboard, where this phone offers it.</string>
     <string name="pairing_settings_open">Open Bluetooth pairing settings</string>
     <string name="pairing_settings_failed">Could not open the Bluetooth pairing settings</string>
+    <string name="app_language_settings_title">App language</string>
+    <string name="app_language_settings_summary">Run FlipGPT in a different language from the rest of the phone, where this phone offers it.</string>
+    <string name="app_language_settings_open">Open app language settings</string>
+    <string name="app_language_settings_failed">Could not open the app language settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

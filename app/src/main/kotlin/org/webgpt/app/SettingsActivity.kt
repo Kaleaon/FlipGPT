@@ -636,6 +636,15 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.pairing_settings_button)
             .setOnClickListener { openPairingSettings() }
 
+        // FlipGPT can run in a different language
+        // from the rest of the phone on newer
+        // phones; this is the way to that screen
+        // without digging through the Settings
+        // app on a keypad (see
+        // AppLanguageSettingsLink).
+        findViewById<Button>(R.id.app_language_settings_button)
+            .setOnClickListener { openAppLanguageSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1734,6 +1743,26 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.pairing_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAppLanguageSettings() {
+        for (action in AppLanguageSettingsLink.actions()) {
+            try {
+                val intent = Intent(action)
+                if (AppLanguageSettingsLink.needsPackageData(action)) {
+                    intent.data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // No app-language screen on this phone:
+                // fall through to the phone language
+                // settings, then the general phone
+                // settings, instead of crashing.
+                Log.e(TAG, "open app language settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.app_language_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
