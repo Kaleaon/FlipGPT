@@ -653,6 +653,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.open_by_default_settings_button)
             .setOnClickListener { openOpenByDefaultSettings() }
 
+        // On newer phones an assistant app can adjust
+        // other apps' notifications; this is the way
+        // to choose that assistant (or none) without
+        // digging through the Settings app on a
+        // keypad (see NotificationAssistantSettingsLink).
+        findViewById<Button>(R.id.notification_assistant_settings_button)
+            .setOnClickListener { openNotificationAssistantSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1791,6 +1799,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.open_by_default_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openNotificationAssistantSettings() {
+        for (action in NotificationAssistantSettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No notification assistant screen on
+                // this phone: fall through to the
+                // general phone settings instead of
+                // crashing.
+                Log.e(TAG, "open notification assistant settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.notification_assistant_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
