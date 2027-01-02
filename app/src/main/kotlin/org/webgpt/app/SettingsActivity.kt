@@ -661,6 +661,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.notification_assistant_settings_button)
             .setOnClickListener { openNotificationAssistantSettings() }
 
+        // On newer phones wider file access is a
+        // per-app choice; this is the way to that
+        // screen without digging through the
+        // Settings app on a keypad (see
+        // AllFilesAccessSettingsLink).
+        findViewById<Button>(R.id.all_files_access_settings_button)
+            .setOnClickListener { openAllFilesAccessSettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1815,6 +1823,26 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.notification_assistant_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAllFilesAccessSettings() {
+        for (action in AllFilesAccessSettingsLink.actions()) {
+            try {
+                val intent = Intent(action)
+                if (AllFilesAccessSettingsLink.needsPackageData(action)) {
+                    intent.data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // No all-files screen on this phone:
+                // fall through to the phone-wide list,
+                // then the general phone settings,
+                // instead of crashing.
+                Log.e(TAG, "open all-files access settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.all_files_access_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
