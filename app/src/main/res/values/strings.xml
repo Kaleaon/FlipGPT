@@ -282,6 +282,10 @@
     <string name="all_files_access_settings_summary">On newer phones, choose whether FlipGPT may reach files outside its own folders, where this phone offers it.</string>
     <string name="all_files_access_settings_open">Open all-files access settings</string>
     <string name="all_files_access_settings_failed">Could not open the all-files access settings</string>
+    <string name="zen_mode_priority_settings_title">Do Not Disturb priority</string>
+    <string name="zen_mode_priority_settings_summary">Choose which calls, messages and alarms may break through Do Not Disturb, where this phone offers it.</string>
+    <string name="zen_mode_priority_settings_open">Open Do Not Disturb priority settings</string>
+    <string name="zen_mode_priority_settings_failed">Could not open the Do Not Disturb priority settings</string>
     <string name="copy_version_button">Copy version info</string>
     <string name="copy_version_summary">For a bug report: copies the FlipGPT version, package, Android release and phone model. No chat or account details.</string>
     <string name="copy_version_copied">Version info copied — paste it into your report</string>

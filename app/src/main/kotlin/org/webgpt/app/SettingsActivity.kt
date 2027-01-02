@@ -669,6 +669,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.all_files_access_settings_button)
             .setOnClickListener { openAllFilesAccessSettings() }
 
+        // Priority mode decides what may break
+        // through Do Not Disturb; this is the way
+        // to that screen without digging through
+        // the Settings app on a keypad (see
+        // ZenModePrioritySettingsLink).
+        findViewById<Button>(R.id.zen_mode_priority_settings_button)
+            .setOnClickListener { openZenModePrioritySettings() }
+
         checkUpdateButton = findViewById(R.id.check_update_button)
         updateStatus = findViewById(R.id.update_status)
         checkUpdateButton.setText(R.string.check_for_updates)
@@ -1843,6 +1851,22 @@ class SettingsActivity : Activity() {
             }
         }
         Toast.makeText(this, R.string.all_files_access_settings_failed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openZenModePrioritySettings() {
+        for (action in ZenModePrioritySettingsLink.actions()) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (e: Exception) {
+                // No priority screen on this phone:
+                // fall through to the wider Do Not
+                // Disturb settings, then the general
+                // phone settings, instead of crashing.
+                Log.e(TAG, "open Do Not Disturb priority settings failed: $action", e)
+            }
+        }
+        Toast.makeText(this, R.string.zen_mode_priority_settings_failed, Toast.LENGTH_LONG).show()
     }
 
     private fun showWebViewManager() {
